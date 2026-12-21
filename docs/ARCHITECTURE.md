@@ -11,10 +11,16 @@
 1. `src/domain`: tipe proyek, lokasi, chunk, entitas, aturan validasi.
 2. `src/data`: Dexie, repository, migrasi dan impor/ekspor.
 3. `src/engine`: renderer, input, kamera, streaming dan sistem runtime generik.
-4. `src/worlds/<world-id>`: komposisi scene saja; setiap aset domain dipisah menjadi file builder. `peternakan` memiliki folder `buildings/`, `animals/`, `plants/`, dan `characters/`, serta modul `environment.ts`. World pertama bersumber dari resep scene [Peternakan 3D.html](../Peternakan%203D.html). Karakter disusun per slug di `characters/farmer/`: factory merakit builder legs/torso/arms/head/eyes/hair/hat; `materials/` memisahkan fabric/skin/hair, `utils/` berisi noise/canvas/geometri, sementara animator, loader, LOD, dan tipe rig tetap khusus farmer.
-5. `src/features`: alur jelajah, bangun, kreator.
-6. `src/components`: elemen UI Vue yang dapat digunakan ulang.
-7. Kelak `packages/cli`: CLI Node yang menjalankan command domain tanpa membuka browser.
+4. `src/assets`: kit aset 3D prosedural yang **lintas-dunia, modular, dan siap dipakai ulang**:
+   - `src/assets/core/`: `noise.ts`, `canvas.ts` (`buildTexturePair`, helper `CanvasTexture`), `geometry.ts` (sumber tunggal `createLoftGeometry`, `createSpineLoftGeometry`, `createSurfacePatchGeometry`, `createRibbonStrapGeometry`, `createTaperedTubeGeometry`, `addSegment`, `addTube`, `ell`), dan `materials.ts` (`mat`, `mesh`, `box`, `cylinder`).
+   - `src/assets/humanoid/`: rig, material berparameter, part builder (`head`, `eyes`, `hair`, `hat`, `torso`, `arms`, `legs`), animator idle (`HumanoidAnimator`), dan `createHumanoid(profile)`. Karakter baru cukup mendefinisikan `HumanoidProfile` (mis. `FARMER_PROFILE`).
+   - `src/assets/animals/`: bagian tubuh hewan bersama — `common.ts` (`addAnimalEye`, `addTaperedEar`, `addClovenFoot`, `buildQuadrupedLeg`, `addCurvedTail`), `fleece.ts` (`makeWoolTextures`, `addSpineFleece`, `addEllipsoidFleece`), dan `avian.ts` (`buildAvianWing`, `buildAvianTailFan`, `buildAvianBeak`, `buildAvianLeg` termasuk opsi `webbed` untuk bebek/angsa).
+   - `src/assets/buildings/`: tekstur PBR prosedural (`materials.ts`) dan komponen arsitektur (`components.ts`: `addGableWall`, `addPitchedRoof`, `addWindow`).
+   - `src/assets/plants/`: `common.ts` (`createFlaredTrunk`, `createScallopedCone`, `addCanopyClusters`).
+5. `src/worlds/<world-id>`: komposisi scene dan preset aset spesifik dunia; tidak boleh menduplikasi helper geometri/material atau bagian tubuh bersama. `peternakan` menyusun `buildings/`, `animals/`, `plants/`, `characters/farmer/` (preset tipis + loader GLB/LOD di atas `src/assets/humanoid/`), serta `environment.ts`. World pertama bersumber dari resep scene [Peternakan 3D.html](../Peternakan%203D.html).
+6. `src/features`: alur jelajah, bangun, kreator.
+7. `src/components`: elemen UI Vue yang dapat digunakan ulang.
+8. Kelak `packages/cli`: CLI Node yang menjalankan command domain tanpa membuka browser.
 
 ## Alur data
 UI/CLI -> command tervalidasi -> ProjectRepository -> dokumen proyek -> WorldRuntime + world module terpilih -> scene Three.js.

@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import { box, cylinder, mat, mesh } from '../shared'
 import {
+  addGableWall,
+  addPitchedRoof,
   addWindow,
   getBrickMaterial,
   getIronMaterial,
   getRoofMaterial,
   getStoneMaterial,
   getWoodSidingMaterial,
-} from './materials'
+} from '../../../assets/buildings'
 
 /** Charming clapboard farmhouse with stone plinth, tiled roof, chimney, porch, shutters, and flower boxes. */
 export function createFarmhouse(): THREE.Group {
@@ -39,28 +41,20 @@ export function createFarmhouse(): THREE.Group {
     }
   }
 
-  // Gable attic triangular walls.
-  const gableShape = new THREE.Shape()
-  gableShape.moveTo(-3.5, 0)
-  gableShape.lineTo(3.5, 0)
-  gableShape.lineTo(0, 2.25)
-  gableShape.closePath()
-  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 5.98, bevelEnabled: false })
-  gableGeo.translate(0, 0, -2.99)
-  mesh(g, gableGeo, gableWallMat, [0, 3.44, 0])
-
-  // Shingled pitched roof with generous eaves overhang and white fascia trim.
-  const slope = Math.hypot(3.5, 2.25) + 0.58
-  const angle = Math.atan2(2.25, 3.5)
-  for (const side of [-1, 1]) {
-    const sheet = box(g, [slope, 0.18, 6.95], roofMat, [side * 1.92, 4.46, 0])
-    sheet.rotation.z = -side * angle
-    for (const fz of [-3.44, 3.44]) {
-      const fascia = box(g, [slope + 0.04, 0.22, 0.09], trim, [side * 1.92, 4.44, fz])
-      fascia.rotation.z = -side * angle
-    }
-  }
-  box(g, [0.28, 0.16, 6.98], mat(0x5d3426, 0.8), [0, 5.75, 0]) // ridge tile cap
+  // Gable attic triangular walls & shingled pitched roof via shared building kit.
+  addGableWall(g, [[-3.5, 0], [3.5, 0], [0, 2.25]], 5.98, 3.44, gableWallMat)
+  addPitchedRoof(g, {
+    halfSpan: 3.5,
+    rise: 2.25,
+    depth: 6.0,
+    yBase: 3.44,
+    overhangX: 0.58,
+    overhangZ: 0.475,
+    thickness: 0.18,
+    roofMat,
+    fasciaMat: trim,
+    ridgeMat: mat(0x5d3426, 0.8),
+  })
 
   // Brick chimney with mortar cap and terracotta flue pot.
   box(g, [0.85, 2.6, 0.85], brick, [2.15, 5.25, -1.25])

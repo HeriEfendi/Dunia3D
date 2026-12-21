@@ -1,11 +1,13 @@
 import * as THREE from 'three'
-import { box, mat, mesh } from '../shared'
+import { box, mat } from '../shared'
 import {
+  addGableWall,
+  addPitchedRoof,
   getIronMaterial,
   getRoofMaterial,
   getStoneMaterial,
   getWoodSidingMaterial,
-} from './materials'
+} from '../../../assets/buildings'
 
 /** Elevated timber chicken coop with ramp, side nesting box, screened vent window, and shingled roof. */
 export function createChickenCoop(): THREE.Group {
@@ -38,24 +40,19 @@ export function createChickenCoop(): THREE.Group {
     box(g, [0.10, 1.30, 0.10], trimMat, [x, 1.08, z])
   }
 
-  // Gable walls.
-  const shape = new THREE.Shape()
-  shape.moveTo(-1.20, 0)
-  shape.lineTo(1.20, 0)
-  shape.lineTo(0, 0.80)
-  shape.closePath()
-  const gableGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.78, bevelEnabled: false })
-  gableGeo.translate(0, 0, -0.89)
-  mesh(g, gableGeo, wallMat, [0, 1.72, 0])
-
-  // Overhanging shingled gable roof + fascia + ridge cap.
-  const slope = Math.hypot(1.2, 0.8) + 0.34
-  const angle = Math.atan2(0.8, 1.2)
-  for (const side of [-1, 1]) {
-    const sheet = box(g, [slope, 0.11, 2.28], roofMat, [side * 0.68, 2.13, 0])
-    sheet.rotation.z = -side * angle
-  }
-  box(g, [0.16, 0.10, 2.30], trimMat, [0, 2.58, 0])
+  // Gable walls & overhanging shingled roof via shared building kit.
+  addGableWall(g, [[-1.20, 0], [1.20, 0], [0, 0.80]], 1.78, 1.72, wallMat)
+  addPitchedRoof(g, {
+    halfSpan: 1.20,
+    rise: 0.80,
+    depth: 1.80,
+    yBase: 1.72,
+    overhangX: 0.34,
+    overhangZ: 0.24,
+    thickness: 0.11,
+    roofMat,
+    ridgeMat: trimMat,
+  })
 
   // Chicken pop-hole doorway (+Z) with framed casing and hinged drop door tilted to side.
   box(g, [0.58, 0.72, 0.08], trimMat, [0, 0.82, 0.91])

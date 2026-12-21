@@ -9,6 +9,9 @@
 - [x] Pisahkan helper geometri, material/tekstur, dan kontrak rig farmer ke modul tersendiri
 - [x] Susun farmer dalam folder slug terpisah dengan factory dan builder bagian tubuh
 - [x] Pecah eyes/hair dan material/utilitas farmer; lengkapi GLB-first, procedural fallback, dan LOD
+- [x] Ekstrak kit aset 3D lintas-dunia (`src/assets/core`, `humanoid`, `animals`, `buildings`, `plants`) tanpa duplikasi helper geometri/bagian tubuh
+- [x] Tambahkan preset karakter perempuan berbasis humanoid bersama dan tampilkan sebagai NPC di dunia peternakan
+- [x] Impor karakter farmhand GLB statis sebagai NPC dengan normalisasi origin dan material fallback
 - [x] Siklus siang/malam, awan bergerak, kincir berputar, AI wandering hewan, animasi jalan, dan klik-ke-jalan
 - [x] Joystick sentuh dan collider dasar untuk lingkungan/hewan
 - [x] A* untuk rute klik-ke-jalan mengitari rintangan

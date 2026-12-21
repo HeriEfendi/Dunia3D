@@ -1,12 +1,13 @@
 import * as THREE from 'three'
 import { box, cylinder, mat, mesh } from '../shared'
 import {
+  addGableWall,
   addWindow,
   getIronMaterial,
   getRoofMaterial,
   getStoneMaterial,
   getWoodSidingMaterial,
-} from './materials'
+} from '../../../assets/buildings'
 
 /** Classic red gambrel-roof barn with stone foundation, sliding doors, hayloft hoist, and cupola. */
 export function createBarn(): THREE.Group {
@@ -39,20 +40,13 @@ export function createBarn(): THREE.Group {
   }
 
   // Iconic gambrel gable walls (base y = 5.04 -> knee y = 6.95 -> ridge y = 8.45).
-  const profile: Array<[number, number]> = [
-    [-5.0, 0.0],
-    [5.0, 0.0],
-    [3.15, 1.92],
-    [0.0, 3.38],
-    [-3.15, 1.92],
-  ]
-  const gableShape = new THREE.Shape()
-  gableShape.moveTo(profile[0]![0], profile[0]![1])
-  for (let i = 1; i < profile.length; i++) gableShape.lineTo(profile[i]![0], profile[i]![1])
-  gableShape.closePath()
-  const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 7.98, bevelEnabled: false })
-  gableGeo.translate(0, 0, -3.99)
-  mesh(g, gableGeo, gableSiding, [0, 5.04, 0])
+  addGableWall(
+    g,
+    [[-5.0, 0.0], [5.0, 0.0], [3.15, 1.92], [0.0, 3.38], [-3.15, 1.92]],
+    7.98,
+    5.04,
+    gableSiding,
+  )
 
   // Sloped standing-seam gambrel roof panels with eaves overhang and white fascia.
   const segments: Array<[number, number, number, number]> = [

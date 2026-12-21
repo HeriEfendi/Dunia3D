@@ -1,0 +1,32 @@
+import type { HumanoidProfile } from '../../../../assets/humanoid'
+
+/** Declarative preset for the Peternakan farmer built on the shared humanoid kit. */
+export const FARMER_PROFILE: HumanoidProfile = {
+  name: 'Farmer',
+  assetId: 'character.farmer.v3',
+  approximateHeight: 1.88,
+  skinColor: 0xb87955,
+  skinLightColor: 0xc58965,
+  hairColor: 0x3b3029,
+  beardColor: 0x555352,
+  beardHighlightColor: 0x605e5c,
+  irisColor: 0x5c3e2a,
+  shirtKind: 'plaid',
+  shirtColor: '#81282a',
+  pantsKind: 'denim',
+  pantsColor: '#263f61',
+  leatherColor: 0x57351f,
+  soleColor: 0x28231f,
+  metalColor: 0xb28a42,
+  stitchColor: 0x8ea0b8,
+  hatBandColor: 0x713027,
+  strawColor: '#c7a75d',
+  overalls: true,
+  scarf: true,
+  pocket: true,
+  hairCap: true,
+  sideburns: true,
+  mustache: true,
+  beard: true,
+  hat: 'straw',
+}

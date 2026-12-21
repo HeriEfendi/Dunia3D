@@ -106,6 +106,7 @@ export class WorldRuntime {
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const elapsed = this.clock.elapsedTime
     const animals = this.scene.userData.animals as THREE.Group[] | undefined
+    const npcs = this.scene.userData.npcs as THREE.Group[] | undefined
     const forward = Number(this.keys.has('w') || this.keys.has('arrowup')) - Number(this.keys.has('s') || this.keys.has('arrowdown')) + this.touchInput.y
     const sideways = Number(this.keys.has('d') || this.keys.has('arrowright')) - Number(this.keys.has('a') || this.keys.has('arrowleft')) + this.touchInput.x
     let direction = new THREE.Vector3()
@@ -141,6 +142,10 @@ export class WorldRuntime {
     } | undefined
     const updateFarmer = (farmer?.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined)?.update
     updateFarmer?.(dt, moving)
+    npcs?.forEach((npc) => {
+      const update = (npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined)?.update
+      update?.(dt, false)
+    })
     const phase = elapsed * 8
     animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
       const swing = Math.sin(phase) * side
