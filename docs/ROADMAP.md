@@ -11,7 +11,8 @@
 - [x] Pecah eyes/hair dan material/utilitas farmer; lengkapi GLB-first, procedural fallback, dan LOD
 - [x] Ekstrak kit aset 3D lintas-dunia (`src/assets/core`, `humanoid`, `animals`, `buildings`, `plants`) tanpa duplikasi helper geometri/bagian tubuh
 - [x] Tambahkan preset karakter perempuan berbasis humanoid bersama dan tampilkan sebagai NPC di dunia peternakan
-- [x] Impor karakter farmhand GLB statis sebagai NPC dengan normalisasi origin dan material fallback
+- [x] Gunakan GLB animasi farmhand dengan skin rig dan klip walking bawaan
+- [x] Pemilih karakter player untuk petani, warga perempuan, dan farmhand GLB
 - [x] Siklus siang/malam, awan bergerak, kincir berputar, AI wandering hewan, animasi jalan, dan klik-ke-jalan
 - [x] Joystick sentuh dan collider dasar untuk lingkungan/hewan
 - [x] A* untuk rute klik-ke-jalan mengitari rintangan

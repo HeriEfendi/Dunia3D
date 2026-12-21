@@ -1,4 +1,6 @@
 export { createHumanoid } from './factory'
+export { loadRiggedHumanoid } from './rigged-loader'
+export type { RiggedHumanoidProfile } from './rigged-loader'
 export { createHumanoidAnimator, HumanoidAnimator } from './animation'
 export {
   createHumanoidMaterials,

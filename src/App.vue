@@ -11,6 +11,8 @@ const activeLocation = computed(() => project.value.locations.find((item) => ite
 const saveState = ref('Lokal di perangkat')
 const showLocations = ref(false)
 const worldTime = ref(15)
+const activeCharacter = ref('farmer')
+const characterLoading = ref(false)
 const joystickTransform = ref('translate(0px, 0px)')
 let world: WorldRuntime | undefined
 
@@ -36,6 +38,14 @@ function travel(id: string): void {
 function setWorldTime(hour: number): void {
   worldTime.value = hour
   world?.setTime(hour)
+}
+
+async function switchCharacter(id: string): Promise<void> {
+  if (!world || id === activeCharacter.value) return
+  characterLoading.value = true
+  const changed = await world.setPlayerCharacter(id)
+  if (changed) activeCharacter.value = id
+  characterLoading.value = false
 }
 
 function moveJoystick(event: PointerEvent): void {
@@ -81,6 +91,7 @@ async function save(): Promise<void> {
       <section class="world-panel">
         <div ref="viewport" class="viewport" aria-label="Viewport dunia 3D">
           <div class="viewport-top"><div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ activeLocation.name }}</strong></div><div class="scene-tools"><button title="Atur ulang tampilan" @click="travel(activeLocation.id)">⌖</button><button title="Tampilan penuh">⛶</button></div></div>
+          <label class="character-picker"><span>Karakter</span><select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)"><option value="farmer">Petani</option><option value="villager">Warga perempuan</option><option value="farmhand">Farmhand</option></select></label>
           <div class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>

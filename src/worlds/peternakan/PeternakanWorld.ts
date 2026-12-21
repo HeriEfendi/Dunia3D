@@ -9,7 +9,7 @@ import { createSheep } from './animals/Sheep'
 import { createChicken } from './animals/Chicken'
 import { createFarmer } from './characters/Farmer'
 import { createFemaleVillager } from './characters/female-villager'
-import { loadFarmhand } from './characters/farmhand'
+import { createFarmhand } from './characters/farmhand'
 import { createTree } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
 import { registerAnimal } from '../../engine/systems/AnimalSystem'
@@ -56,12 +56,12 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   villager.rotation.y = Math.PI
   scene.add(villager)
   scene.userData.npcs = [villager]
-  void loadFarmhand().then((farmhand) => {
-    farmhand.position.set(0, 0, 13)
-    farmhand.rotation.y = Math.PI / 2
-    scene.add(farmhand)
-    scene.userData.farmhand = farmhand
-  }).catch((error: unknown) => console.error('Could not load the farmhand GLB.', error))
+  scene.userData.characterFactories = {
+    farmer: () => createFarmer(),
+    villager: () => createFemaleVillager(),
+    farmhand: () => createFarmhand(),
+  }
+  if (player.children[0]) player.children[0].name = 'farmer'
   scene.userData.obstacles = {
     boxes: [[-16, -14, -8, -4], [-25, 2.5, -19, 9.5], [-13.9, 8.8, -12.1, 11.2], [-7.1, -6.1, -5.9, -3.3], [18.5, -7.4, 21.5, -6.6], [3, -10.15, 23, -9.85], [3, 9.85, 23, 10.15], [22.85, -10, 23.15, 10], [2.85, -10, 3.15, 0], [2.85, 2, 3.15, 10]],
     circles: [[-19, -13, 1.9], [-3, -22, 1.5], [13, -20, 5.5], ...Array.from({ length: 53 }, (_, i) => {

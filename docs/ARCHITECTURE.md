@@ -13,7 +13,7 @@
 3. `src/engine`: renderer, input, kamera, streaming dan sistem runtime generik.
 4. `src/assets`: kit aset 3D prosedural yang **lintas-dunia, modular, dan siap dipakai ulang**:
    - `src/assets/core/`: `noise.ts`, `canvas.ts` (`buildTexturePair`, helper `CanvasTexture`), `geometry.ts` (sumber tunggal `createLoftGeometry`, `createSpineLoftGeometry`, `createSurfacePatchGeometry`, `createRibbonStrapGeometry`, `createTaperedTubeGeometry`, `addSegment`, `addTube`, `ell`), dan `materials.ts` (`mat`, `mesh`, `box`, `cylinder`).
-   - `src/assets/humanoid/`: rig, material berparameter, part builder (`head`, `eyes`, `hair`, `hat`, `torso`, `arms`, `legs`), animator idle (`HumanoidAnimator`), dan `createHumanoid(profile)`. Karakter baru cukup mendefinisikan `HumanoidProfile` (mis. `FARMER_PROFILE`).
+   - `src/assets/humanoid/`: rig, material berparameter, part builder (`head`, `eyes`, `hair`, `hat`, `torso`, `arms`, `legs`), animator idle (`HumanoidAnimator`), `createHumanoid(profile)`, serta `loadRiggedHumanoid(profile)` untuk GLB berskin/animasi. Karakter baru cukup mendefinisikan preset tampilan.
    - `src/assets/animals/`: bagian tubuh hewan bersama — `common.ts` (`addAnimalEye`, `addTaperedEar`, `addClovenFoot`, `buildQuadrupedLeg`, `addCurvedTail`), `fleece.ts` (`makeWoolTextures`, `addSpineFleece`, `addEllipsoidFleece`), dan `avian.ts` (`buildAvianWing`, `buildAvianTailFan`, `buildAvianBeak`, `buildAvianLeg` termasuk opsi `webbed` untuk bebek/angsa).
    - `src/assets/buildings/`: tekstur PBR prosedural (`materials.ts`) dan komponen arsitektur (`components.ts`: `addGableWall`, `addPitchedRoof`, `addWindow`).
    - `src/assets/plants/`: `common.ts` (`createFlaredTrunk`, `createScallopedCone`, `addCanopyClusters`).

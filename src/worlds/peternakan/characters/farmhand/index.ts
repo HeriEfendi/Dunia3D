@@ -1,1 +1,1 @@
-export { loadFarmhand } from './loader'
+export { createFarmhand } from './factory'

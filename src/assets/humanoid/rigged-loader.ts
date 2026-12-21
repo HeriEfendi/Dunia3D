@@ -1,0 +1,88 @@
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+/** Appearance/profile contract for a reusable externally rigged humanoid GLB. */
+export interface RiggedHumanoidProfile {
+  name: string
+  assetId: string
+  url: string
+  skinColor: number
+  hairColor: number
+  shirtColor: number
+  shirtStripeColor: number
+  pantsColor: number
+  pantsSeamColor: number
+  bootsColor: number
+  walkClipName?: string
+}
+
+/** Load a skinned humanoid GLB, recolor its untextured mesh, and expose a locomotion update hook. */
+export async function loadRiggedHumanoid(profile: RiggedHumanoidProfile): Promise<THREE.Group> {
+  const gltf = await new GLTFLoader().loadAsync(profile.url)
+  const bounds = new THREE.Box3().setFromObject(gltf.scene)
+  const center = bounds.getCenter(new THREE.Vector3())
+  const height = Math.max(0.001, bounds.max.y - bounds.min.y)
+  gltf.scene.position.set(-center.x, -bounds.min.y, -center.z)
+  gltf.scene.name = `${profile.name}SkinnedModel`
+  gltf.scene.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    object.castShadow = true
+    object.receiveShadow = true
+    colorHumanoidGeometry(object.geometry, profile, height, bounds.getSize(new THREE.Vector3()).x)
+    object.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 })
+  })
+
+  const group = new THREE.Group()
+  group.name = profile.name
+  group.userData.assetId = profile.assetId
+  group.userData.source = 'rigged humanoid GLB'
+  group.userData.approximateHeight = height
+  group.userData.animations = gltf.animations
+  group.add(gltf.scene)
+
+  const mixer = new THREE.AnimationMixer(gltf.scene)
+  const preferred = profile.walkClipName?.toLowerCase()
+  const walkClip = gltf.animations.find((clip) => clip.name.toLowerCase() === preferred)
+    ?? gltf.animations.find((clip) => /walk/i.test(clip.name))
+    ?? gltf.animations[0]
+  const walkAction = walkClip ? mixer.clipAction(walkClip) : undefined
+  let moving = false
+  group.userData.animation = {
+    update: (delta: number, isMoving = false) => {
+      if (isMoving !== moving) {
+        moving = isMoving
+        if (moving && walkAction) walkAction.reset().fadeIn(0.16).play()
+        else walkAction?.fadeOut(0.16)
+      }
+      mixer.update(delta)
+    },
+  }
+  group.userData.dispose = () => { mixer.stopAllAction(); mixer.uncacheRoot(gltf.scene) }
+  return group
+}
+
+function colorHumanoidGeometry(geometry: THREE.BufferGeometry, profile: RiggedHumanoidProfile, height: number, width: number): void {
+  const positions = geometry.getAttribute('position') as THREE.BufferAttribute
+  const colors = new Float32Array(positions.count * 3)
+  const color = new THREE.Color()
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i)
+    const h = y / height
+    if (h < 0.055) color.setHex(profile.bootsColor)
+    else if (h > 0.94) color.setHex(profile.hairColor)
+    else if ((h > 0.80 && h < 0.94) || (h < 0.62 && Math.abs(x) > width * 0.36)) color.setHex(profile.skinColor)
+    else if (h < 0.48) {
+      color.setHex(profile.pantsColor)
+      if (Math.abs(Math.sin((x + z) * 82)) > 0.985) color.lerp(new THREE.Color(profile.pantsSeamColor), 0.32)
+    } else {
+      color.setHex(profile.shirtColor)
+      const stripeX = Math.abs(Math.sin(x * 58)) > 0.94
+      const stripeZ = Math.abs(Math.sin(z * 58)) > 0.94
+      if (stripeX || stripeZ) color.lerp(new THREE.Color(profile.shirtStripeColor), stripeX && stripeZ ? 0.48 : 0.27)
+    }
+    colors[i * 3] = color.r
+    colors[i * 3 + 1] = color.g
+    colors[i * 3 + 2] = color.b
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+}

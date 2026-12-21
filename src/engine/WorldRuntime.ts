@@ -18,6 +18,8 @@ export class WorldRuntime {
   private target = new THREE.Vector3()
   private movePath: THREE.Vector3[] = []
   private currentTime = 15
+  private characterRequest = 0
+  activeCharacterId = 'farmer'
   private readonly touchInput = new THREE.Vector2()
   private pointerDown: [number, number, number] | null = null
   private readonly raycaster = new THREE.Raycaster()
@@ -76,6 +78,32 @@ export class WorldRuntime {
   get timeOfDay(): number { return this.currentTime }
 
   setMoveInput(x: number, y: number): void { this.touchInput.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1)) }
+
+  async setPlayerCharacter(id: string): Promise<boolean> {
+    const factories = this.scene.userData.characterFactories as Record<string, (() => THREE.Object3D | Promise<THREE.Object3D>)> | undefined
+    const factory = factories?.[id]
+    if (!factory) return false
+    const request = ++this.characterRequest
+    try {
+      const character = await factory()
+      if (request !== this.characterRequest) {
+        (character.userData.dispose as (() => void) | undefined)?.()
+        return false
+      }
+      character.name = id
+      const previous = this.player.children[0]
+      if (previous) {
+        this.player.remove(previous);
+        (previous.userData.dispose as (() => void) | undefined)?.()
+      }
+      this.player.add(character)
+      this.activeCharacterId = id
+      return true
+    } catch (error) {
+      console.error(`Could not switch to character '${id}'.`, error)
+      return false
+    }
+  }
 
   dispose(): void {
     cancelAnimationFrame(this.frame)
