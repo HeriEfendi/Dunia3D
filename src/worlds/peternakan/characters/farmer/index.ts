@@ -1,0 +1,6 @@
+export { createFarmer } from './factory'
+export { createFarmerAnimator, FarmerAnimator } from './animation'
+export { loadFarmer, loadFarmerGLB } from './loader'
+export { createFarmerMaterials, makeFabricMaterial, makeMaterial, makeFabricMaps, createSkinMaterial, makeSkinBumpTexture, createHairCardMaterial, makeHairCardTexture } from './materials'
+export { IPD, EYE_Y, EYE_Z, EYEBALL_RADIUS, buildEyes } from './parts/eyes'
+export type { FarmerAnimationRig, FarmerAnimatorOptions, FarmerMaterials, LoadedFarmer, LoadFarmerOptions } from './types'

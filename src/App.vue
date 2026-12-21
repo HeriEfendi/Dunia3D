@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { WorldRuntime } from './engine/WorldRuntime'
+import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
+import { loadProject, saveProject } from './data/database'
+import { starterProject, type WorldProject } from './domain/project'
+
+const viewport = ref<HTMLElement>()
+const project = ref<WorldProject>(structuredClone(starterProject))
+const activeLocation = computed(() => project.value.locations.find((item) => item.id === project.value.activeLocationId) ?? project.value.locations[0]!)
+const saveState = ref('Lokal di perangkat')
+const showLocations = ref(false)
+const worldTime = ref(15)
+const joystickTransform = ref('translate(0px, 0px)')
+let world: WorldRuntime | undefined
+
+onMounted(async () => {
+  if (!viewport.value) return
+  try {
+    const saved = await loadProject(project.value.id)
+    if (saved) project.value = saved
+  } catch { saveState.value = 'Penyimpanan belum tersedia' }
+  world = new WorldRuntime(viewport.value, buildPeternakanWorld)
+  world.teleport(activeLocation.value)
+})
+onBeforeUnmount(() => world?.dispose())
+
+function travel(id: string): void {
+  const location = project.value.locations.find((item) => item.id === id)
+  if (!location) return
+  project.value.activeLocationId = id
+  world?.teleport(location)
+  showLocations.value = false
+}
+
+function setWorldTime(hour: number): void {
+  worldTime.value = hour
+  world?.setTime(hour)
+}
+
+function moveJoystick(event: PointerEvent): void {
+  const ring = event.currentTarget as HTMLElement
+  const rect = ring.getBoundingClientRect(), dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2)
+  const distance = Math.hypot(dx, dy), scale = distance > 42 ? 42 / distance : 1
+  const x = dx * scale, y = dy * scale
+  joystickTransform.value = `translate(${x}px, ${y}px)`
+  world?.setMoveInput(x / 42, -y / 42)
+}
+
+function releaseJoystick(): void { joystickTransform.value = 'translate(0px, 0px)'; world?.setMoveInput(0, 0) }
+
+async function save(): Promise<void> {
+  saveState.value = 'Menyimpan…'
+  try { await saveProject(project.value); saveState.value = 'Tersimpan di perangkat' }
+  catch { saveState.value = 'Gagal menyimpan' }
+}
+</script>
+
+<template>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Dunia 3D beranda"><span class="brand-mark">D</span><span>Dunia<span class="brand-light">3D</span></span></a>
+      <div class="world-meta"><span class="eyebrow">DUNIA AKTIF</span><strong>{{ project.name }}</strong></div>
+      <div class="top-actions"><span class="save-status"><i></i>{{ saveState }}</span><button class="save-button" @click="save">Simpan dunia</button><button class="avatar" aria-label="Profil">A</button></div>
+    </header>
+
+    <section class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-head"><div><span class="eyebrow">JELAJAHI</span><h1>Dunia terbuka</h1></div><button class="icon-button" aria-label="Opsi dunia">···</button></div>
+        <div class="location-card"><div class="location-preview"><span>✦</span><span>WORLD / 01</span></div><div class="location-info"><span class="eyebrow">LOKASI SEKARANG</span><h2>{{ activeLocation.name }}</h2><p>{{ activeLocation.description }}</p></div></div>
+        <button class="travel-trigger" @click="showLocations = !showLocations"><span class="pin-icon">⌖</span><span><strong>Pindah lokasi</strong><small>Pilih tempat di dunia</small></span><span class="chevron">{{ showLocations ? '⌃' : '⌄' }}</span></button>
+        <div v-if="showLocations" class="location-list"><button v-for="location in project.locations" :key="location.id" class="location-option" :class="{ selected: activeLocation.id === location.id }" @click="travel(location.id)"><span class="location-dot"></span><span><strong>{{ location.name }}</strong><small>{{ location.description }}</small></span><span v-if="activeLocation.id === location.id" class="check">✓</span></button></div>
+        <div class="sidebar-divider"></div>
+        <div class="sidebar-head section-title"><div><span class="eyebrow">RUANG KERJA</span><h2>Mode</h2></div></div>
+        <button class="mode-item active"><span class="mode-icon">◉</span><span><strong>Jelajahi</strong><small>Berjalan di dunia</small></span><span class="mode-arrow">↗</span></button>
+        <button class="mode-item" disabled><span class="mode-icon">＋</span><span><strong>Bangun</strong><small>Segera hadir</small></span></button>
+        <button class="mode-item" disabled><span class="mode-icon">◷</span><span><strong>Kreator</strong><small>Segera hadir</small></span></button>
+        <div class="sidebar-footer"><span class="status-pulse"></span><span>Semesta lokal</span><span class="version">ALPHA 0.1</span></div>
+      </aside>
+
+      <section class="world-panel">
+        <div ref="viewport" class="viewport" aria-label="Viewport dunia 3D">
+          <div class="viewport-top"><div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ activeLocation.name }}</strong></div><div class="scene-tools"><button title="Atur ulang tampilan" @click="travel(activeLocation.id)">⌖</button><button title="Tampilan penuh">⛶</button></div></div>
+          <div class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
+          <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
+          <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
+          <div class="viewport-bottom"><div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>Geser untuk memutar kamera</span></div><div class="zoom-tools"><button>−</button><span>100%</span><button>＋</button></div></div>
+          <div class="crosshair">＋</div>
+        </div>
+        <footer class="world-footer"><span><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ project.locations.length }} lokasi <b>·</b> World v{{ project.version }}</span></footer>
+      </section>
+    </section>
+  </main>
+</template>

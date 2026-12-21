@@ -1,0 +1,39 @@
+# Roadmap
+
+## Tahap 1 — Pondasi aplikasi
+- [x] Vue, TypeScript, Vite, Three.js, Dexie
+- [x] Viewport eksplorasi dan menu lokasi
+- [x] Simpan proyek lokal
+- [x] Pisahkan runtime generik dari modul world peternakan yang diturunkan dari HTML master
+- [x] Port builder model rinci sapi, domba, ayam, petani dan komponen bangunan/properti ke file modular
+- [x] Pisahkan helper geometri, material/tekstur, dan kontrak rig farmer ke modul tersendiri
+- [x] Susun farmer dalam folder slug terpisah dengan factory dan builder bagian tubuh
+- [x] Pecah eyes/hair dan material/utilitas farmer; lengkapi GLB-first, procedural fallback, dan LOD
+- [x] Siklus siang/malam, awan bergerak, kincir berputar, AI wandering hewan, animasi jalan, dan klik-ke-jalan
+- [x] Joystick sentuh dan collider dasar untuk lingkungan/hewan
+- [x] A* untuk rute klik-ke-jalan mengitari rintangan
+- [x] Resolusi pemisahan antarhewan untuk mencegah sapi/domba saling menembus
+- [ ] Verifikasi build dan kontrol lintas ukuran layar
+- [ ] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi
+
+## Tahap 2 — Dunia yang bisa dibangun
+- [ ] Pemilihan, penempatan, pemindahan, dan penghapusan objek
+- [ ] Karakter/hewan sebagai entitas bertipe dengan ID stabil
+- [ ] Simpan/muat perubahan dunia dan titik lokasi
+- [ ] Impor/ekspor proyek
+
+## Tahap 3 — Dunia ekspansif
+- [ ] Skema chunk dan indeks entitas
+- [ ] Streaming chunk sekitar pemain/lokasi
+- [ ] Persistensi perubahan chunk dan migrasi format
+- [ ] Pengujian performa pada perangkat target
+
+## Tahap 4 — Konten berbantuan AI
+- [ ] CLI untuk validasi, inspeksi, dan perubahan proyek
+- [ ] Skema perintah aman dengan preview/diff
+- [ ] Generasi scene/konten sosial yang dapat diulang dengan seed
+
+## Tahap 5 — Kreator dan distribusi
+- [ ] Kamera sinematik dan preset rasio video
+- [ ] Rekam/ekspor, teks, audio, dan timeline
+- [ ] Integrasi Tauri 2 serta uji target desktop/mobile
