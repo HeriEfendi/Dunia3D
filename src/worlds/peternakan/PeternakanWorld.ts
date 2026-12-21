@@ -31,8 +31,8 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   place(createChickenCoop(), -13, 10, Math.PI / 2)
   const windmill = createWindmill(); place(windmill, -3, -22)
   scene.userData.windmillBlades = windmill.userData.animation.blades
-  for (let i = 0; i < 46; i++) { const angle = i * 2.399, radius = 40 + (i % 7) * 8; place(createTree(0.9 + (i % 4) * 0.13), Math.cos(angle) * radius, Math.sin(angle) * radius) }
-  for (const [x, z] of [[-28, -4], [-16, 16], [27, 17], [29, -15], [5, -18], [-30, -19], [-30, 18]]) place(createTree(1.2), x, z)
+  for (let i = 0; i < 46; i++) { const angle = i * 2.399, radius = 40 + (i % 7) * 8; place(createTree(0.9 + (i % 4) * 0.13, i), Math.cos(angle) * radius, Math.sin(angle) * radius) }
+  for (const [idx, [x, z]] of ([[-28, -4], [-16, 16], [27, 17], [29, -15], [5, -18], [-30, -19], [-30, 18]] as const).entries()) place(createTree(1.2, idx + 1), x, z)
   const animals: THREE.Group[] = []
   for (let i = 0; i < 4; i++) {
     const cow = createCow(i); cow.position.set([7, 13, 18, 10][i]!, 0, [-2, 4, -5, 7][i]!)
