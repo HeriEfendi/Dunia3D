@@ -3,6 +3,12 @@ export { loadHumanoid, loadHumanoidGLB } from './loader'
 export type { LoadedHumanoid, LoadHumanoidOptions } from './loader'
 export { createHumanoidAnimator, HumanoidAnimator } from './animation'
 export {
+  createHumanoidClipController,
+  HUMANOID_UAL1_URL,
+  HUMANOID_UAL2_URL,
+  type HumanoidClipController,
+} from './clip-retarget'
+export {
   createHumanoidMaterials,
   makeFabricMaterial,
   makeFabricMaps,

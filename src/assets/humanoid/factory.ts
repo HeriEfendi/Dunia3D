@@ -34,8 +34,11 @@ export function createHumanoid(profile: HumanoidProfile): THREE.Group {
     ...rig,
     rig,
     animator,
-    update: (dt: number, moving = false) => animator.update(dt, moving),
+    update: (dt: number, moving = false, running = false) => animator.update(dt, moving, running),
+    playAction: (clipName: string, options?: { loop?: boolean; fade?: number; timeScale?: number }) => animator.playAction(clipName, options),
+    stopAction: () => animator.stopAction(),
   }
+  root.userData.dispose = () => animator.dispose()
   root.userData.assetId = profile.assetId
   root.userData.forward = '+Z'
   root.userData.approximateHeight = profile.approximateHeight ?? 1.88

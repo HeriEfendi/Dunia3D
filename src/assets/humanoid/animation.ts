@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createHumanoidClipController, type HumanoidClipController } from './clip-retarget'
 import type { HumanoidAnimationRig, HumanoidAnimatorOptions } from './types'
 
 const defaults: Required<HumanoidAnimatorOptions> = {
@@ -9,7 +10,11 @@ const defaults: Required<HumanoidAnimatorOptions> = {
   blinkDuration: 0.14,
 }
 
-/** Reusable idle animator for any humanoid character; locomotion gait stays in WorldRuntime. */
+/**
+ * Reusable animator for any humanoid character.
+ * Uses lazy-loaded CC0 GLB clips (`ual1-animations.glb` / `ual2-animations.glb`) via delta-quaternion retargeting,
+ * layered with procedural blink, eye gaze, and subtle breathing. Falls back cleanly while clips load.
+ */
 export class HumanoidAnimator {
   private elapsed = 0
   private blinkTimer: number
@@ -18,10 +23,32 @@ export class HumanoidAnimator {
   private readonly gaze = new THREE.Vector3()
   private gazeOverride = false
   private gazeDrift = 0
+  private readonly clips: HumanoidClipController
 
   constructor(private readonly rig: HumanoidAnimationRig, options: HumanoidAnimatorOptions = {}) {
     this.settings = { ...defaults, ...options }
     this.blinkTimer = this.nextBlink()
+    this.clips = createHumanoidClipController(rig)
+  }
+
+  get hasClipDriver(): boolean {
+    return this.clips.ready
+  }
+
+  get activeClip(): string | null {
+    return this.clips.activeClip
+  }
+
+  playAction(clipName: string, options?: { loop?: boolean; fade?: number; timeScale?: number }): Promise<boolean> {
+    return this.clips.playAction(clipName, options)
+  }
+
+  stopAction(): void {
+    this.clips.stopAction()
+  }
+
+  dispose(): void {
+    this.clips.dispose()
   }
 
   private nextBlink(): number {
@@ -44,9 +71,11 @@ export class HumanoidAnimator {
     this.gazeOverride = false
   }
 
-  update(dt: number, isMoving = false): void {
+  update(dt: number, isMoving = false, isRunning = false): void {
     this.elapsed += dt
     const idle = isMoving ? 0 : 1
+    const clipActive = this.clips.update(dt, isMoving, isRunning)
+
     this.blinkTimer -= dt
     if (this.blinkTimer <= 0 && this.blinkPhase < 0) this.blink()
     let blink = 0
@@ -58,18 +87,20 @@ export class HumanoidAnimator {
     for (const lid of this.rig.eyelids?.upper ?? []) lid.pivot.rotation.x = blink * Math.PI * 0.45
     for (const lid of this.rig.eyelids?.lower ?? []) lid.pivot.rotation.x = -blink * Math.PI * 0.30
 
-    const sway = this.settings.headSwayAmount * idle
-    this.rig.head.rotation.y = Math.sin(this.elapsed * 0.7) * sway
-    this.rig.head.rotation.x = Math.sin(this.elapsed * 0.5) * sway * 0.7
-    this.rig.head.rotation.z = Math.sin(this.elapsed * 0.35) * sway * 0.3
-
     const breath = Math.sin(this.elapsed * this.settings.breathingRate * Math.PI * 2)
     if (this.rig.torso) {
       this.rig.torso.scale.y = 1 + breath * 0.006 * idle
-      this.rig.torso.rotation.z = Math.sin(this.elapsed * 0.19) * 0.008 * idle
+      if (!clipActive) this.rig.torso.rotation.z = Math.sin(this.elapsed * 0.19) * 0.008 * idle
     }
-    for (const arm of this.rig.arms) arm.pivot.rotation.z = arm.side * breath * 0.012 * idle
-    for (const leg of this.rig.legs) leg.pivot.rotation.z = leg.side * Math.sin(this.elapsed * 0.55) * 0.004 * idle
+
+    if (!clipActive) {
+      const sway = this.settings.headSwayAmount * idle
+      this.rig.head.rotation.y = Math.sin(this.elapsed * 0.7) * sway
+      this.rig.head.rotation.x = Math.sin(this.elapsed * 0.5) * sway * 0.7
+      this.rig.head.rotation.z = Math.sin(this.elapsed * 0.35) * sway * 0.3
+      for (const arm of this.rig.arms) arm.pivot.rotation.z = arm.side * breath * 0.012 * idle
+      for (const leg of this.rig.legs) leg.pivot.rotation.z = leg.side * Math.sin(this.elapsed * 0.55) * 0.004 * idle
+    }
 
     if (!this.gazeOverride) this.gaze.copy(this.rig.root.localToWorld(new THREE.Vector3(0, 1.6, 10)))
     this.gazeDrift += dt

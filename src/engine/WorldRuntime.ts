@@ -114,6 +114,7 @@ export class WorldRuntime {
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp)
     this.scene.traverse((object) => {
+      if (object.userData?.dispose && typeof object.userData.dispose === 'function') object.userData.dispose()
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose()
         const materials = Array.isArray(object.material) ? object.material : [object.material]
@@ -167,28 +168,31 @@ export class WorldRuntime {
     const animation = farmer?.userData.animation as {
       legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>
       arms?: Array<{ pivot: THREE.Group; side: number; elbow?: THREE.Group; wrist?: THREE.Group }>
+      animator?: { hasClipDriver?: boolean }
+      update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
-    const updateFarmer = (farmer?.userData.animation as { update?: (delta: number, moving?: boolean, running?: boolean) => void } | undefined)?.update
-    updateFarmer?.(dt, moving, moving && this.keys.has('shift'))
+    animation?.update?.(dt, moving, moving && this.keys.has('shift'))
     npcs?.forEach((npc) => {
       const update = (npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined)?.update
       update?.(dt, false)
     })
-    const phase = elapsed * 8
-    animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
-      const swing = Math.sin(phase) * side
-      pivot.rotation.x = moving ? swing * 0.48 : pivot.rotation.x * 0.82
-      const bend = moving ? Math.max(0, Math.cos(phase) * side) * 0.52 : 0
-      if (knee) knee.rotation.x = moving ? bend : knee.rotation.x * 0.78
-      if (ankle) ankle.rotation.x = moving ? -bend * 0.42 + Math.sin(phase) * side * 0.08 : ankle.rotation.x * 0.78
-    })
-    animation?.arms?.forEach(({ pivot, side, elbow, wrist }) => {
-      const swing = -Math.sin(phase) * side
-      pivot.rotation.x = moving ? swing * 0.42 : pivot.rotation.x * 0.82
-      const bend = moving ? 0.14 + Math.max(0, Math.cos(phase) * side) * 0.26 : 0
-      if (elbow) elbow.rotation.x = moving ? bend : elbow.rotation.x * 0.78
-      if (wrist) wrist.rotation.x = moving ? -bend * 0.25 : wrist.rotation.x * 0.78
-    })
+    if (!animation?.animator?.hasClipDriver) {
+      const phase = elapsed * 8
+      animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
+        const swing = Math.sin(phase) * side
+        pivot.rotation.x = moving ? swing * 0.48 : pivot.rotation.x * 0.82
+        const bend = moving ? Math.max(0, Math.cos(phase) * side) * 0.52 : 0
+        if (knee) knee.rotation.x = moving ? bend : knee.rotation.x * 0.78
+        if (ankle) ankle.rotation.x = moving ? -bend * 0.42 + Math.sin(phase) * side * 0.08 : ankle.rotation.x * 0.78
+      })
+      animation?.arms?.forEach(({ pivot, side, elbow, wrist }) => {
+        const swing = -Math.sin(phase) * side
+        pivot.rotation.x = moving ? swing * 0.42 : pivot.rotation.x * 0.82
+        const bend = moving ? 0.14 + Math.max(0, Math.cos(phase) * side) * 0.26 : 0
+        if (elbow) elbow.rotation.x = moving ? bend : elbow.rotation.x * 0.78
+        if (wrist) wrist.rotation.x = moving ? -bend * 0.25 : wrist.rotation.x * 0.78
+      })
+    }
     if (animals) updateAnimals(animals, dt, elapsed, this.scene.userData.obstacles as WorldObstacles | undefined, this.player.position)
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (blades) blades.rotation.z += dt * 0.9

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createAnimalClipController, type AnimalClipController, type AnimalRigLike } from '../../assets/animals'
 import { resolveWorldCollision, type WorldObstacles } from './CollisionSystem'
 
 export interface AnimalRuntimeData {
@@ -8,13 +9,23 @@ export interface AnimalRuntimeData {
   target: THREE.Vector2
   wait: number
   phase: number
+  clipController?: AnimalClipController
 }
 
 export function registerAnimal(animal: THREE.Group, region: [number, number, number, number], speed: number, hop = false, seed = 1): void {
+  const species = typeof animal.userData.species === 'string' ? animal.userData.species : undefined
+  const rig = animal.userData.animation as AnimalRigLike | undefined
+  const clipController = species && rig ? createAnimalClipController(rig, species) : undefined
   animal.userData.animalAI = {
     region, speed, hop, target: new THREE.Vector2(animal.position.x, animal.position.z),
     wait: (seed * 0.73) % 3, phase: (seed * 1.91) % 6,
+    clipController,
   } satisfies AnimalRuntimeData
+  if (clipController) {
+    animal.userData.playClip = (name: string, options?: { loop?: boolean; fade?: number; timeScale?: number }) =>
+      clipController.playClip(name, options)
+    animal.userData.dispose = () => clipController.dispose()
+  }
 }
 
 function rand(seed: number): number { return (Math.sin(seed * 127.1 + 311.7) * 43758.5453) % 1 }
@@ -46,15 +57,19 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
       }
     }
     ai.phase += moving ? dt * ai.speed * 6 : 0
-    animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
-      const stride = Math.sin(ai.phase) * side
-      pivot.rotation.x = moving ? stride * (animal.userData.species === 'chicken' ? 0.42 : 0.32) : pivot.rotation.x * 0.85
-      const bend = moving ? Math.max(0, Math.cos(ai.phase) * side) * (animal.userData.species === 'cow' ? 0.42 : animal.userData.species === 'sheep' ? 0.35 : 0.28) : 0
-      if (knee) knee.rotation.x = moving ? bend : knee.rotation.x * 0.82
-      if (ankle) ankle.rotation.x = moving ? -bend * 0.38 - stride * 0.08 : ankle.rotation.x * 0.82
-    })
-    if (animation?.tail) { animation.tail.rotation.x = Math.sin(time * 2 + ai.phase) * 0.15; animation.tail.rotation.z = Math.sin(time * 1.3 + ai.phase) * 0.12 }
-    if (animation?.head) animation.head.rotation.x = (animal.userData.species === 'sheep' ? 0.25 : 0.3) + (ai.wait > 0 ? Math.max(0, Math.sin(time * 0.6 + ai.phase)) * 0.35 : 0)
+    const grazing = !moving && ai.wait > 0 && Math.sin(time * 0.45 + animal.id * 1.7) > 0.35
+    const clipActive = ai.clipController?.update(dt, moving, grazing) ?? false
+    if (!clipActive) {
+      animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
+        const stride = Math.sin(ai.phase) * side
+        pivot.rotation.x = moving ? stride * (animal.userData.species === 'chicken' ? 0.42 : 0.32) : pivot.rotation.x * 0.85
+        const bend = moving ? Math.max(0, Math.cos(ai.phase) * side) * (animal.userData.species === 'cow' ? 0.42 : animal.userData.species === 'sheep' ? 0.35 : 0.28) : 0
+        if (knee) knee.rotation.x = moving ? bend : knee.rotation.x * 0.82
+        if (ankle) ankle.rotation.x = moving ? -bend * 0.38 - stride * 0.08 : ankle.rotation.x * 0.82
+      })
+      if (animation?.tail) { animation.tail.rotation.x = Math.sin(time * 2 + ai.phase) * 0.15; animation.tail.rotation.z = Math.sin(time * 1.3 + ai.phase) * 0.12 }
+      if (animation?.head) animation.head.rotation.x = (animal.userData.species === 'sheep' ? 0.25 : 0.3) + (ai.wait > 0 ? Math.max(0, Math.sin(time * 0.6 + ai.phase)) * 0.35 : 0)
+    }
     animal.position.y = ai.hop && moving ? Math.abs(Math.sin(ai.phase)) * 0.06 : 0
   }
 
