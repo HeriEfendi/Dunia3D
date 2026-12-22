@@ -19,12 +19,18 @@ export function createHumanoid(profile: HumanoidProfile): THREE.Group {
   root.name = profile.name
   const materials = createHumanoidMaterials(profile)
   const legs = buildLegs(root, materials)
+  const waistY = 0.98
   const torso = buildTorso(root, materials, profile)
-  const arms = buildArms(root, materials)
-  const head = buildHead(root, materials, profile)
+  const arms = buildArms(torso, materials)
+  const head = buildHead(torso, materials, profile)
   const { eyes, eyelids } = buildEyes(head, materials.skinLight, materials.hair, profile.irisColor)
   buildHair(head, materials, profile)
   buildHat(head, materials, profile)
+
+  // Re-center torso at the waist after ALL torso/neck/head/arm parts are added,
+  // so spine rotation never pulls the chest off the pelvis or detaches the neck/arms.
+  torso.position.y = waistY
+  for (const child of torso.children) child.position.y -= waistY
 
   if (profile.scale && profile.scale !== 1) root.scale.setScalar(profile.scale)
 

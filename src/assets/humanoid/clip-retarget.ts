@@ -38,12 +38,13 @@ export function createHumanoidClipController(rig: HumanoidAnimationRig): Humanoi
       bindings.push({
         sourceBone: 'spine_02',
         target: rig.torso,
-        weight: 0.72,
-        axisScale: [0.65, 0.75, 0.55],
+        weight: 0.55,
+        axisScale: [0.45, 0.5, 0.35],
       })
     }
     bindings.push({
       sourceBone: 'Head',
+      parentSourceBone: rig.torso ? 'spine_02' : undefined,
       target: rig.head,
       weight: 0.65,
       axisScale: [0.65, 0.75, 0.55],
@@ -53,6 +54,7 @@ export function createHumanoidClipController(rig: HumanoidAnimationRig): Humanoi
       const suffix = arm.side > 0 ? 'l' : 'r'
       bindings.push({
         sourceBone: `upperarm_${suffix}`,
+        parentSourceBone: rig.torso ? 'spine_02' : undefined,
         target: arm.pivot,
         restClipName: 'Idle_Loop',
         weight: 0.92,
