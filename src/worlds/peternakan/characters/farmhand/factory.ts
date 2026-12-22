@@ -1,4 +1,4 @@
-import { loadRiggedHumanoid } from '../../../../assets/humanoid'
+import { FARMHAND_LOCOMOTION_CLIPS, loadRiggedHumanoid } from '../../../../assets/humanoid'
 
 /** Farmhand-specific look; rig import, animation playback and mesh coloring are shared globally. */
 export function createFarmhand() {
@@ -14,5 +14,7 @@ export function createFarmhand() {
     pantsSeamColor: 0x718195,
     bootsColor: 0x392b23,
     walkClipName: 'Walking',
+    runClipName: 'Running',
+    animationClips: FARMHAND_LOCOMOTION_CLIPS,
   })
 }

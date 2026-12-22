@@ -168,8 +168,8 @@ export class WorldRuntime {
       legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>
       arms?: Array<{ pivot: THREE.Group; side: number; elbow?: THREE.Group; wrist?: THREE.Group }>
     } | undefined
-    const updateFarmer = (farmer?.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined)?.update
-    updateFarmer?.(dt, moving)
+    const updateFarmer = (farmer?.userData.animation as { update?: (delta: number, moving?: boolean, running?: boolean) => void } | undefined)?.update
+    updateFarmer?.(dt, moving, moving && this.keys.has('shift'))
     npcs?.forEach((npc) => {
       const update = (npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined)?.update
       update?.(dt, false)

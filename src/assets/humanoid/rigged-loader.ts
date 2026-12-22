@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { segmentSkinnedMesh } from './parts/segmentSkinnedMesh'
 
 /** Appearance/profile contract for a reusable externally rigged humanoid GLB. */
 export interface RiggedHumanoidProfile {
@@ -14,6 +15,8 @@ export interface RiggedHumanoidProfile {
   pantsSeamColor: number
   bootsColor: number
   walkClipName?: string
+  runClipName?: string
+  animationClips?: THREE.AnimationClip[]
 }
 
 /** Load a skinned humanoid GLB, recolor its untextured mesh, and expose a locomotion update hook. */
@@ -31,28 +34,44 @@ export async function loadRiggedHumanoid(profile: RiggedHumanoidProfile): Promis
     colorHumanoidGeometry(object.geometry, profile, height, bounds.getSize(new THREE.Vector3()).x)
     object.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 })
   })
+  const skinnedMeshes: THREE.SkinnedMesh[] = []
+  gltf.scene.traverse((object) => { if (object instanceof THREE.SkinnedMesh) skinnedMeshes.push(object) })
+  for (const source of skinnedMeshes) {
+    const parts = segmentSkinnedMesh(source, profile.name)
+    if (parts.length === 1 && parts[0]?.mesh === source) continue
+    const parent = source.parent
+    if (!parent) continue
+    for (const part of parts) parent.add(part.mesh)
+    parent.remove(source)
+    source.geometry.dispose()
+  }
 
   const group = new THREE.Group()
   group.name = profile.name
   group.userData.assetId = profile.assetId
   group.userData.source = 'rigged humanoid GLB'
   group.userData.approximateHeight = height
-  group.userData.animations = gltf.animations
+  const clips = profile.animationClips ?? gltf.animations
+  group.userData.animations = clips
   group.add(gltf.scene)
 
   const mixer = new THREE.AnimationMixer(gltf.scene)
   const preferred = profile.walkClipName?.toLowerCase()
-  const walkClip = gltf.animations.find((clip) => clip.name.toLowerCase() === preferred)
-    ?? gltf.animations.find((clip) => /walk/i.test(clip.name))
-    ?? gltf.animations[0]
+  const walkClip = clips.find((clip) => clip.name.toLowerCase() === preferred)
+    ?? clips.find((clip) => /walk/i.test(clip.name))
+    ?? clips[0]
   const walkAction = walkClip ? mixer.clipAction(walkClip) : undefined
-  let moving = false
+  const runClip = clips.find((clip) => clip.name.toLowerCase() === profile.runClipName?.toLowerCase())
+    ?? clips.find((clip) => /run/i.test(clip.name))
+  const runAction = runClip ? mixer.clipAction(runClip) : undefined
+  let activeAction: THREE.AnimationAction | undefined
   group.userData.animation = {
-    update: (delta: number, isMoving = false) => {
-      if (isMoving !== moving) {
-        moving = isMoving
-        if (moving && walkAction) walkAction.reset().fadeIn(0.16).play()
-        else walkAction?.fadeOut(0.16)
+    update: (delta: number, isMoving = false, isRunning = false) => {
+      const nextAction = isMoving ? (isRunning && runAction ? runAction : walkAction) : undefined
+      if (nextAction !== activeAction) {
+        activeAction?.fadeOut(0.16)
+        activeAction = nextAction
+        if (activeAction) activeAction.reset().fadeIn(0.16).play()
       }
       mixer.update(delta)
     },

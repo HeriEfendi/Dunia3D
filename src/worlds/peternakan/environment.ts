@@ -1,81 +1,12 @@
 import * as THREE from 'three'
-import { box, cylinder, mat, mesh } from './shared'
+import { box, cylinder, mat, mesh } from '../../assets/core'
 import {
   getHayMaterial,
   getIronMaterial,
   getStoneMaterial,
   getWoodSidingMaterial,
-} from './buildings/materials'
-
-function createGrassTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
-  const size = 256
-  const colorCanvas = document.createElement('canvas')
-  const bumpCanvas = document.createElement('canvas')
-  colorCanvas.width = colorCanvas.height = size
-  bumpCanvas.width = bumpCanvas.height = size
-  const ctx = colorCanvas.getContext('2d')!
-  const btx = bumpCanvas.getContext('2d')!
-
-  ctx.fillStyle = '#5a8f40'
-  ctx.fillRect(0, 0, size, size)
-  btx.fillStyle = '#808080'
-  btx.fillRect(0, 0, size, size)
-
-  let seed = 11
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  // Soft organic turf blotches
-  for (let i = 0; i < 65; i++) {
-    const x = random() * size, y = random() * size, r = 16 + random() * 34
-    ctx.fillStyle = random() > 0.5 ? 'rgba(72,118,46,0.22)' : 'rgba(116,158,68,0.18)'
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
-  }
-  // Fine grass blades
-  for (let i = 0; i < 3800; i++) {
-    const x = random() * size, y = random() * size
-    const h = 2 + random() * 4
-    ctx.fillStyle = `hsl(${86 + random() * 32},${36 + random() * 26}%,${24 + random() * 24}%)`
-    ctx.fillRect(x, y, 1.5, h)
-    const bv = Math.round(98 + random() * 68)
-    btx.fillStyle = `rgb(${bv},${bv},${bv})`
-    btx.fillRect(x, y, 1.5, h)
-  }
-  // Tiny subtle wildflower flecks (clover/daisy)
-  for (let i = 0; i < 18; i++) {
-    ctx.fillStyle = random() > 0.35 ? 'rgba(245,242,220,0.65)' : 'rgba(235,205,78,0.6)'
-    ctx.fillRect(random() * size, random() * size, 2, 2)
-  }
-
-  const map = new THREE.CanvasTexture(colorCanvas)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.repeat.set(42, 42)
-  map.colorSpace = THREE.SRGBColorSpace
-  map.anisotropy = 8
-
-  const bumpMap = new THREE.CanvasTexture(bumpCanvas)
-  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping
-  bumpMap.repeat.set(42, 42)
-  return { map, bumpMap }
-}
-
-function createDirtTexture(): THREE.CanvasTexture {
-  const size = 128
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#a2855c'
-  ctx.fillRect(0, 0, size, size)
-  let seed = 79
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  for (let i = 0; i < 1400; i++) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(130,100,64,0.32)' : 'rgba(188,162,122,0.28)'
-    ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 3, 2)
-  }
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(4, 1)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
+} from '../../assets/buildings'
+import { createDirtTexture, createGrassTextures } from '../../assets/environment'
 
 /** Build the grounded peternakan terrain, pond with reeds/lilies, hay bales, trough, and post-and-rail fence. */
 export function addPeternakanEnvironment(scene: THREE.Scene): void {

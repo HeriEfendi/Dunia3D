@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mesh } from '../shared'
+import { mesh } from '../../../assets/core'
 import { getBarkMaterial } from '../../../assets/buildings'
 import { addCanopyClusters, createFlaredTrunk, createScallopedCone } from '../../../assets/plants'
 

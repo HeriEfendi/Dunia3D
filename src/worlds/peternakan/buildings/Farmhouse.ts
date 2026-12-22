@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { box, cylinder, mat, mesh } from '../shared'
+import { box, cylinder, mat, mesh } from '../../../assets/core'
 import {
   addGableWall,
   addPitchedRoof,

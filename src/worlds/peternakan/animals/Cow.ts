@@ -7,7 +7,6 @@ import {
   ell,
   interpolateSpineRings,
   mat,
-  seededNoise,
   type SpineRing,
 } from '../../../assets/core'
 import {
@@ -15,9 +14,10 @@ import {
   addCurvedTail,
   addTaperedEar,
   buildQuadrupedLeg,
+  furTexture,
+  makeHideBumpTexture,
   type QuadrupedLegResult,
 } from '../../../assets/animals'
-import { furTexture } from '../textures'
 
 const coats = [
   ['#f2eee6', '#1a1a1a'],
@@ -25,27 +25,6 @@ const coats = [
   ['#f2eee6', '#6b4025'],
   ['#5a3520', '#d8c8aa'],
 ] as const
-
-function makeHideBumpTexture(seed: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 128
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Unable to create cow hide bump texture')
-  const image = ctx.createImageData(128, 128)
-  const rand = seededNoise(seed)
-  for (let i = 0; i < image.data.length; i += 4) {
-    const noise = 112 + Math.floor(rand() * 48)
-    image.data[i] = image.data[i + 1] = image.data[i + 2] = noise
-    image.data[i + 3] = 255
-  }
-  ctx.putImageData(image, 0, 0)
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(3, 2)
-  texture.colorSpace = THREE.NoColorSpace
-  texture.anisotropy = 8
-  return texture
-}
 
 function createHorn(parent: THREE.Object3D, side: number, hornMat: THREE.Material, baseMat: THREE.Material): void {
   const points = [

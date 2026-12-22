@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import { box, cylinder, mat, mesh } from '../shared'
+import { box, cylinder, mat, mesh } from '../../../assets/core'
 import {
   getIronMaterial,
   getRoofMaterial,
   getStoneMaterial,
   getStuccoMaterial,
   getWoodSidingMaterial,
-} from './materials'
+} from '../../../assets/buildings'
 
 /** Classic European tower windmill with stone base, stucco shaft, shingled cap, and latticed canvas sails. */
 export function createWindmill(): THREE.Group {

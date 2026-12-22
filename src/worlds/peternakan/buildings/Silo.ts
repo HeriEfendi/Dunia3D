@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { box, cylinder, mat, mesh } from '../shared'
+import { box, cylinder, mat, mesh } from '../../../assets/core'
 import {
   getCorrugatedMetalMaterial,
   getIronMaterial,
   getStoneMaterial,
-} from './materials'
+} from '../../../assets/buildings'
 
 /** Galvanized steel grain silo with concrete base, dome ribs, external chute, and caged ladder. */
 export function createSilo(): THREE.Group {
