@@ -1,0 +1,686 @@
+{
+  "schemaVersion": 1,
+  "license": "CC0 1.0 Universal (Public Domain)",
+  "source": "Quaternius Universal Animation Library 1 & 2 (Standard, in-place)",
+  "rig": "Quaternius / Unreal-Godot Universal Humanoid (in-place)",
+  "bones": [
+    "Head",
+    "neck_01",
+    "index_04_leaf_l",
+    "index_03_l",
+    "index_02_l",
+    "index_01_l",
+    "middle_04_leaf_l",
+    "middle_03_l",
+    "middle_02_l",
+    "middle_01_l",
+    "pinky_04_leaf_l",
+    "pinky_03_l",
+    "pinky_02_l",
+    "pinky_01_l",
+    "ring_04_leaf_l",
+    "ring_03_l",
+    "ring_02_l",
+    "ring_01_l",
+    "thumb_04_leaf_l",
+    "thumb_03_l",
+    "thumb_02_l",
+    "thumb_01_l",
+    "hand_l",
+    "lowerarm_l",
+    "upperarm_l",
+    "clavicle_l",
+    "index_04_leaf_r",
+    "index_03_r",
+    "index_02_r",
+    "index_01_r",
+    "middle_04_leaf_r",
+    "middle_03_r",
+    "middle_02_r",
+    "middle_01_r",
+    "pinky_04_leaf_r",
+    "pinky_03_r",
+    "pinky_02_r",
+    "pinky_01_r",
+    "ring_04_leaf_r",
+    "ring_03_r",
+    "ring_02_r",
+    "ring_01_r",
+    "thumb_04_leaf_r",
+    "thumb_03_r",
+    "thumb_02_r",
+    "thumb_01_r",
+    "hand_r",
+    "lowerarm_r",
+    "upperarm_r",
+    "clavicle_r",
+    "spine_03",
+    "spine_02",
+    "spine_01",
+    "ball_leaf_l",
+    "ball_l",
+    "foot_l",
+    "calf_l",
+    "thigh_l",
+    "ball_leaf_r",
+    "ball_r",
+    "foot_r",
+    "calf_r",
+    "thigh_r",
+    "pelvis",
+    "root",
+    "Armature"
+  ],
+  "packs": [
+    {
+      "id": "ual1",
+      "file": "/animations/humanoid/ual1-animations.glb",
+      "sizeBytes": 1720844,
+      "clips": [
+        {
+          "name": "A_TPose",
+          "duration": 2.5,
+          "loop": false,
+          "channels": 52,
+          "category": "utility"
+        },
+        {
+          "name": "Crouch_Fwd_Loop",
+          "duration": 2,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Crouch_Idle_Loop",
+          "duration": 2.933,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Dance_Loop",
+          "duration": 1,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Death01",
+          "duration": 2.4,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Driving_Loop",
+          "duration": 1.667,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Fixing_Kneeling",
+          "duration": 5.2,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Hit_Chest",
+          "duration": 0.333,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Hit_Head",
+          "duration": 0.433,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Idle_Loop",
+          "duration": 2.5,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_Talking_Loop",
+          "duration": 2.933,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_Torch_Loop",
+          "duration": 1.267,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Interact",
+          "duration": 2,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Jog_Fwd_Loop",
+          "duration": 0.933,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Jump_Land",
+          "duration": 1.267,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Jump_Loop",
+          "duration": 2.5,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Jump_Start",
+          "duration": 1.333,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "PickUp_Table",
+          "duration": 0.833,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Pistol_Aim_Down",
+          "duration": 0.167,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Pistol_Aim_Neutral",
+          "duration": 0.167,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Pistol_Aim_Up",
+          "duration": 0.167,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Pistol_Idle_Loop",
+          "duration": 1.667,
+          "loop": true,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Pistol_Reload",
+          "duration": 1.667,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Pistol_Shoot",
+          "duration": 0.633,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Punch_Cross",
+          "duration": 1,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Punch_Jab",
+          "duration": 0.867,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Push_Loop",
+          "duration": 2.667,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Roll",
+          "duration": 1.467,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Sitting_Enter",
+          "duration": 1.3,
+          "loop": false,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Sitting_Exit",
+          "duration": 1.033,
+          "loop": false,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Sitting_Idle_Loop",
+          "duration": 1.667,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Sitting_Talking_Loop",
+          "duration": 2.933,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Spell_Simple_Enter",
+          "duration": 0.533,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Spell_Simple_Exit",
+          "duration": 0.433,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Spell_Simple_Idle_Loop",
+          "duration": 2.1,
+          "loop": true,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Spell_Simple_Shoot",
+          "duration": 0.5,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sprint_Loop",
+          "duration": 0.667,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Swim_Fwd_Loop",
+          "duration": 1.333,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Swim_Idle_Loop",
+          "duration": 3.333,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Sword_Attack",
+          "duration": 1.533,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Idle",
+          "duration": 1.667,
+          "loop": true,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Walk_Formal_Loop",
+          "duration": 1.333,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Walk_Loop",
+          "duration": 1.333,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        }
+      ]
+    },
+    {
+      "id": "ual2",
+      "file": "/animations/humanoid/ual2-animations.glb",
+      "sizeBytes": 1661424,
+      "clips": [
+        {
+          "name": "Chest_Open",
+          "duration": 1.367,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "ClimbUp_1m",
+          "duration": 0.667,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Consume",
+          "duration": 1.333,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Farm_Harvest",
+          "duration": 2.5,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Farm_PlantSeed",
+          "duration": 2.767,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Farm_Watering",
+          "duration": 3.8,
+          "loop": false,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Hit_Knockback",
+          "duration": 0.833,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Idle_FoldArms_Loop",
+          "duration": 2.5,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_Lantern_Loop",
+          "duration": 2.5,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_No_Loop",
+          "duration": 2.5,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_Rail_Call",
+          "duration": 2.5,
+          "loop": false,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_Rail_Loop",
+          "duration": 2.5,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_Shield_Break",
+          "duration": 1.067,
+          "loop": false,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_Shield_Loop",
+          "duration": 2.5,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Idle_TalkingPhone_Loop",
+          "duration": 2.933,
+          "loop": true,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "LayToIdle",
+          "duration": 1.533,
+          "loop": false,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Melee_Hook",
+          "duration": 0.467,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Melee_Hook_Rec",
+          "duration": 0.6,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "NinjaJump_Idle_Loop",
+          "duration": 2,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "NinjaJump_Land",
+          "duration": 1.267,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "NinjaJump_Start",
+          "duration": 0.967,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "OverhandThrow",
+          "duration": 1.333,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Shield_Dash",
+          "duration": 1.1,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Shield_OneShot",
+          "duration": 0.833,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Slide_Exit",
+          "duration": 0.5,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Slide_Loop",
+          "duration": 2,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Slide_Start",
+          "duration": 0.833,
+          "loop": false,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Sword_Block",
+          "duration": 1.233,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Dash",
+          "duration": 1.567,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Heavy_Combo",
+          "duration": 4.333,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Regular_A",
+          "duration": 0.433,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Regular_A_Rec",
+          "duration": 0.967,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Regular_B",
+          "duration": 0.533,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Regular_B_Rec",
+          "duration": 1.033,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Regular_C",
+          "duration": 2,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "Sword_Regular_Combo",
+          "duration": 3,
+          "loop": false,
+          "channels": 52,
+          "category": "action_combat"
+        },
+        {
+          "name": "TreeChopping_Loop",
+          "duration": 0.967,
+          "loop": true,
+          "channels": 52,
+          "category": "work_interact"
+        },
+        {
+          "name": "Walk_Carry_Loop",
+          "duration": 2,
+          "loop": true,
+          "channels": 52,
+          "category": "locomotion"
+        },
+        {
+          "name": "Yes",
+          "duration": 2.5,
+          "loop": false,
+          "channels": 52,
+          "category": "idle_social"
+        },
+        {
+          "name": "Zombie_Idle_Loop",
+          "duration": 1.333,
+          "loop": true,
+          "channels": 52,
+          "category": "creature_style"
+        },
+        {
+          "name": "Zombie_Scratch",
+          "duration": 1.8,
+          "loop": false,
+          "channels": 52,
+          "category": "creature_style"
+        },
+        {
+          "name": "Zombie_Walk_Fwd_Loop",
+          "duration": 1.333,
+          "loop": true,
+          "channels": 52,
+          "category": "creature_style"
+        }
+      ]
+    }
+  ],
+  "totalUniqueClips": 85
+}

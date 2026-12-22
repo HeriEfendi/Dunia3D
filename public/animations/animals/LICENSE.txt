@@ -1,0 +1,10 @@
+CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Seluruh file animasi di folder ini (animation-only GLB, tanpa mesh/tekstur) berasal dari aset CC0 1.0:
+- Quaternius (https://quaternius.com): Ultimate Animated Animal Pack, Animated Fish Pack, Easy Enemy Pack, Animated Dinosaur Pack
+- Vuena (https://github.com/Vuena/free-low-poly-animals-cc0): Cute Pets & Wildlife Free Sample (cat, fox, owl)
+- johnisking (https://github.com/johnisking/free-3d-game-animations): bird, dog, dragon, fish, snake, spider
+- Gobkit (https://github.com/Ariescar/gobkit-free-assets): swallowtail (23 klip perilaku serangga)
+
+Tidak wajib atribusi, bebas dipakai untuk proyek pribadi maupun komersial.
