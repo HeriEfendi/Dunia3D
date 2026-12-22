@@ -9,7 +9,6 @@ import { createSheep } from './animals/Sheep'
 import { createChicken } from './animals/Chicken'
 import { createFarmer } from './characters/Farmer'
 import { createFemaleVillager } from './characters/female-villager'
-import { createFarmhand } from './characters/farmhand'
 import { createTree } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
 import { registerAnimal } from '../../engine/systems/AnimalSystem'
@@ -59,7 +58,6 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   scene.userData.characterFactories = {
     farmer: () => createFarmer(),
     villager: () => createFemaleVillager(),
-    farmhand: () => createFarmhand(),
   }
   if (player.children[0]) player.children[0].name = 'farmer'
   scene.userData.obstacles = {
