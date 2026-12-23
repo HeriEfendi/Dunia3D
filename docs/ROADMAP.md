@@ -22,6 +22,7 @@
 - [x] Variasi animasi domba: idle, merumput, reaksi kaget, lari menjauh, dan transisi mendarat
 - [x] Batasi sapi dan domba yang makan maksimal empat sekaligus dengan antrean FIFO
 - [x] Tambahkan bebek dan angsa di area kolam dengan builder avian dan animasi bersama
+- [x] Tambahkan 5 zona dunia baru terhubung jalan & pindah instan (**Sawah Terasering**, **Kebun Sayur & Buah**, **Gudang & Penggilingan**, **Pasar Tani & Distribusi**, **Area Irigasi & Sungai**) — zona non-aktif dirender sebagai siluet ringan (`ZoneManager`)
 - [x] Tambahkan kuda, anjing penjaga, kucing lumbung, serta jalan keluar menuju kota dan hutan
 - [x] Ganti anjing penjaga berbentuk domba dengan Shepherd procedural Three.js tanpa GLB
 - [x] Pakai generator Shepherd asli procedural-animals pada source project kualitas low, tanpa dependency vendor eksternal

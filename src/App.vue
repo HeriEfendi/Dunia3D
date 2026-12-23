@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { WorldRuntime, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
+import type { WorldZoneId } from './worlds/zones'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
@@ -30,6 +31,8 @@ const catalogFilter = ref<'all' | 'animal' | 'plant' | 'building'>('all')
 const newLocationName = ref('')
 const buildMessage = ref('')
 const chunkStats = ref<ChunkStreamStats | null>(null)
+const activeZoneId = ref<WorldZoneId>('farmstead')
+const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation'])
 const worldTime = ref(15)
 const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
@@ -68,6 +71,12 @@ function mountWorld(): void {
   world.setMode(mode.value)
   world.setPlaceAsset(armedAsset.value)
   world.setChunkStatsCallback((stats) => { chunkStats.value = stats })
+  world.setZoneChangeCallback((zoneId) => {
+    activeZoneId.value = zoneId
+    if (project.value.locations.some((l) => l.id === zoneId)) {
+      project.value.activeLocationId = zoneId
+    }
+  })
   world.setTime(worldTime.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
@@ -336,7 +345,7 @@ async function save(): Promise<void> {
           <button class="travel-trigger" @click="showLocations = !showLocations"><span class="pin-icon">⌖</span><span><strong>Pindah lokasi</strong><small>Pilih tempat di dunia</small></span><span class="chevron">{{ showLocations ? '⌃' : '⌄' }}</span></button>
           <div v-if="showLocations" class="location-list">
             <div v-for="location in project.locations" :key="location.id" class="location-row">
-              <button class="location-option" :class="{ selected: activeLocation.id === location.id }" @click="travel(location.id)"><span class="location-dot"></span><span><strong>{{ location.name }}</strong><small>{{ location.description }}</small></span><span v-if="activeLocation.id === location.id" class="check">✓</span></button>
+              <button class="location-option" :class="{ selected: activeLocation.id === location.id }" @click="travel(location.id)"><span class="location-dot" :class="{ active: activeZoneId === location.id }"></span><span><strong>{{ location.name }} <em v-if="ZONE_IDS.has(location.id)" class="zone-pill" :class="{ live: activeZoneId === location.id }">{{ activeZoneId === location.id ? 'Aktif' : 'Siluet' }}</em></strong><small>{{ location.description }}</small></span><span v-if="activeLocation.id === location.id" class="check">✓</span></button>
               <button v-if="project.locations.length > 1" class="location-remove" title="Hapus lokasi" @click="removeLocation(location.id)">×</button>
             </div>
           </div>

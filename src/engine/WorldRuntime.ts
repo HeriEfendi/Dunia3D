@@ -6,6 +6,7 @@ import { updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { resolveWorldCollision, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
+import type { WorldZoneId, ZoneManager } from '../worlds/zones'
 
 export type RuntimeMode = 'explore' | 'build'
 
@@ -61,6 +62,7 @@ export class WorldRuntime {
   private readonly targetGoal = new THREE.Vector3()
   private frameCounter = 0
   private onChunkStats?: (stats: ChunkStreamStats) => void
+  private onZoneChange?: (zoneId: WorldZoneId) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
@@ -115,6 +117,14 @@ export class WorldRuntime {
   teleport(location: WorldLocation): void {
     this.movePath = []
     this.player.position.set(location.position[0], 0, location.position[2] + 3)
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    if (zoneManager) {
+      if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation'].includes(location.id)) {
+        zoneManager.setActiveZone(location.id as WorldZoneId)
+      } else if (location.id === 'pond' || location.id === 'windmill') {
+        zoneManager.setActiveZone('farmstead')
+      }
+    }
     const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
     if (streamer?.update(this.player.position.x, this.player.position.z)) {
       this.onChunkStats?.(streamer.getStats())
@@ -123,6 +133,20 @@ export class WorldRuntime {
     this.camera.position.set(location.position[0] + 14, 12, location.position[2] + 18)
     this.controls.target.copy(this.target)
     this.controls.update()
+  }
+
+  setZoneChangeCallback(cb: (zoneId: WorldZoneId) => void): void {
+    this.onZoneChange = cb
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    if (zoneManager) {
+      zoneManager.setOnChange((zoneId) => this.onZoneChange?.(zoneId))
+      cb(zoneManager.getActiveZoneId())
+    }
+  }
+
+  getActiveZoneId(): WorldZoneId {
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    return zoneManager ? zoneManager.getActiveZoneId() : 'farmstead'
   }
 
   setChunkStatsCallback(cb: (stats: ChunkStreamStats) => void): void {
@@ -309,18 +333,26 @@ export class WorldRuntime {
     if (moving) {
       this.oldPlayerPosition.copy(this.player.position)
       this.player.position.addScaledVector(direction, dt * (this.keys.has('shift') ? 4 : 2.6))
-      const obstacles = this.scene.userData.obstacles as WorldObstacles | undefined
-      if (obstacles) {
-        const dynamic: WorldObstacles = {
-          boxes: obstacles.boxes,
-          circles: [
-            ...obstacles.circles,
-            ...(animals ?? []).map((animal) => {
-              const pos = getAnimalWorldPosition(animal)
-              return [pos.x, pos.z, getAnimalCollisionRadius(animal)] as [number, number, number]
-            }),
-          ],
-        }
+      const baseObstacles = this.scene.userData.obstacles as WorldObstacles | undefined
+      const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+      const activeZone = zoneManager?.getActiveZoneId() ?? 'farmstead'
+      if (baseObstacles) {
+        const satObs = zoneManager?.getAllSatelliteObstacles()
+        const dynamic: WorldObstacles = activeZone === 'farmstead'
+          ? {
+              boxes: baseObstacles.boxes,
+              circles: [
+                ...baseObstacles.circles,
+                ...(animals ?? []).map((animal) => {
+                  const pos = getAnimalWorldPosition(animal)
+                  return [pos.x, pos.z, getAnimalCollisionRadius(animal)] as [number, number, number]
+                }),
+              ],
+            }
+          : {
+              boxes: [...(satObs?.boxes ?? [])],
+              circles: [...(satObs?.circles ?? [])],
+            }
         resolveWorldCollision(this.player.position, 0.45, dynamic)
       }
       const playerMoved = this.player.position.distanceTo(this.oldPlayerPosition) > 0.002
@@ -341,8 +373,11 @@ export class WorldRuntime {
       update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
     animation?.update?.(dt, moving, moving && this.keys.has('shift'))
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    zoneManager?.update(dt, this.player.position.x, this.player.position.z)
+    const inFarmstead = !zoneManager || zoneManager.getActiveZoneId() === 'farmstead'
     this.frameCounter = (this.frameCounter + 1) & 3
-    npcs?.forEach((npc) => {
+    if (inFarmstead) npcs?.forEach((npc) => {
       const anim = npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined
       if (!anim?.update) return
       const distSq = npc.position.distanceToSquared(this.camera.position)
@@ -377,10 +412,10 @@ export class WorldRuntime {
         if (wrist) wrist.rotation.x = moving ? -bend * 0.25 : wrist.rotation.x * 0.78
       })
     }
-    if (animals) updateAnimals(animals, dt, elapsed, this.scene.userData.obstacles as WorldObstacles | undefined, this.player.position)
+    if (inFarmstead && animals) updateAnimals(animals, dt, elapsed, this.scene.userData.obstacles as WorldObstacles | undefined, this.player.position)
     if (this.selectionRing.visible) this.syncSelectionRing()
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
-    if (blades) blades.rotation.z += dt * 0.9
+    if (inFarmstead && blades) blades.rotation.z += dt * 0.9
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     clouds?.forEach((cloud) => { cloud.position.x += dt * 0.8; if (cloud.position.x > 100) cloud.position.x = -100 })
     this.targetGoal.set(this.player.position.x, this.player.position.y + 1.2, this.player.position.z)

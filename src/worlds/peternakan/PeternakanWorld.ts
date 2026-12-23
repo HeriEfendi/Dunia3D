@@ -26,6 +26,7 @@ import { createTree } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
 import { registerAnimal, type AnimalRuntimeData } from '../../engine/systems/AnimalSystem'
 import { ChunkStreamer } from '../../engine/systems/ChunkSystem'
+import { addWorldNetworkRoads, createZoneSilhouette, WORLD_ZONE_MAP, ZoneManager } from '../zones'
 import { PETERNAKAN_ENTITIES, PETERNAKAN_STATIC_OBSTACLES } from './manifest'
 
 const syncAssetBuilders: Record<string, (entity: WorldEntity) => THREE.Object3D> = {
@@ -121,6 +122,18 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   lamp.position.set(-5, 4, -9)
   scene.add(lamp)
   addPeternakanEnvironment(scene)
+  addWorldNetworkRoads(scene)
+
+  const farmsteadDetail = new THREE.Group()
+  farmsteadDetail.name = 'Zone_Farmstead'
+  scene.add(farmsteadDetail)
+  const farmDef = WORLD_ZONE_MAP.farmstead
+  const farmsteadSilhouette = createZoneSilhouette('farmstead', farmDef.silhouetteColor, [
+    { size: [8, 6.2, 10], pos: [-12, 3.1, -9] },
+    { kind: 'cyl', size: [4, 10.5, 4], pos: [-19, 5.25, -13] },
+    { size: [6.2, 4.4, 7.2], pos: [-22, 2.2, 6] },
+    { kind: 'cyl', size: [2.8, 10.5, 2.8], pos: [-3, 5.25, -22] },
+  ])
 
   const entities = project?.entities.length ? project.entities : PETERNAKAN_ENTITIES
   const entityIndex = new Map<string, THREE.Object3D>()
@@ -150,7 +163,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
       registerAnimal(object, region, entity.data?.speed ?? 0.9, entity.data?.hop ?? false, entity.seed ?? 1)
       animals.push(object)
     }
-    scene.add(object)
+    farmsteadDetail.add(object)
     entityIndex.set(entity.id, object)
     rebuildObstacles(scene, colliderMap)
     return object
@@ -180,6 +193,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
     if (object.userData.animation?.blades && scene.userData.windmillBlades === object.userData.animation.blades) {
       delete scene.userData.windmillBlades
     }
+    farmsteadDetail.remove(object)
     scene.remove(object)
     entityIndex.delete(entityId)
     colliderMap.delete(entityId)
@@ -247,7 +261,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
         return
       }
       applyTransform(villager, npcEntity)
-      scene.add(villager)
+      farmsteadDetail.add(villager)
       npcs.push(villager)
       entityIndex.set(npcEntity.id, villager)
       assetCompleted('Memuat warga perempuan')
@@ -279,6 +293,11 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   scene.userData.npcs = npcs
   scene.userData.entities = entityIndex
   scene.userData.dayNight = { sun, hemisphere, lamp }
+  scene.userData.zoneManager = new ZoneManager(scene, {
+    id: 'farmstead',
+    detail: farmsteadDetail,
+    silhouette: farmsteadSilhouette,
+  })
 
   const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
   const clouds: THREE.Group[] = []

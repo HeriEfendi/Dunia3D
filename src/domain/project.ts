@@ -123,7 +123,12 @@ export function validateWorldProject(project: WorldProject): string[] {
 }
 
 export const STARTER_LOCATIONS: WorldLocation[] = [
-  { id: 'farmstead', name: 'Peternakan', description: 'Rumah, lumbung, dan padang rumput.', position: [0, 0, 2] },
+  { id: 'farmstead', name: 'Peternakan Utama', description: 'Lumbung, rumah, kandang ayam, dan 39 hewan ternak.', position: [0, 0, 2] },
+  { id: 'terraces', name: 'Sawah Terasering', description: 'Terasering padi berair, gubuk bambu, dan kerbau.', position: [-72, 0, -38] },
+  { id: 'orchard', name: 'Kebun Sayur & Buah', description: 'Rumah kaca, bedengan sayur, pohon buah, dan sarang lebah.', position: [58, 0, 0] },
+  { id: 'mill', name: 'Gudang & Penggilingan', description: 'Gudang giling, silo kembar, jemuran padi, dan truk.', position: [0, 0, -61] },
+  { id: 'market', name: 'Pasar Tani & Distribusi', description: 'Kios berkanopi warna-warni, peti panen, dan area bongkar.', position: [60, 0, 52] },
+  { id: 'irrigation', name: 'Area Irigasi & Sungai', description: 'Kincir air, jembatan lengkung, sungai, dan dermaga.', position: [-60, 0, 40] },
   { id: 'pond', name: 'Tepi Kolam', description: 'Area tenang dengan bebek & angsa di air.', position: [13, 0, -15] },
   { id: 'windmill', name: 'Kincir Angin', description: 'Menara kincir di sisi utara peternakan.', position: [-3, 0, -20] },
 ]
@@ -187,11 +192,15 @@ export function migrateWorldProject(raw: unknown, fallbackEntities: WorldEntity[
 
   if (version === WORLD_SCHEMA_VERSION) {
     const project = record as unknown as WorldProject
+    const locations = [...project.locations]
+    for (const defLoc of STARTER_LOCATIONS) {
+      if (!locations.some((loc) => loc.id === defLoc.id)) locations.push(structuredClone(defLoc))
+    }
     if (!project.entities.length && fallbackEntities.length) {
       const cloned = structuredClone(fallbackEntities)
-      return { ...project, chunks: buildChunksFromEntities(cloned), entities: cloned }
+      return { ...project, locations, chunks: buildChunksFromEntities(cloned), entities: cloned }
     }
-    return project
+    return { ...project, locations }
   }
 
   return undefined
