@@ -14,13 +14,17 @@ export {
 } from './quadruped'
 export {
   CARTOON_HORSE_COATS,
-  createCartoonHorse,
-  createCartoonGoat,
-  createCartoonDog,
+  createCartoonBuffalo,
   createCartoonCat,
+  createCartoonDog,
+  createCartoonGoat,
+  createCartoonHorse,
+  createCartoonRabbit,
 } from './companions'
 export {
+  createCartoonChick,
   createCartoonChicken,
   createCartoonDuck,
   createCartoonGoose,
+  createCartoonRooster,
 } from './avian'

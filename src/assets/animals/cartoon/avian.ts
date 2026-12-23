@@ -13,14 +13,14 @@ export function createCartoonChicken(seed = 1): THREE.Group {
   root.userData.assetId = `animal.cartoon.chicken.${seed}`
   root.userData.disableClipController = true
 
-  const featherPalette = ['#faf6ee', '#f3e5cf', '#c99768', '#e8d7bd']
+  const featherPalette = ['#faf6ee', '#f5f0e1', '#e8d7bd', '#faf6ee']
   const bodyColor = featherPalette[seed % featherPalette.length]!
-  const wingColor = seed % 4 === 2 ? '#b17e52' : '#ece5d8'
+  const wingColor = seed % 4 === 2 ? '#c99768' : '#ece5d8'
 
-  const featherMat = solidMat(bodyColor, 0.9)
-  const wingMat = solidMat(wingColor, 0.9)
-  const redMat = solidMat('#d13932', 0.72)
-  const beakMat = solidMat('#e89b2d', 0.7)
+  const featherMat = solidMat(bodyColor, 0.58)
+  const wingMat = solidMat(wingColor, 0.60)
+  const redMat = solidMat('#e74c3c', 0.52)
+  const beakMat = solidMat('#f39c12', 0.52)
 
   const body = new THREE.Group()
   body.name = 'CartoonChickenBody'
@@ -125,10 +125,178 @@ export function createCartoonChicken(seed = 1): THREE.Group {
   return root
 }
 
+/** Proud colorful Roblox-LEGO cartoon rooster (Ayam Jago) with arched blue/orange tail feathers. */
+export function createCartoonRooster(seed = 1): THREE.Group {
+  const root = new THREE.Group()
+  root.name = `rooster_${seed}`
+  root.userData.species = 'chicken'
+  root.userData.variant = 'rooster'
+  root.userData.assetId = `animal.cartoon.rooster.${seed}`
+
+  const chestMat = solidMat('#1e5c70', 0.56)
+  const bodyMat = solidMat('#b94e2c', 0.58)
+  const wingMat = solidMat('#e08a2e', 0.58)
+  const neckMat = solidMat('#f4e2c2', 0.56)
+  const redMat = solidMat('#e74c3c', 0.50)
+  const beakMat = solidMat('#f39c12', 0.50)
+  const tailBlueMat = solidMat('#1f4d6b', 0.54)
+
+  const body = new THREE.Group()
+  body.name = 'CartoonRoosterBody'
+  body.scale.setScalar(1.16)
+  root.add(body)
+
+  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(side * 0.11, 0.25, 0)
+    body.add(pivot)
+    addCartoonBox(pivot, 0.048, 0.20, 0.048, 1, 0.015, beakMat, 0, -0.10, 0, false, false)
+    addCartoonBox(pivot, 0.11, 0.04, 0.14, 1, 0.015, beakMat, 0, -0.23, 0.03, false, false)
+    legs.push({ pivot, side })
+  }
+
+  const torsoPivot = new THREE.Group()
+  torsoPivot.position.set(0, 0.37, 0)
+  body.add(torsoPivot)
+  addCartoonBox(torsoPivot, 0.36, 0.31, 0.44, 2, 0.11, bodyMat, 0, 0, 0, true, false)
+  // Bold teal-blue breast front
+  addCartoonBox(torsoPivot, 0.30, 0.24, 0.18, 1, 0.06, chestMat, 0, -0.02, 0.15, false, false)
+
+  const wings: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(side * 0.185, 0.04, 0)
+    torsoPivot.add(pivot)
+    addCartoonBox(pivot, 0.07, 0.19, 0.28, 1, 0.025, wingMat, side * 0.02, -0.05, -0.02, true, false)
+    wings.push({ pivot, side })
+  }
+
+  const headPivot = new THREE.Group()
+  headPivot.position.set(0, 0.18, 0.18)
+  torsoPivot.add(headPivot)
+  addCartoonBox(headPivot, 0.24, 0.14, 0.22, 1, 0.05, neckMat, 0, 0.02, 0.01, false, false)
+  addCartoonBox(headPivot, 0.25, 0.24, 0.24, 2, 0.08, bodyMat, 0, 0.13, 0.04, true, false)
+  addCartoonBox(headPivot, 0.065, 0.13, 0.18, 1, 0.025, redMat, 0, 0.28, 0.04, false, false)
+  addCartoonBox(headPivot, 0.06, 0.10, 0.06, 1, 0.02, redMat, 0, 0.04, 0.17, false, false)
+  addCartoonBox(headPivot, 0.09, 0.068, 0.11, 1, 0.02, beakMat, 0, 0.11, 0.19, false, false)
+  addCartoonAnimalEye(headPivot, -0.12, 0.16, 0.09, 0.048, 'side')
+  addCartoonAnimalEye(headPivot, 0.12, 0.16, 0.09, 0.048, 'side')
+
+  // Iconic arched layered rooster tail
+  const tailPivot = new THREE.Group()
+  tailPivot.position.set(0, 0.08, -0.20)
+  torsoPivot.add(tailPivot)
+  const t1 = addCartoonBox(tailPivot, 0.12, 0.28, 0.10, 1, 0.035, tailBlueMat, 0, 0.14, -0.06, true, false)
+  t1.rotation.x = -0.35
+  const t2 = addCartoonBox(tailPivot, 0.10, 0.24, 0.09, 1, 0.03, redMat, 0.04, 0.18, -0.15, false, false)
+  t2.rotation.x = -0.95
+  const t3 = addCartoonBox(tailPivot, 0.10, 0.22, 0.09, 1, 0.03, wingMat, -0.04, 0.15, -0.13, false, false)
+  t3.rotation.x = -0.82
+
+  let time = seed * 0.61
+  let walkPhase = 0
+  let walkBlend = 0
+  root.userData.animation = {
+    legs,
+    wings,
+    head: headPivot,
+    tail: tailPivot,
+    body: torsoPivot,
+    update: (delta: number, moving: boolean, grazing = false, startled = false) => {
+      time += delta
+      walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, delta * 12)
+      if (moving) walkPhase += delta * 14
+      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.5 * walkBlend
+      const flap = startled ? 0.25 + Math.abs(Math.sin(time * 24)) * 1.05 : Math.sin(time * 2.1) * 0.04 * (1 - walkBlend)
+      for (const { pivot, side } of wings) pivot.rotation.z = side * flap
+      torsoPivot.position.y = 0.37 + (moving ? Math.abs(Math.sin(walkPhase)) * 0.03 * walkBlend : 0)
+      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.055 * walkBlend
+      headPivot.rotation.x = grazing ? 0.44 + Math.max(0, Math.sin(time * 10)) * 0.5 : Math.sin(time * 2.2) * 0.06
+      headPivot.rotation.y = !moving && !grazing ? Math.sin(time * 1.5) * 0.32 : 0
+      tailPivot.rotation.x = Math.sin(time * 3.8) * 0.08
+    },
+  }
+  root.userData.dispose = () => undefined
+  return root
+}
+
+/** Tiny adorable Straw-Yellow cartoon chick (Anak Ayam). */
+export function createCartoonChick(seed = 1): THREE.Group {
+  const root = new THREE.Group()
+  root.name = `chick_${seed}`
+  root.userData.species = 'chick'
+  root.userData.assetId = `animal.cartoon.chick.${seed}`
+
+  const yellowMat = solidMat('#f1c40f', 0.58)
+  const wingMat = solidMat('#e6b40c', 0.60)
+  const orangeMat = solidMat('#e67e22', 0.54)
+
+  const body = new THREE.Group()
+  body.name = 'CartoonChickBody'
+  body.scale.setScalar(0.56 + ((seed * 7) % 5) * 0.02)
+  root.add(body)
+
+  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(side * 0.09, 0.16, 0)
+    body.add(pivot)
+    addCartoonBox(pivot, 0.045, 0.12, 0.045, 1, 0.015, orangeMat, 0, -0.06, 0, false, false)
+    addCartoonBox(pivot, 0.09, 0.035, 0.12, 1, 0.012, orangeMat, 0, -0.14, 0.025, false, false)
+    legs.push({ pivot, side })
+  }
+
+  const torsoPivot = new THREE.Group()
+  torsoPivot.position.set(0, 0.28, 0)
+  body.add(torsoPivot)
+  addCartoonBox(torsoPivot, 0.30, 0.27, 0.32, 2, 0.12, yellowMat, 0, 0, 0, true, false)
+
+  const wings: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group()
+    pivot.position.set(side * 0.15, 0.02, 0)
+    torsoPivot.add(pivot)
+    addCartoonBox(pivot, 0.055, 0.12, 0.18, 1, 0.025, wingMat, side * 0.015, -0.03, -0.01, false, false)
+    wings.push({ pivot, side })
+  }
+
+  const headPivot = new THREE.Group()
+  headPivot.position.set(0, 0.14, 0.10)
+  torsoPivot.add(headPivot)
+  addCartoonBox(headPivot, 0.26, 0.24, 0.25, 2, 0.10, yellowMat, 0, 0.08, 0.02, true, false)
+  addCartoonBox(headPivot, 0.075, 0.055, 0.08, 1, 0.02, orangeMat, 0, 0.06, 0.15, false, false)
+  addCartoonAnimalEye(headPivot, -0.08, 0.11, 0.145, 0.046, 'front')
+  addCartoonAnimalEye(headPivot, 0.08, 0.11, 0.145, 0.046, 'front')
+
+  let time = seed * 0.93
+  let walkPhase = 0
+  let walkBlend = 0
+  root.userData.animation = {
+    legs,
+    wings,
+    head: headPivot,
+    body: torsoPivot,
+    update: (delta: number, moving: boolean, grazing = false) => {
+      time += delta
+      walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, delta * 14)
+      if (moving) walkPhase += delta * 19
+      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.6 * walkBlend
+      for (const { pivot, side } of wings) pivot.rotation.z = side * (0.06 + Math.abs(Math.sin(time * 9)) * 0.12 * walkBlend)
+      torsoPivot.position.y = 0.28 + Math.abs(Math.sin(walkPhase)) * 0.045 * walkBlend
+      headPivot.rotation.x = grazing ? 0.48 + Math.max(0, Math.sin(time * 12)) * 0.45 : Math.sin(time * 3.5) * 0.08
+      headPivot.rotation.y = !moving && !grazing ? Math.sin(time * 2.2) * 0.35 : 0
+    },
+  }
+  root.userData.dispose = () => undefined
+  return root
+}
+
 interface WaterfowlConfig {
   species: 'duck' | 'goose'
   bodyColor: string
   headColor: string
+  neckColor?: string
   wingColor: string
   billColor: string
   scale: number
@@ -185,11 +353,14 @@ function buildCartoonWaterfowl(seed: number, config: WaterfowlConfig): THREE.Gro
     wings.push({ pivot, side })
   }
 
-  // Neck & head pivot
+  // Neck & head pivot (optional white mallard neck collar)
   const headPivot = new THREE.Group()
   headPivot.position.set(0, th * 0.35, td * 0.34)
   torsoPivot.add(headPivot)
   addCartoonBox(headPivot, config.headSize * 0.62, config.neckHeight, config.headSize * 0.62, 1, 0.035, bodyMat, 0, config.neckHeight * 0.42, 0.02, true, false)
+  if (config.neckColor) {
+    addCartoonBox(headPivot, config.headSize * 0.66, 0.045, config.headSize * 0.66, 1, 0.015, solidMat(config.neckColor, 0.56), 0, config.neckHeight * 0.56, 0.02, false, false)
+  }
 
   const headY = config.neckHeight * 0.92
   addCartoonBox(headPivot, config.headSize, config.headSize * 0.92, config.headSize * 1.02, 2, config.headSize * 0.32, headMat, 0, headY, 0.04, true, false)
@@ -250,15 +421,16 @@ function buildCartoonWaterfowl(seed: number, config: WaterfowlConfig): THREE.Gro
 /** Lightweight Roblox-style rounded cartoon duck (0 GLB). */
 export function createCartoonDuck(seed = 1): THREE.Group {
   const variants = [
-    { body: '#8f6b47', head: '#1f6a47', wing: '#6d5034', bill: '#e39a2b' },
-    { body: '#faf6ee', head: '#faf6ee', wing: '#ece5d8', bill: '#eb9e2e' },
-    { body: '#b38b61', head: '#6b472d', wing: '#876340', bill: '#de8e27' },
+    { body: '#d8d2c6', head: '#1e7a4c', neck: '#f7f5f0', wing: '#7c5b3e', bill: '#e69526' },
+    { body: '#faf6ee', head: '#faf6ee', neck: undefined, wing: '#ece5d8', bill: '#eb9e2e' },
+    { body: '#b38b61', head: '#6b472d', neck: undefined, wing: '#876340', bill: '#de8e27' },
   ]
   const v = variants[((seed % variants.length) + variants.length) % variants.length]!
   return buildCartoonWaterfowl(seed, {
     species: 'duck',
     bodyColor: v.body,
     headColor: v.head,
+    neckColor: v.neck,
     wingColor: v.wing,
     billColor: v.bill,
     scale: 0.96,

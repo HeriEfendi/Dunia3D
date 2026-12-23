@@ -47,6 +47,8 @@ export function getAnimalWorldPosition(animal: THREE.Group): THREE.Vector3 {
 
 export function getAnimalCollisionRadius(animal: THREE.Group): number {
   switch (animal.userData.species) {
+    case 'buffalo':
+      return 0.9
     case 'cow':
     case 'horse':
       return 0.85
@@ -60,6 +62,10 @@ export function getAnimalCollisionRadius(animal: THREE.Group): number {
       return 0.34
     case 'cat':
       return 0.32
+    case 'rabbit':
+      return 0.24
+    case 'chick':
+      return 0.18
     default:
       return 0.3
   }

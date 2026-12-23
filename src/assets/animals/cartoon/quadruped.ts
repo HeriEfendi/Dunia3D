@@ -22,15 +22,14 @@ export function createCartoonCow(seed = 1): THREE.Group {
   root.userData.assetId = `animal.cartoon.cow.${seed}`
   root.userData.disableClipController = true
 
-  const spotTex = makeCowSpotTexture('#f5f1e8', seed % 3 === 0 ? '#5c3c28' : '#262321', seed)
-  const coatMat = new THREE.MeshStandardMaterial({ map: spotTex, roughness: 0.86 })
-  const darkMat = solidMat('#2b2724', 0.88)
-  const hoofMat = solidMat('#221e1c', 0.82)
-  const muzzleMat = solidMat('#e8b2ad', 0.78)
-  const nostrilMat = solidMat('#694542', 0.9)
-  const hornMat = solidMat('#e2d4b4', 0.72)
-  const collarMat = solidMat('#b9382e', 0.75)
-  const bellMat = solidMat('#e2b64c', 0.32, 0.7)
+  const spotTex = makeCowSpotTexture('#f5f5dc', seed % 3 === 0 ? '#5c3c28' : '#23201e', seed)
+  const coatMat = new THREE.MeshStandardMaterial({ map: spotTex, roughness: 0.58 })
+  const darkMat = solidMat('#2b2724', 0.62)
+  const creamMat = solidMat('#f5f5dc', 0.58)
+  const hoofMat = solidMat('#23201e', 0.56)
+  const muzzleMat = solidMat('#efb6b2', 0.56)
+  const nostrilMat = solidMat('#694542', 0.72)
+  const hornMat = solidMat('#e6d9b8', 0.54)
 
   const body = new THREE.Group()
   body.name = 'CartoonCowBody'
@@ -61,8 +60,11 @@ export function createCartoonCow(seed = 1): THREE.Group {
   torsoPivot.position.set(0, 0.96, 0)
   body.add(torsoPivot)
   addCartoonBox(torsoPivot, 0.84, 0.72, 1.38, 1, 0.13, coatMat, 0, 0, 0)
-  // Soft pink udder
-  addCartoonBox(torsoPivot, 0.34, 0.14, 0.32, 1, 0.06, muzzleMat, 0, -0.36, -0.34, false, true)
+  // Soft pink udder with 4 tiny teats (matching reference Dairy Cow)
+  addCartoonBox(torsoPivot, 0.36, 0.14, 0.34, 1, 0.06, muzzleMat, 0, -0.36, -0.30, false, true)
+  for (const [tx, tz] of [[-0.10, -0.22], [0.10, -0.22], [-0.10, -0.38], [0.10, -0.38]] as const) {
+    addCartoonBox(torsoPivot, 0.055, 0.09, 0.055, 1, 0.02, muzzleMat, tx, -0.44, tz, false, false)
+  }
 
   // Head pivot
   const headPivot = new THREE.Group()
@@ -80,24 +82,22 @@ export function createCartoonCow(seed = 1): THREE.Group {
   addCartoonAnimalEye(headPivot, -0.19, 0.20, 0.54, 0.078, 'front')
   addCartoonAnimalEye(headPivot, 0.19, 0.20, 0.54, 0.078, 'front')
 
-  // Horns & floppy ears
+  // Horns & wide cream-and-pink ears
   const ears: Array<{ pivot: THREE.Group; side: number }> = []
   for (const side of [-1, 1]) {
-    const horn = addCartoonBox(headPivot, 0.085, 0.17, 0.085, 1, 0.03, hornMat, side * 0.20, 0.40, 0.24)
-    horn.rotation.z = -side * 0.35
+    const horn = addCartoonBox(headPivot, 0.085, 0.18, 0.085, 1, 0.03, hornMat, side * 0.21, 0.40, 0.24)
+    horn.rotation.z = -side * 0.32
     horn.rotation.x = 0.22
 
     const earPivot = new THREE.Group()
-    earPivot.position.set(side * 0.27, 0.24, 0.24)
+    earPivot.position.set(side * 0.27, 0.26, 0.24)
     headPivot.add(earPivot)
-    const ear = addCartoonBox(earPivot, 0.20, 0.10, 0.12, 1, 0.035, darkMat, side * 0.09, -0.02, 0)
-    ear.rotation.z = -side * 0.28
+    const ear = addCartoonBox(earPivot, 0.22, 0.11, 0.12, 1, 0.035, creamMat, side * 0.09, -0.02, 0)
+    ear.rotation.z = -side * 0.22
+    const inner = addCartoonBox(earPivot, 0.14, 0.06, 0.04, 1, 0.015, muzzleMat, side * 0.09, -0.02, 0.05, false, false)
+    inner.rotation.z = -side * 0.22
     ears.push({ pivot: earPivot, side })
   }
-
-  // Farm red collar + tiny brass bell
-  addCartoonBox(torsoPivot, 0.54, 0.10, 0.10, 1, 0.03, collarMat, 0, -0.08, 0.66)
-  addCartoonBox(torsoPivot, 0.12, 0.12, 0.10, 1, 0.035, bellMat, 0, -0.20, 0.70)
 
   // Swinging tufted tail
   const tailPivot = new THREE.Group()
@@ -123,10 +123,11 @@ export function createCartoonSheep(seed = 1): THREE.Group {
   root.userData.assetId = `animal.cartoon.sheep.${seed}`
   root.userData.disableClipController = true
 
-  const woolColors = ['#f6f2ea', '#efe9dc', '#ece5d8']
-  const woolMat = solidMat(woolColors[seed % woolColors.length]!, 0.94)
-  const faceMat = solidMat('#3a3532', 0.85)
-  const hoofMat = solidMat('#25211f', 0.82)
+  const woolColors = ['#f5f5dc', '#f1eee0', '#efe8d5']
+  const woolMat = solidMat(woolColors[seed % woolColors.length]!, 0.72)
+  const faceMat = solidMat('#d8bfa3', 0.60)
+  const noseMat = solidMat('#e3a7a1', 0.56)
+  const hoofMat = solidMat('#4a3c32', 0.60)
 
   const body = new THREE.Group()
   body.name = 'CartoonSheepBody'
@@ -151,22 +152,30 @@ export function createCartoonSheep(seed = 1): THREE.Group {
     legs.push({ pivot, side: phaseSign })
   }
 
-  // Cloud-like rounded wool body built from overlapping soft rounded blocks
+  // Fluffy layered LEGO-voxel wool coat matching the reference Sheep
   const torsoPivot = new THREE.Group()
   torsoPivot.position.set(0, 0.68, 0)
   body.add(torsoPivot)
-  addCartoonBox(torsoPivot, 0.72, 0.56, 0.94, 2, 0.18, woolMat, 0, 0, 0)
-  addCartoonBox(torsoPivot, 0.78, 0.42, 0.70, 2, 0.15, woolMat, 0, 0.02, 0.02)
-  addCartoonBox(torsoPivot, 0.58, 0.38, 0.80, 2, 0.14, woolMat, 0, 0.12, -0.02)
+  addCartoonBox(torsoPivot, 0.76, 0.58, 0.96, 1, 0.12, woolMat, 0, 0, 0)
+  addCartoonBox(torsoPivot, 0.84, 0.42, 0.72, 1, 0.11, woolMat, 0, 0.02, 0.02)
+  addCartoonBox(torsoPivot, 0.62, 0.34, 0.84, 1, 0.10, woolMat, 0, 0.16, -0.02)
+  for (const [px, py, pz] of [
+    [-0.36, 0.16, 0.24], [0.36, 0.16, 0.24],
+    [-0.36, 0.16, -0.24], [0.36, 0.16, -0.24],
+    [0, 0.24, 0.26], [0, 0.24, -0.26],
+  ] as const) {
+    addCartoonBox(torsoPivot, 0.28, 0.26, 0.28, 1, 0.08, woolMat, px, py, pz)
+  }
 
   // Head pivot
   const headPivot = new THREE.Group()
   headPivot.position.set(0, 0.12, 0.44)
   torsoPivot.add(headPivot)
-  // Dark rounded sheep head
+  // Warm cream rounded sheep head + pink nose dot
   addCartoonBox(headPivot, 0.38, 0.36, 0.38, 2, 0.10, faceMat, 0, 0.02, 0.16)
-  // Cute wool hair puff on forehead!
-  addCartoonBox(headPivot, 0.32, 0.16, 0.24, 2, 0.07, woolMat, 0, 0.20, 0.10)
+  addCartoonBox(headPivot, 0.08, 0.055, 0.04, 1, 0.02, noseMat, 0, -0.03, 0.355, false, false)
+  // Cute fluffy wool cap on forehead
+  addCartoonBox(headPivot, 0.34, 0.18, 0.28, 1, 0.06, woolMat, 0, 0.20, 0.11)
   // Glossy cartoon eyes
   addCartoonAnimalEye(headPivot, -0.12, 0.07, 0.34, 0.062, 'front')
   addCartoonAnimalEye(headPivot, 0.12, 0.07, 0.34, 0.062, 'front')
@@ -216,7 +225,7 @@ export function makeQuadrupedAnimation(
   ears: Array<{ pivot: THREE.Group; side: number }>,
   baseTorsoY: number,
   seed: number,
-  species: 'cow' | 'sheep' | 'horse' | 'goat' | 'dog' | 'cat',
+  species: 'cow' | 'sheep' | 'horse' | 'goat' | 'dog' | 'cat' | 'buffalo' | 'rabbit',
   config: QuadrupedAnimConfig = {},
 ): CartoonAnimalRig {
   const walkSpeed = config.walkSpeed ?? (species === 'cow' ? 6.5 : 8.5)

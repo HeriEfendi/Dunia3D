@@ -70,6 +70,7 @@ Memindahkan karakter manusia dan hewan Dunia3D dari aset semi-realistis berat (A
 - [x] Terapkan palet cerah **Roblox-LEGO** pada **Petani** & **Warga Perempuan** (flanel merah, overall biru mainan, sarung tangan kuning `#F1C40F`, caping)
 - [x] Selaraskan **seluruh dunia Peternakan** ke tema Roblox-LEGO kartun (material satin bersama `src/assets/buildings/materials.ts` & `src/assets/environment/materials.ts`, pohon cerah `Tree.ts`, Barn, Farmhouse, ChickenCoop, Silo, Windmill, kolam + teratai, jerami emas, pagar putih, tempat minum biru, skyline kota pastel, serta pencahayaan/langit cerah `DayNightCycle.ts`)
 - [x] Verifikasi TypeScript (`npx vue-tsc --noEmit`)
+- [x] Selaraskan detail hewan dengan gambar referensi & tambah hewan yang belum ada: **Kerbau** (2, tanduk sabit lebar), **Ayam Jago** (1, dada hijau-biru & ekor lengkung warna-warni), **Anak Ayam** (4, kuning Straw `#F1C40F`), **Kelinci** (4, putih/cokelat bertelinga panjang pink & melompat); upgrade **Sapi** (4 puting pink, telinga krem-pink, bersih tanpa lonceng berat), **Domba** (wol kubus berlapis krem `#F5F5DC` + wajah krem hangat), **Kambing** (perut/kaki krem), & **Bebek Mallard** (kalung leher putih)
 - [ ] **Gerbang tinjauan pengguna:** cek tampilan Roblox-LEGO di browser (karakter, hewan, bangunan, pohon, kolam, pencahayaan) sebelum masuk **Tahap 5** (hapus `procedural-runtime/` & `bird.glb`)
 - [ ] Evaluasi lanjutan (opsional): panduan rasio 9:16 YT Shorts, VFX partikel ringan, & panel pilih pose/ekspresi (masuk Tahap 5 Kreator di Roadmap)
 

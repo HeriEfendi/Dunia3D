@@ -136,9 +136,9 @@ export function createCartoonGoat(seed = 1): THREE.Group {
   root.userData.disableClipController = true
 
   const palettes = [
-    { body: '#efe9dc', accent: '#c9bca6', beard: '#e3dac8' },
-    { body: '#9a7454', accent: '#6e4e36', beard: '#6e4e36' },
-    { body: '#5a5552', accent: '#363230', beard: '#3d3835' },
+    { body: '#a87043', accent: '#f2e8d4', beard: '#e8dcc6' },
+    { body: '#f5f5dc', accent: '#cfc1a9', beard: '#f5f5dc' },
+    { body: '#7c5538', accent: '#d9ccb6', beard: '#c9bca5' },
   ]
   const palette = palettes[((seed % palettes.length) + palettes.length) % palettes.length]!
 
@@ -170,11 +170,12 @@ export function createCartoonGoat(seed = 1): THREE.Group {
     legs.push({ pivot, side: phaseSign })
   }
 
-  // Lean rounded goat torso
+  // Lean rounded goat torso with light cream belly patch
   const torsoPivot = new THREE.Group()
   torsoPivot.position.set(0, 0.70, 0)
   body.add(torsoPivot)
   addCartoonBox(torsoPivot, 0.56, 0.48, 0.92, 2, 0.12, bodyMat, 0, 0, 0)
+  addCartoonBox(torsoPivot, 0.44, 0.16, 0.72, 1, 0.06, accentMat, 0, -0.19, 0.02, false, false)
 
   // Head pivot
   const headPivot = new THREE.Group()
@@ -420,6 +421,193 @@ export function createCartoonCat(seed = 1): THREE.Group {
     tailBaseX: -0.08,
     earTwitchAmp: 0.07,
     bounceAmp: 0.022,
+  })
+  root.userData.dispose = () => undefined
+  return root
+}
+
+/**
+ * Lightweight Roblox-LEGO cartoon water buffalo (Kerbau) with wide curved crescent horns.
+ * Forward is +Z. Hooves rest cleanly at y = 0.
+ */
+export function createCartoonBuffalo(seed = 1): THREE.Group {
+  const root = new THREE.Group()
+  root.name = `buffalo_${seed}`
+  root.userData.species = 'buffalo'
+  root.userData.assetId = `animal.cartoon.buffalo.${seed}`
+  root.userData.disableClipController = true
+
+  const bodyMat = solidMat('#555b62', 0.56)
+  const darkMat = solidMat('#343940', 0.58)
+  const hornMat = solidMat('#2e3136', 0.48)
+  const hoofMat = solidMat('#1f2226', 0.52)
+
+  const body = new THREE.Group()
+  body.name = 'CartoonBuffaloBody'
+  root.add(body)
+  body.scale.setScalar(0.96 + ((seed * 13) % 10) * 0.01)
+
+  // Sturdy thick legs (pivot at y = 0.58, hooves at y = 0)
+  const legY = 0.58
+  const legOffsets: Array<[number, number, number]> = [
+    [-0.29, 0.45, 1], [0.29, 0.45, -1],
+    [-0.29, -0.45, -1], [0.29, -0.45, 1],
+  ]
+  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const [lx, lz, phaseSign] of legOffsets) {
+    const pivot = new THREE.Group()
+    pivot.position.set(lx, legY, lz)
+    body.add(pivot)
+    addCartoonBox(pivot, 0.24, 0.44, 0.24, 1, 0.05, bodyMat, 0, -0.22, 0)
+    addCartoonBox(pivot, 0.25, 0.14, 0.27, 1, 0.04, hoofMat, 0, -0.51, 0.01)
+    legs.push({ pivot, side: phaseSign })
+  }
+
+  // Heavy muscular barrel torso
+  const torsoPivot = new THREE.Group()
+  torsoPivot.position.set(0, 0.94, 0)
+  body.add(torsoPivot)
+  addCartoonBox(torsoPivot, 0.92, 0.76, 1.44, 1, 0.14, bodyMat, 0, 0, 0)
+  // Subtle shoulder hump
+  addCartoonBox(torsoPivot, 0.72, 0.22, 0.54, 1, 0.08, bodyMat, 0, 0.34, 0.32)
+
+  // Head pivot
+  const headPivot = new THREE.Group()
+  headPivot.position.set(0, 0.18, 0.68)
+  torsoPivot.add(headPivot)
+  addCartoonBox(headPivot, 0.54, 0.48, 0.32, 1, 0.09, bodyMat, 0, 0.0, 0.05)
+  addCartoonBox(headPivot, 0.56, 0.48, 0.50, 2, 0.11, bodyMat, 0, 0.06, 0.32)
+  // Big broad dark muzzle + nostrils
+  addCartoonBox(headPivot, 0.46, 0.24, 0.22, 2, 0.07, darkMat, 0, -0.06, 0.56)
+  addCartoonBox(headPivot, 0.06, 0.055, 0.04, 1, 0.02, hoofMat, -0.11, -0.04, 0.665, false, false)
+  addCartoonBox(headPivot, 0.06, 0.055, 0.04, 1, 0.02, hoofMat, 0.11, -0.04, 0.665, false, false)
+  addCartoonAnimalEye(headPivot, -0.19, 0.14, 0.56, 0.072, 'front')
+  addCartoonAnimalEye(headPivot, 0.19, 0.14, 0.56, 0.072, 'front')
+
+  // Iconic wide sweeping water-buffalo crescent horns + broad ears
+  const ears: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    // Base flare out sideways
+    const h1 = addCartoonBox(headPivot, 0.26, 0.10, 0.10, 1, 0.035, hornMat, side * 0.34, 0.28, 0.20)
+    h1.rotation.z = -side * 0.12
+    h1.rotation.y = side * 0.24
+    // Sweeping outer bend curving up & back
+    const h2 = addCartoonBox(headPivot, 0.24, 0.09, 0.09, 1, 0.03, hornMat, side * 0.52, 0.38, 0.12)
+    h2.rotation.z = side * 0.68
+    h2.rotation.y = side * 0.35
+    // Curved tip
+    const h3 = addCartoonBox(headPivot, 0.16, 0.075, 0.075, 1, 0.025, hornMat, side * 0.54, 0.53, 0.06)
+    h3.rotation.z = side * 1.18
+
+    const earPivot = new THREE.Group()
+    earPivot.position.set(side * 0.28, 0.16, 0.26)
+    headPivot.add(earPivot)
+    const ear = addCartoonBox(earPivot, 0.22, 0.11, 0.12, 1, 0.035, darkMat, side * 0.09, -0.02, 0)
+    ear.rotation.z = -side * 0.25
+    ears.push({ pivot: earPivot, side })
+  }
+
+  // Tufted tail
+  const tailPivot = new THREE.Group()
+  tailPivot.position.set(0, 0.18, -0.72)
+  torsoPivot.add(tailPivot)
+  addCartoonBox(tailPivot, 0.09, 0.44, 0.09, 1, 0.03, bodyMat, 0, -0.20, -0.03)
+  addCartoonBox(tailPivot, 0.14, 0.18, 0.14, 1, 0.05, darkMat, 0, -0.45, -0.04)
+
+  root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.94, seed, 'buffalo', {
+    walkSpeed: 5.8,
+    maxLegSwing: 0.34,
+    grazeAngle: 0.58,
+    tailWagSpeed: 2.2,
+    tailWagAmp: 0.2,
+    bounceAmp: 0.026,
+  })
+  root.userData.dispose = () => undefined
+  return root
+}
+
+/**
+ * Lightweight Roblox-LEGO cartoon rabbit (Kelinci) in snow-white or warm-brown variants.
+ * Forward is +Z. Paws rest cleanly at y = 0.
+ */
+export function createCartoonRabbit(seed = 1): THREE.Group {
+  const root = new THREE.Group()
+  root.name = `rabbit_${seed}`
+  root.userData.species = 'rabbit'
+  root.userData.assetId = `animal.cartoon.rabbit.${seed}`
+  root.userData.disableClipController = true
+
+  const isWhite = seed % 2 === 0
+  const bodyMat = solidMat(isWhite ? '#f7f5f0' : '#b88b64', 0.62)
+  const earInnerMat = solidMat('#f0b1bc', 0.56)
+  const tailMat = solidMat('#ffffff', 0.66)
+  const noseMat = solidMat('#eb93a2', 0.52)
+
+  const body = new THREE.Group()
+  body.name = 'CartoonRabbitBody'
+  root.add(body)
+
+  // Tiny front paws + larger hind hopping feet (rest at y = 0)
+  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const front = new THREE.Group()
+    front.position.set(side * 0.08, 0.16, 0.13)
+    body.add(front)
+    addCartoonBox(front, 0.075, 0.13, 0.09, 1, 0.025, bodyMat, 0, -0.095, 0.01, false, false)
+    legs.push({ pivot: front, side })
+
+    const back = new THREE.Group()
+    back.position.set(side * 0.11, 0.18, -0.11)
+    body.add(back)
+    addCartoonBox(back, 0.09, 0.13, 0.18, 1, 0.035, bodyMat, 0, -0.115, 0.03, false, false)
+    legs.push({ pivot: back, side: -side })
+  }
+
+  // Plump oval rounded bunny body
+  const torsoPivot = new THREE.Group()
+  torsoPivot.position.set(0, 0.27, 0)
+  body.add(torsoPivot)
+  addCartoonBox(torsoPivot, 0.30, 0.26, 0.40, 2, 0.11, bodyMat, 0, 0, 0)
+
+  // Head pivot
+  const headPivot = new THREE.Group()
+  headPivot.position.set(0, 0.13, 0.17)
+  torsoPivot.add(headPivot)
+  addCartoonBox(headPivot, 0.27, 0.24, 0.25, 2, 0.09, bodyMat, 0, 0.06, 0.04)
+  addCartoonBox(headPivot, 0.05, 0.038, 0.03, 1, 0.015, noseMat, 0, 0.04, 0.17, false, false)
+  addCartoonAnimalEye(headPivot, -0.08, 0.09, 0.165, 0.048, 'front')
+  addCartoonAnimalEye(headPivot, 0.08, 0.09, 0.165, 0.048, 'front')
+
+  // Iconic long upright bunny ears with soft pink inner panel
+  const ears: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const earPivot = new THREE.Group()
+    earPivot.position.set(side * 0.075, 0.17, 0.02)
+    headPivot.add(earPivot)
+    const ear = addCartoonBox(earPivot, 0.075, 0.28, 0.065, 1, 0.028, bodyMat, 0, 0.13, 0)
+    ear.rotation.z = -side * 0.12
+    ear.rotation.x = -0.10
+    const inner = addCartoonBox(earPivot, 0.04, 0.20, 0.025, 1, 0.01, earInnerMat, 0, 0.12, 0.025, false, false)
+    inner.rotation.z = -side * 0.12
+    inner.rotation.x = -0.10
+    ears.push({ pivot: earPivot, side })
+  }
+
+  // Fluffy white cotton-ball tail
+  const tailPivot = new THREE.Group()
+  tailPivot.position.set(0, 0.02, -0.20)
+  torsoPivot.add(tailPivot)
+  addCartoonBox(tailPivot, 0.13, 0.13, 0.13, 2, 0.055, tailMat, 0, 0, -0.04, false, false)
+
+  root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.27, seed, 'rabbit', {
+    walkSpeed: 13.0,
+    maxLegSwing: 0.42,
+    grazeAngle: 0.34,
+    tailWagSpeed: 5.5,
+    tailWagAmp: 0.16,
+    earTwitchAmp: 0.14,
+    earTwitchSpeed: 4.5,
+    bounceAmp: 0.04,
   })
   root.userData.dispose = () => undefined
   return root

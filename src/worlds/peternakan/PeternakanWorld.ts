@@ -5,7 +5,9 @@ import { createFarmhouse } from './buildings/Farmhouse'
 import { createChickenCoop } from './buildings/ChickenCoop'
 import { createWindmill } from './buildings/Windmill'
 import {
+  createCartoonBuffalo,
   createCartoonCat,
+  createCartoonChick,
   createCartoonChicken,
   createCartoonCow,
   createCartoonDog,
@@ -13,6 +15,8 @@ import {
   createCartoonGoat,
   createCartoonGoose,
   createCartoonHorse,
+  createCartoonRabbit,
+  createCartoonRooster,
   createCartoonSheep,
 } from '../../assets/animals'
 import { createFarmer } from './characters/Farmer'
@@ -62,6 +66,14 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     scene.add(cow)
     animals.push(cow)
   }
+  const buffaloStarts: [number, number, number][] = [[16, 0, -1], [11, 0, -6]]
+  for (let i = 0; i < buffaloStarts.length; i++) {
+    const buffalo = createCartoonBuffalo(i + 1)
+    buffalo.position.set(...buffaloStarts[i]!)
+    registerAnimal(buffalo, [5, 21, -8, 8], 0.65, false, i + 100)
+    scene.add(buffalo)
+    animals.push(buffalo)
+  }
   const sheepStarts: [number, number, number][] = [[8, 0, 1], [15, 0, -3], [19, 0, 3], [6, 0, -6], [12, 0, 8], [20, 0, -8]]
   for (let i = 0; i < 6; i++) {
     const sheep = createCartoonSheep(i + 12)
@@ -76,6 +88,19 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     registerAnimal(chicken, [-12, -2, 4, 13], 1.4, true, i + 30)
     scene.add(chicken)
     animals.push(chicken)
+  }
+  const rooster = createCartoonRooster(1)
+  rooster.position.set(-7.5, 0, 8.2)
+  registerAnimal(rooster, [-12, -2, 4, 13], 1.25, true, 41)
+  scene.add(rooster)
+  animals.push(rooster)
+  const chickStarts: [number, number, number][] = [[-9.5, 0, 6.2], [-8.8, 0, 6.8], [-8.2, 0, 6.0], [-6.8, 0, 7.6]]
+  for (let i = 0; i < chickStarts.length; i++) {
+    const chick = createCartoonChick(i + 1)
+    chick.position.set(...chickStarts[i]!)
+    registerAnimal(chick, [-12, -2, 4, 13], 1.5, true, i + 45)
+    scene.add(chick)
+    animals.push(chick)
   }
   const pondArea = { x: 13, z: -20, radius: 4.5 }
   for (let i = 0; i < 3; i++) {
@@ -118,6 +143,14 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     registerAnimal(goat, [-39, -27, -9, 9], 0.95, true, i + 80)
     scene.add(goat)
     animals.push(goat)
+  }
+  const rabbitStarts: [number, number, number][] = [[-2.5, 0, 11.5], [-1.2, 0, 12.2], [5.8, 0, 12.5], [7.2, 0, 11.8]]
+  for (let i = 0; i < rabbitStarts.length; i++) {
+    const rabbit = createCartoonRabbit(i)
+    rabbit.position.set(...rabbitStarts[i]!)
+    registerAnimal(rabbit, [-5, 10, 10.6, 16], 1.35, true, i + 90)
+    scene.add(rabbit)
+    animals.push(rabbit)
   }
   scene.userData.animals = animals
   scene.userData.npcs = []
