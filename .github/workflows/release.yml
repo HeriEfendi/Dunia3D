@@ -66,11 +66,11 @@ jobs:
       - name: Initialize Android project
         run: npx tauri android init
       - name: Build Android APK
-        run: npx tauri android build --apk true
+        run: npx tauri android build --apk --ci
       - name: Upload APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          files: src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
+          files: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

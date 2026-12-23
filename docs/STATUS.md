@@ -77,6 +77,7 @@ Terakhir diperbarui: 2026-12-22
 - Menu pindah lokasi dan penyimpanan proyek lokal melalui Dexie.
 - Menu samping responsif: toggle show/hide pada layar ≤780 px, dengan viewport dunia tetap menjadi area utama.
 - Workflow Android meminta paket SDK valid secara eksplisit; menghindari paket legacy `tools` yang sudah dihapus Google.
+- Perintah build Android memakai flag Tauri `--apk` tanpa argumen boolean dan `--ci` untuk runner non-interaktif.
 - Shim farmer memakai nama file `FarmerCharacter.ts` agar tidak bentrok casing dengan folder `farmer/` pada filesystem Windows.
 - Dokumen agen, arsitektur, format proyek, roadmap, dan status.
 
