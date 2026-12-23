@@ -20,7 +20,7 @@ import {
   createCartoonRooster,
   createCartoonSheep,
 } from '../../assets/animals'
-import { createFarmer } from './characters/Farmer'
+import { createFarmer } from './characters/FarmerCharacter'
 import { createFemaleVillager } from './characters/female-villager'
 import { buildCharacterFactories } from '../characters/roster'
 import { createTree } from './plants/Tree'

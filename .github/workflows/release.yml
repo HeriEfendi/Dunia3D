@@ -58,7 +58,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.0.12077973'
+        with:
+          # Explicit packages avoid the removed legacy `tools` SDK package.
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.0.12077973
+          accept-android-sdk-licenses: true
       - run: npm ci
       - name: Initialize Android project
         run: npx tauri android init
