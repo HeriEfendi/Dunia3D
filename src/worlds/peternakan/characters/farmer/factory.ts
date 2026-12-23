@@ -1,39 +1,35 @@
 import type * as THREE from 'three'
-import { createAraHuman, createHumanoid, loadAraCharacterGLB } from '../../../../assets/humanoid'
-import { FARMER_PROFILE } from './profile'
+import { createCartoonHuman } from '../../../../assets/humanoid'
 
-const FARMER_GLB_URL = new URL('models/characters/farmer.glb', document.baseURI).href
-
-/** Load the pre-baked farmer GLB with a reusable solid straw hat, falling back cleanly if unavailable. */
+/** Prototype Roblox-style rounded cartoon farmer built on the shared humanoid cartoon kit. Forward is +Z. */
 export async function createFarmer(onProgress?: (label: string, fraction: number) => void): Promise<THREE.Group> {
-  try {
-    return await loadAraCharacterGLB({
-      url: FARMER_GLB_URL,
-      name: 'Petani',
-      assetId: 'character.ara.petani.v1',
-      strawHat: true,
-      hatProfile: FARMER_PROFILE,
-      hatOffset: [0, 0.095, 0.015],
-      hatScale: 1.08,
-      hatRotationX: -0.04,
-      onProgress,
-    })
-  } catch (glbError) {
-    console.warn('Could not load pre-baked farmer GLB; falling back to Ara3D runtime.', glbError)
-  }
-
-  try {
-    return await createAraHuman({
-      name: 'Petani', seed: 312, gender: 'male', height: 0.68, muscle: 0.62, weight: 0.55,
-      hair: 'short01', hairColor: '#3b3029', facialHair: 'stubble', beardColor: '#4a3d34',
-      shirt: 'school_shirt', shirtColor: '#8c3b2f', shirtPattern: 'linen',
-      pants: 'baggy_jeans', pantsColor: '#2c4c70', pantsPattern: 'denim', pantsColor2: '#7d92ad',
-      shoes: 'shoes01', hat: 'none',
-      accessories: ['belt'],
-      carry: 'none',
-    }, onProgress)
-  } catch (error) {
-    console.error('Could not generate Ara farmer; using the local humanoid profile.', error)
-    return createHumanoid(FARMER_PROFILE)
-  }
+  onProgress?.('Menyiapkan petani kartun', 0.5)
+  const farmer = createCartoonHuman({
+    name: 'Petani',
+    assetId: 'character.cartoon.farmer.v1',
+    scale: 1.06,
+    skinColor: '#e2ae86',
+    hairColor: '#432f24',
+    hairStyle: 'short',
+    eyeColor: '#4a3121',
+    browColor: '#3a281e',
+    stubble: true,
+    smile: 'smile',
+    shirtColor: '#9e322c',
+    shirtKind: 'plaid',
+    pantsColor: '#2d4f78',
+    pantsKind: 'denim',
+    overalls: true,
+    overallsColor: '#2d4f78',
+    pocket: true,
+    scarf: true,
+    scarfColor: '#c94c38',
+    shoesColor: '#4f3120',
+    hat: 'straw',
+    hatColor: '#d8b765',
+    hatBandColor: '#7d3026',
+    build: 'broad',
+  })
+  onProgress?.('Petani kartun siap', 1)
+  return farmer
 }

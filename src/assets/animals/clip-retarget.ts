@@ -137,28 +137,8 @@ function avianBindings(rig: AnimalRigLike): RetargetBinding[] {
   return bindings
 }
 
-/** Shared presets pointing at lightweight animation-only GLBs under `/animations/animals/`. */
+/** Shared presets pointing at the retained lightweight bird animation GLB under `/animations/animals/`. */
 export const ANIMAL_CLIP_PRESETS: Record<string, AnimalClipPreset> = {
-  cow: {
-    url: '/animations/animals/cow.glb',
-    restClipName: 'Idle',
-    idleClip: 'Idle',
-    walkClip: 'Walk',
-    runClip: 'Gallop',
-    eatClip: 'Eating',
-    actionClips: ['Idle_2', 'Idle_Headlow', 'Attack_Headbutt', 'Attack_Kick', 'Death'],
-    buildBindings: (rig) => quadrupedBindings(rig, { headWeight: 0.65, legWeight: 0.88, kneeWeight: 0.65 }),
-  },
-  sheep: {
-    url: '/animations/animals/cow.glb',
-    restClipName: 'Idle',
-    idleClip: 'Idle',
-    walkClip: 'Walk',
-    runClip: 'Gallop',
-    eatClip: 'Eating',
-    actionClips: ['Idle_2', 'Idle_Headlow', 'Idle_HitReact_Left', 'Gallop_Jump', 'Jump_toIdle', 'Attack_Headbutt', 'Attack_Kick', 'Death'],
-    buildBindings: (rig) => quadrupedBindings(rig, { headWeight: 0.7, legWeight: 0.82, kneeWeight: 0.6 }),
-  },
   chicken: {
     url: '/animations/animals/bird.glb',
     restClipName: 'idle-loop',
@@ -185,42 +165,6 @@ export const ANIMAL_CLIP_PRESETS: Record<string, AnimalClipPreset> = {
     eatClip: 'peck',
     actionClips: ['flap-loop', 'fly-loop', 'look-loop', 'peck'],
     buildBindings: avianBindings,
-  },
-  horse: {
-    url: '/animations/animals/horse.glb',
-    restClipName: 'Idle',
-    idleClip: 'Idle',
-    walkClip: 'Walk',
-    runClip: 'Gallop',
-    eatClip: 'Eating',
-    buildBindings: quadrupedBindings,
-  },
-  deer: {
-    url: '/animations/animals/deer.glb',
-    restClipName: 'Idle',
-    idleClip: 'Idle',
-    walkClip: 'Walk',
-    runClip: 'Gallop',
-    eatClip: 'Eating',
-    buildBindings: quadrupedBindings,
-  },
-  alpaca: {
-    url: '/animations/animals/alpaca.glb',
-    restClipName: 'Idle',
-    idleClip: 'Idle',
-    walkClip: 'Walk',
-    runClip: 'Gallop',
-    eatClip: 'Eating',
-    buildBindings: quadrupedBindings,
-  },
-  wolf: {
-    url: '/animations/animals/wolf.glb',
-    restClipName: 'Idle',
-    idleClip: 'Idle',
-    walkClip: 'Walk',
-    runClip: 'Gallop',
-    eatClip: 'Eating',
-    buildBindings: quadrupedBindings,
   },
 }
 

@@ -1,30 +1,30 @@
 import type * as THREE from 'three'
-import { createAraHuman, createHumanoid, loadAraCharacterGLB } from '../../../../assets/humanoid'
-import { FEMALE_VILLAGER_PROFILE } from './profile'
+import { createCartoonHuman } from '../../../../assets/humanoid'
 
-const VILLAGER_GLB_URL = new URL('models/characters/female-villager.glb', document.baseURI).href
-
-/** Load the pre-baked female villager GLB, falling back cleanly if unavailable. */
+/** Prototype Roblox-style rounded cartoon female villager built on the shared humanoid cartoon kit. Forward is +Z. */
 export async function createFemaleVillager(onProgress?: (label: string, fraction: number) => void): Promise<THREE.Group> {
-  try {
-    return await loadAraCharacterGLB({
-      url: VILLAGER_GLB_URL,
-      name: 'Warga Perempuan',
-      assetId: 'character.ara.warga-perempuan.v1',
-      onProgress,
-    })
-  } catch (glbError) {
-    console.warn('Could not load pre-baked female villager GLB; falling back to Ara3D runtime.', glbError)
-  }
-
-  try {
-    return await createAraHuman({
-      name: 'Warga Perempuan', seed: 821, gender: 'female', height: 0.48, muscle: 0.38, weight: 0.46,
-      hair: 'long01', hairColor: '#4b2f25', shirt: 'silk_blouse', shirtColor: '#b94f63',
-      pants: 'trousers', pantsColor: '#405a7a', shoes: 'shoes03',
-    }, onProgress)
-  } catch (error) {
-    console.error('Could not generate Ara villager; using the local humanoid profile.', error)
-    return createHumanoid(FEMALE_VILLAGER_PROFILE)
-  }
+  onProgress?.('Menyiapkan warga kartun', 0.5)
+  const villager = createCartoonHuman({
+    name: 'Warga Perempuan',
+    assetId: 'character.cartoon.female-villager.v1',
+    scale: 0.96,
+    skinColor: '#eec09c',
+    hairColor: '#523426',
+    hairStyle: 'long',
+    eyeColor: '#463022',
+    browColor: '#462c20',
+    blush: true,
+    lashes: true,
+    smile: 'smile',
+    shirtColor: '#c85b72',
+    shirtKind: 'plain',
+    pantsColor: '#405f84',
+    pantsKind: 'denim',
+    shoesColor: '#5a3a2c',
+    beltColor: '#462c20',
+    hat: 'none',
+    build: 'slim',
+  })
+  onProgress?.('Warga kartun siap', 1)
+  return villager
 }

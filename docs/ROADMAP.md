@@ -30,6 +30,7 @@
 - [x] Gunakan Ara3D untuk farmer/warga dengan 15 animasi umum pada detail low dan fallback humanoid lokal
 - [x] Self-host data Ara3D secara lokal via skrip unduh (`public/ara3d-assets/` di-ignore dari Git) agar repo ramping namun tetap offline-ready
 - [x] Ganti siluet kuda berbentuk sapi dengan generator horse procedural-animals kualitas low dan delapan coat acak
+- [ ] Refactor bertahap karakter & hewan ke gaya Roblox kartun membulat ringan ([CARTOON_REFACTOR_PLAN.md](./CARTOON_REFACTOR_PLAN.md)) — **Tahap 1 selesai** (prototipe Petani & Warga Perempuan), menunggu tinjauan sebelum Tahap 2
 - [ ] Verifikasi build dan kontrol lintas ukuran layar
 - [ ] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi
 
