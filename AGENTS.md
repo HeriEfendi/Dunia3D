@@ -22,6 +22,7 @@ Bangun aplikasi dunia 3D open-world untuk browser dan, melalui Tauri 2, Android,
 - Muat dunia bertahap berdasarkan chunk. Jangan mengasumsikan seluruh dunia selalu berada di memori.
 - Perbarui `docs/STATUS.md` dan roadmap saat menyelesaikan fitur atau mengubah rencana.
 - Jangan menandai fitur sebagai selesai jika masih berupa placeholder.
+- **Build/verifikasi:** jangan jalankan `npm run build` atau build penuh secara otomatis; build proyek bisa lama. Gunakan diagnostics TypeScript/editor dan pemeriksaan statis yang relevan. Jalankan build penuh hanya jika pengguna secara eksplisit memintanya.
 
 ## Referensi
 - Status: [docs/STATUS.md](docs/STATUS.md)

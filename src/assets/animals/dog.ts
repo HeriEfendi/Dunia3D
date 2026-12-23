@@ -1,9 +1,9 @@
 import type * as THREE from 'three'
-import { createDog as createProceduralDog } from './procedural-horse/runtime.js'
+import { createProceduralAnimal } from './procedural-runtime/runtime.js'
 
 /** Actual procedural-animals Shepherd dog; source-generated model, no GLB. */
 export async function createShepherdDog(seed = Math.floor(Math.random() * 1_000_000)): Promise<THREE.Group> {
-  const instance = await createProceduralDog({ seed, variant: 'shepherd', quality: 'low' })
+  const instance = await createProceduralAnimal('dog', { seed, variant: 'shepherd', quality: 'low' })
   const dog = instance.object
   dog.name = 'GuardDog_Shepherd'
   dog.userData.assetId = 'animal.guard-dog.shepherd.v1'

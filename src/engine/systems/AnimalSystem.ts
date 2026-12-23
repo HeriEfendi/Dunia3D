@@ -29,6 +29,7 @@ export interface AnimalRuntimeData {
   eatTimer: number
   eatCooldown: number
   eatQueueOrder: number
+  externalEating: boolean
   clipController?: AnimalClipController
 }
 
@@ -38,6 +39,8 @@ interface ProceduralAnimalHandle {
   move(options?: { speed?: number; heading?: number; gait?: string }): unknown
   stop(): unknown
   moveTo(point: THREE.Vector3 | null, options?: { speed?: number }): unknown
+  play(name: string, options?: { loop?: boolean; [key: string]: unknown }): Promise<unknown>
+  stopAction(name?: string): unknown
   update(dt: number): unknown
 }
 
@@ -70,7 +73,7 @@ export function registerAnimal(animal: THREE.Group, region: [number, number, num
     sheepIdleTimer: 0, sheepIdleCooldown: 3 + Math.abs(rand(seed * 17)) * 6,
     sheepIdleClip: seed % 2 === 0 ? 'Idle_2' : 'Idle_Headlow', sheepIdleActive: false,
     sheepReactionPending: false, sheepReactionStage: null, sheepReactionTimer: 0, sheepFleeTimer: 0,
-    isEating: false, eatTimer: 0, eatCooldown: 0, eatQueueOrder: -1,
+    isEating: false, eatTimer: 0, eatCooldown: 0, eatQueueOrder: -1, externalEating: false,
     clipController,
   } satisfies AnimalRuntimeData
   if (clipController) {
@@ -130,6 +133,12 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
     if (!ai) continue
     const proceduralAnimal = animal.userData.proceduralAnimal as ProceduralAnimalHandle | undefined
     if (proceduralAnimal) {
+      const isRuminant = animal.userData.species === 'cow' || animal.userData.species === 'sheep'
+      if (isRuminant && ai.externalEating !== ai.isEating) {
+        ai.externalEating = ai.isEating
+        if (ai.isEating) void proceduralAnimal.play('eat', { loop: true }).catch(() => undefined)
+        else proceduralAnimal.stopAction('eat')
+      }
       if (ai.wait > 0) ai.wait = Math.max(0, ai.wait - dt)
       const dx = ai.target.x - proceduralAnimal.position.x
       const dz = ai.target.y - proceduralAnimal.position.z
@@ -140,7 +149,7 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
           ai.region[2] + Math.abs(rand(time + animal.id * 3)) * (ai.region[3] - ai.region[2]),
         )
       }
-      if (ai.wait > 0) proceduralAnimal.stop()
+      if (ai.wait > 0 || ai.isEating) proceduralAnimal.stop()
       else proceduralAnimal.moveTo(new THREE.Vector3(ai.target.x, 0, ai.target.y), { speed: proceduralAnimal.gears.walk ?? ai.speed })
       proceduralAnimal.update(dt)
       continue

@@ -4,14 +4,11 @@ import { createSilo } from './buildings/Silo'
 import { createFarmhouse } from './buildings/Farmhouse'
 import { createChickenCoop } from './buildings/ChickenCoop'
 import { createWindmill } from './buildings/Windmill'
-import { createCow } from './animals/Cow'
-import { createSheep } from './animals/Sheep'
-import { createChicken } from './animals/Chicken'
 import { createDuck } from './animals/Duck'
 import { createGoose } from './animals/Goose'
 import { createHorse } from './animals/Horse'
-import { createGuardDog, createGuardDogPlaceholder } from './animals/GuardDog'
-import { createBarnCat } from './animals/BarnCat'
+import { createGuardDog } from './animals/GuardDog'
+import { createProceduralAnimal } from '../../assets/animals'
 import { createFarmer } from './characters/Farmer'
 import { createFemaleVillager } from './characters/female-villager'
 import { createTree } from './plants/Tree'
@@ -40,19 +37,40 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   for (let i = 0; i < 46; i++) { const angle = i * 2.399, radius = 40 + (i % 7) * 8; place(createTree(0.9 + (i % 4) * 0.13, i), Math.cos(angle) * radius, Math.sin(angle) * radius) }
   for (const [idx, [x, z]] of ([[-28, -4], [-16, 16], [27, 17], [29, -15], [5, -18], [-30, -19], [-30, 18]] as const).entries()) place(createTree(1.2, idx + 1), x, z)
   const animals: THREE.Group[] = []
-  for (let i = 0; i < 4; i++) {
-    const cow = createCow(i); cow.position.set([7, 13, 18, 10][i]!, 0, [-2, 4, -5, 7][i]!)
-    cow.userData.species = 'cow'
-    registerAnimal(cow, [5, 21, -8, 8], 0.8, false, i + 1); scene.add(cow); animals.push(cow)
+  const addProceduralAnimal = (
+    species: 'cat' | 'chicken' | 'cow' | 'goat' | 'sheep',
+    seed: number,
+    position: [number, number, number],
+    region: [number, number, number, number],
+    speed: number,
+  ) => {
+    void createProceduralAnimal(species, { seed, quality: species === 'chicken' ? 'crowd' : 'low' }).then((instance) => {
+      const animal = instance.object as THREE.Group
+      if (scene.userData.disposed) {
+        instance.dispose()
+        return
+      }
+      animal.name = `${species}_${seed}`
+      animal.position.set(...position)
+      animal.userData.species = species
+      animal.userData.assetId = `animal.${species}.procedural.${seed}`
+      animal.userData.proceduralAnimal = instance
+      animal.userData.dispose = () => instance.dispose()
+      registerAnimal(animal, region, speed, false, seed)
+      scene.add(animal)
+      animals.push(animal)
+    }).catch((error: unknown) => console.error(`Could not build procedural ${species}.`, error))
   }
+  const cowStarts: [number, number, number][] = [[7, 0, -2], [13, 0, 4], [18, 0, -5], [10, 0, 7]]
+  for (let i = 0; i < 4; i++) {
+    addProceduralAnimal('cow', i + 1, cowStarts[i]!, [5, 21, -8, 8], 0.8)
+  }
+  const sheepStarts: [number, number, number][] = [[8, 0, 1], [15, 0, -3], [19, 0, 3], [6, 0, -6], [12, 0, 8], [20, 0, -8]]
   for (let i = 0; i < 6; i++) {
-    const sheep = createSheep(); sheep.position.set([8, 15, 19, 6, 12, 20][i]!, 0, [1, -3, 3, -6, 8, -8][i]!)
-    sheep.userData.species = 'sheep'; registerAnimal(sheep, [5, 21, -8, 8], 1, false, i + 12); scene.add(sheep); animals.push(sheep)
+    addProceduralAnimal('sheep', i + 12, sheepStarts[i]!, [5, 21, -8, 8], 1)
   }
   for (let i = 0; i < 7; i++) {
-    const chicken = createChicken(i); chicken.position.set(-11 + (i * 37 % 80) / 10, 0, 5 + Math.floor(i / 4) * 1.4)
-    chicken.userData.species = 'chicken'
-    registerAnimal(chicken, [-12, -2, 4, 13], 1.5, true, i + 30); scene.add(chicken); animals.push(chicken)
+    addProceduralAnimal('chicken', i + 30, [-11 + (i * 37 % 80) / 10, 0, 5 + Math.floor(i / 4) * 1.4], [-12, -2, 4, 13], 1.5)
   }
   for (let i = 0; i < 3; i++) {
     const duck = createDuck(i)
@@ -76,43 +94,25 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
       (horse.userData.dispose as (() => void) | undefined)?.()
       return
     }
-    horse.position.set(27, 0, 0)
+    horse.position.set(0, 0, -5)
     horse.userData.species = 'horse'
-    registerAnimal(horse, [25, 33, -6, 6], 0.72, false, horseSeed)
+    registerAnimal(horse, [-4, 4, -8, -2], 0.72, false, horseSeed)
     scene.add(horse)
-    animals.push(horse)
   }).catch((error: unknown) => console.error('Could not build procedural horse.', error))
-  const dogPlaceholder = createGuardDogPlaceholder()
-  dogPlaceholder.position.set(-5, 0, 6)
-  dogPlaceholder.userData.species = 'dog'
-  registerAnimal(dogPlaceholder, [-9, 0, 2, 10], 1.15, false, 71)
-  scene.add(dogPlaceholder)
-  animals.push(dogPlaceholder)
   void createGuardDog(71).then((dog) => {
     if (scene.userData.disposed) {
       (dog.userData.dispose as (() => void) | undefined)?.()
       return
     }
-    dog.position.copy(dogPlaceholder.position)
+    dog.position.set(-5, 0, 6)
     dog.userData.species = 'dog'
     registerAnimal(dog, [-9, 0, 2, 10], 1.15, false, 71)
-    const placeholderIndex = animals.indexOf(dogPlaceholder)
-    if (placeholderIndex >= 0) animals[placeholderIndex] = dog
-    scene.remove(dogPlaceholder)
     scene.add(dog)
-    dogPlaceholder.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.geometry.dispose()
-        const materials = Array.isArray(object.material) ? object.material : [object.material]
-        materials.forEach((material) => material.dispose())
-      }
-    })
   }).catch((error: unknown) => console.error('Could not build procedural Shepherd dog.', error))
-  const cat = createBarnCat()
-  cat.position.set(-15, 0, -2)
-  cat.userData.species = 'cat'
-  registerAnimal(cat, [-19, -10, -7, 2], 0.55, false, 72)
-  scene.add(cat); animals.push(cat)
+  addProceduralAnimal('cat', 72, [-15, 0, -2], [-19, -10, -7, 2], 0.55)
+  for (let i = 0; i < 3; i++) {
+    addProceduralAnimal('goat', i + 80, [-33 + i * 1.8, 0, -4 + i * 4], [-39, -27, -9, 9], 0.9)
+  }
   scene.userData.animals = animals
   const villager = createFemaleVillager()
   villager.position.set(-7, 0, 13)

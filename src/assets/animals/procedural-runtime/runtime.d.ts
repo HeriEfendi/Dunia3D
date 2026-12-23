@@ -11,6 +11,14 @@ export interface ProceduralHorse {
   dispose(): void
 }
 
+export type ProceduralFarmSpecies = 'cat' | 'chicken' | 'cow' | 'dog' | 'goat' | 'horse' | 'sheep'
+
+export function createProceduralAnimal(speciesId: ProceduralFarmSpecies, options?: {
+  seed?: number
+  variant?: string
+  quality?: 'hero' | 'high' | 'medium' | 'low' | 'crowd'
+}): Promise<ProceduralHorse>
+
 export function createHorse(options?: {
   seed?: number
   variant?: string
