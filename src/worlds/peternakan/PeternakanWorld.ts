@@ -23,10 +23,10 @@ import { registerAnimal } from '../../engine/systems/AnimalSystem'
 
 /** Master peternakan scene, decomposed from the procedural source HTML into reusable asset builders. */
 export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): void {
-  scene.background = new THREE.Color('#8ec9f0')
-  scene.fog = new THREE.Fog('#8ec9f0', 60, 170)
-  scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x6b5a3c, 1.15))
-  const sun = new THREE.DirectionalLight(0xffffff, 2.2)
+  scene.background = new THREE.Color('#7ec8f8')
+  scene.fog = new THREE.Fog('#9fd7fa', 65, 185)
+  scene.add(new THREE.HemisphereLight(0xdff2ff, 0x7cb369, 1.3))
+  const sun = new THREE.DirectionalLight(0xfff8e7, 2.35)
   sun.position.set(35, 58, 30); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 200 }); scene.add(sun)
   const hemisphere = scene.children.find((item) => item instanceof THREE.HemisphereLight) as THREE.HemisphereLight

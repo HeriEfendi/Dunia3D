@@ -16,17 +16,17 @@ export function createFarmhouse(): THREE.Group {
   const g = new THREE.Group()
   g.name = 'Farmhouse'
 
-  const wallMat = getWoodSidingMaterial(0xf0e6d0, 3, 2, false)
-  const gableWallMat = getWoodSidingMaterial(0xf0e6d0, 2.5, 1.5, false)
-  const roofMat = getRoofMaterial('shingle', 0x7c4632, 4, 2.5)
-  const stone = getStoneMaterial(0x88837b, 3, 0.5)
-  const brick = getBrickMaterial(0x8c4434, 1.2, 2.5)
-  const trim = mat(0xf7f2e7, 0.80)
-  const wood = getWoodSidingMaterial(0x7c5030, 1.5, 1, true)
-  const deckWood = getWoodSidingMaterial(0x885c3a, 2, 1.5, false)
-  const shutterColor = 0x4b6a55
+  const wallMat = getWoodSidingMaterial(0xfff3d6, 3, 2, false)
+  const gableWallMat = getWoodSidingMaterial(0xfff3d6, 2.5, 1.5, false)
+  const roofMat = getRoofMaterial('shingle', 0xd35400, 4, 2.5)
+  const stone = getStoneMaterial(0xa8adb2, 3, 0.5)
+  const brick = getBrickMaterial(0xc85a32, 1.2, 2.5)
+  const trim = mat(0xffffff, 0.52)
+  const wood = getWoodSidingMaterial(0x9e6334, 1.5, 1, true)
+  const deckWood = getWoodSidingMaterial(0xb87a46, 2, 1.5, false)
+  const shutterColor = 0x2ecc71
   const iron = getIronMaterial()
-  const brass = new THREE.MeshStandardMaterial({ color: 0xc29c4c, roughness: 0.35, metalness: 0.7 })
+  const brass = new THREE.MeshStandardMaterial({ color: 0xf1c40f, roughness: 0.30, metalness: 0.62 })
 
   // Stone foundation plinth (y = 0..0.34).
   box(g, [7.18, 0.34, 6.18], stone, [0, 0.17, 0])
@@ -53,7 +53,7 @@ export function createFarmhouse(): THREE.Group {
     thickness: 0.18,
     roofMat,
     fasciaMat: trim,
-    ridgeMat: mat(0x5d3426, 0.8),
+    ridgeMat: mat(0xa04000, 0.54),
   })
 
   // Brick chimney with mortar cap and terracotta flue pot.
@@ -126,8 +126,8 @@ export function createFarmhouse(): THREE.Group {
   addWindow(g, 0.82, 0.92, [0, 4.30, -3.00], Math.PI, 0xf7f2e7)
 
   // Side windows with flower boxes!
-  const foliageMat = mat(0x3f7b35, 0.9)
-  const flowerColors = [0xd64f5b, 0xf0be43, 0xe87fa4]
+  const foliageMat = mat(0x2ecc71, 0.56)
+  const flowerColors = [0xff6b81, 0xf1c40f, 0x3498db]
   for (const side of [-1, 1]) {
     for (const wz of [-1.25, 1.25]) {
       addWindow(g, 0.96, 1.06, [side * 3.51, 1.88, wz], side * Math.PI / 2, 0xf7f2e7, shutterColor)

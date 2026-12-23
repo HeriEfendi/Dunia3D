@@ -13,12 +13,12 @@ export function createWindmill(): THREE.Group {
   const g = new THREE.Group()
   g.name = 'Windmill'
 
-  const stone = getStoneMaterial(0x88847c, 4, 1.2)
-  const stucco = getStuccoMaterial(0xf0e8d7, 3, 2.5)
-  const capMat = getRoofMaterial('shingle', 0x6b4230, 3, 1.5)
-  const timber = getWoodSidingMaterial(0x5d3e28, 1, 1, true)
-  const canvasMat = mat(0xf2ead7, 0.88)
-  const darkRecess = mat(0x211913, 0.95)
+  const stone = getStoneMaterial(0xaab0b5, 4, 1.2)
+  const stucco = getStuccoMaterial(0xfff8ea, 3, 2.5)
+  const capMat = getRoofMaterial('shingle', 0xd35400, 3, 1.5)
+  const timber = getWoodSidingMaterial(0x8c5a32, 1, 1, true)
+  const canvasMat = mat(0xfffdf7, 0.58)
+  const darkRecess = mat(0x2e231c, 0.72)
   const iron = getIronMaterial()
 
   // Grounded stacked-stone base plinth (y = 0..1.5).

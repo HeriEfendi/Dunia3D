@@ -11,10 +11,10 @@ export function createSilo(): THREE.Group {
   const g = new THREE.Group()
   g.name = 'Silo'
 
-  const steel = getCorrugatedMetalMaterial(0xc0cbd3, 5, 3)
-  const roofSteel = getCorrugatedMetalMaterial(0x93a0aa, 4, 2)
-  const bandMat = mat(0x6d7982, 0.45)
-  const concrete = getStoneMaterial(0x94948d, 3, 0.5)
+  const steel = getCorrugatedMetalMaterial(0xdce7f0, 5, 3)
+  const roofSteel = getCorrugatedMetalMaterial(0x3498db, 4, 2)
+  const bandMat = mat(0x6f8fa8, 0.38)
+  const concrete = getStoneMaterial(0xb2b8be, 3, 0.5)
   const iron = getIronMaterial()
 
   // Grounded concrete foundation pad (y = 0..0.38).

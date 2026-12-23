@@ -14,13 +14,13 @@ export function createBarn(): THREE.Group {
   const g = new THREE.Group()
   g.name = 'Barn'
 
-  const siding = getWoodSidingMaterial(0x9b2f26, 3, 1.5, true)
-  const gableSiding = getWoodSidingMaterial(0x9b2f26, 2.5, 1.2, true)
-  const roofMat = getRoofMaterial('metal', 0x3b3835, 4, 2)
-  const stone = getStoneMaterial(0x88867f, 4, 0.6)
-  const trim = mat(0xf3ede0, 0.80)
-  const darkWood = getWoodSidingMaterial(0x523522, 1, 1, true)
-  const darkInterior = mat(0x1f1916, 0.96)
+  const siding = getWoodSidingMaterial(0xd64531, 3, 1.5, true)
+  const gableSiding = getWoodSidingMaterial(0xd64531, 2.5, 1.2, true)
+  const roofMat = getRoofMaterial('metal', 0x3b6ea5, 4, 2)
+  const stone = getStoneMaterial(0xa8adb2, 4, 0.6)
+  const trim = mat(0xfffaf0, 0.54)
+  const darkWood = getWoodSidingMaterial(0x8c5630, 1, 1, true)
+  const darkInterior = mat(0x2d2420, 0.72)
   const iron = getIronMaterial()
 
   // Grounded stone foundation plinth (y = 0..0.34).

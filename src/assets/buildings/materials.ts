@@ -53,7 +53,7 @@ export function getWoodSidingMaterial(color: number, repeatX = 2, repeatY = 1, v
     color ^ (vertical ? 101 : 211),
   )
 
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.035, roughness: 0.86 })
+  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.018, roughness: 0.58 })
   materialCache.set(key, m)
   return m
 }
@@ -107,9 +107,9 @@ export function getRoofMaterial(kind: 'metal' | 'shingle' | 'slate', color: numb
   const m = new THREE.MeshStandardMaterial({
     map: pair.map,
     bumpMap: pair.bumpMap,
-    bumpScale: kind === 'metal' ? 0.04 : 0.048,
-    roughness: kind === 'metal' ? 0.48 : 0.84,
-    metalness: kind === 'metal' ? 0.45 : 0.04,
+    bumpScale: kind === 'metal' ? 0.022 : 0.025,
+    roughness: kind === 'metal' ? 0.36 : 0.54,
+    metalness: kind === 'metal' ? 0.28 : 0.02,
   })
   materialCache.set(key, m)
   return m
@@ -150,7 +150,7 @@ export function getStoneMaterial(color = 0x8b8a83, repeatX = 3, repeatY = 1): TH
     color ^ 613,
   )
 
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.045, roughness: 0.92 })
+  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.024, roughness: 0.62 })
   materialCache.set(key, m)
   return m
 }
@@ -179,7 +179,7 @@ export function getStuccoMaterial(color = 0xf0e6d0, repeatX = 2, repeatY = 2): T
     color ^ 733,
   )
 
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.022, roughness: 0.90 })
+  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.014, roughness: 0.58 })
   materialCache.set(key, m)
   return m
 }
@@ -220,7 +220,7 @@ export function getCorrugatedMetalMaterial(color = 0xbac5cd, repeatX = 4, repeat
     color ^ 887,
   )
 
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.025, roughness: 0.40, metalness: 0.62 })
+  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.016, roughness: 0.32, metalness: 0.42 })
   materialCache.set(key, m)
   return m
 }
@@ -229,7 +229,7 @@ export function getWindowGlassMaterial(): THREE.MeshStandardMaterial {
   const key = 'window:glass'
   const cached = materialCache.get(key)
   if (cached) return cached
-  const m = new THREE.MeshStandardMaterial({ color: 0x7eb4d6, emissive: 0x1a3448, emissiveIntensity: 0.25, roughness: 0.14, metalness: 0.35 })
+  const m = new THREE.MeshStandardMaterial({ color: 0x6ec5f5, emissive: 0x1e4e70, emissiveIntensity: 0.28, roughness: 0.14, metalness: 0.22 })
   materialCache.set(key, m)
   return m
 }
@@ -261,7 +261,7 @@ export function getBrickMaterial(color = 0x8e4232, repeatX = 1.5, repeatY = 2.5)
     },
     color ^ 941,
   )
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.032, roughness: 0.9 })
+  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.02, roughness: 0.58 })
   materialCache.set(key, m)
   return m
 }
@@ -288,7 +288,7 @@ export function getBarkMaterial(color = 0x563c27, repeatX = 1.5, repeatY = 2.2):
     },
     color ^ 1223,
   )
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.055, roughness: 0.95 })
+  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.026, roughness: 0.66 })
   materialCache.set(key, m)
   return m
 }
@@ -303,10 +303,10 @@ export function getHayMaterial(): THREE.MeshStandardMaterial {
     2,
     1.5,
     (a, b, s, rand) => {
-      a.fillStyle = '#c8a542'; a.fillRect(0, 0, s, s)
+      a.fillStyle = '#e6b822'; a.fillRect(0, 0, s, s)
       for (let i = 0; i < 950; i++) {
         const x = rand() * s, y = rand() * s, len = 10 + rand() * 24
-        a.strokeStyle = rand() > 0.45 ? 'rgba(242,218,118,0.55)' : 'rgba(128,96,26,0.38)'
+        a.strokeStyle = rand() > 0.42 ? 'rgba(252,232,108,0.65)' : 'rgba(186,132,24,0.36)'
         a.lineWidth = 1 + rand() * 1.2
         a.beginPath(); a.moveTo(x, y); a.lineTo(x + len, y + (rand() - 0.5) * 4); a.stroke()
         const v = rand() > 0.5 ? 165 : 95
@@ -316,7 +316,7 @@ export function getHayMaterial(): THREE.MeshStandardMaterial {
     },
     1447,
   )
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.04, roughness: 0.96 })
+  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.022, roughness: 0.68 })
   materialCache.set(key, m)
   return m
 }
@@ -325,7 +325,7 @@ export function getIronMaterial(): THREE.MeshStandardMaterial {
   const key = 'iron:dark'
   const cached = materialCache.get(key)
   if (cached) return cached
-  const m = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.52, metalness: 0.72 })
+  const m = new THREE.MeshStandardMaterial({ color: 0x3b444d, roughness: 0.42, metalness: 0.58 })
   materialCache.set(key, m)
   return m
 }

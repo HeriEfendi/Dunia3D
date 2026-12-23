@@ -15,7 +15,7 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   const ground = mesh(
     scene,
     new THREE.PlaneGeometry(260, 260),
-    new THREE.MeshStandardMaterial({ map: grassMap, bumpMap: grassBump, bumpScale: 0.03, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ map: grassMap, bumpMap: grassBump, bumpScale: 0.014, roughness: 0.76 }),
     [0, 0, 0],
   )
   ground.rotation.x = -Math.PI / 2
@@ -36,14 +36,14 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   const path = mesh(
     scene,
     pathGeo,
-    new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.96 }),
+    new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.72 }),
     [-2, 0.02, 2],
   )
   path.rotation.x = -Math.PI / 2
   path.receiveShadow = true
 
   // Outbound packed-dirt branches lead toward the future town (east) and forest (north-west).
-  const branchMaterial = new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.98 })
+  const branchMaterial = new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.74 })
   const addRoadBranch = (points: THREE.Vector2[], width = 5) => {
     const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(point.x, 0, point.y)))
     const samples = curve.getPoints(Math.max(24, points.length * 16))
@@ -63,8 +63,8 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
 
   // Distant forest destination: dense reusable farm trees, with staggered rows for depth.
   // Buildings added below form the town destination at the end of the east branch.
-  const townMaterials = [0x777d86, 0x928f89, 0x6e777d, 0xb39e88].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.88 }))
-  const windowMat = new THREE.MeshStandardMaterial({ color: 0xd7dfdc, emissive: 0x222b2c, roughness: 0.3 })
+  const townMaterials = [0x3498db, 0xf1c40f, 0x2ecc71, 0xe67e22, 0xecf0f1].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.52 }))
+  const windowMat = new THREE.MeshStandardMaterial({ color: 0xa6e1fa, emissive: 0x2980b9, emissiveIntensity: 0.25, roughness: 0.18 })
   for (let i = 0; i < 11; i++) {
     const x = 92 + (i % 4) * 8 + (Math.floor(i / 4) % 2) * 3
     const z = -39 + Math.floor(i / 4) * 11
@@ -91,7 +91,7 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   // Pond with deep center ring, varied natural boulders, lily pads, and bank reeds.
   const pondDeep = new THREE.Mesh(
     new THREE.CircleGeometry(3.8, 32),
-    new THREE.MeshStandardMaterial({ color: 0x1e5c7a, roughness: 0.12, metalness: 0.28, transparent: true, opacity: 0.85 }),
+    new THREE.MeshStandardMaterial({ color: 0x1f7ab8, roughness: 0.12, metalness: 0.22, transparent: true, opacity: 0.86 }),
   )
   pondDeep.rotation.x = -Math.PI / 2
   pondDeep.position.set(13, 0.03, -20)
@@ -99,14 +99,14 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
 
   const pond = new THREE.Mesh(
     new THREE.CircleGeometry(5.5, 40),
-    new THREE.MeshStandardMaterial({ color: 0x358bb2, roughness: 0.08, metalness: 0.34, transparent: true, opacity: 0.78 }),
+    new THREE.MeshStandardMaterial({ color: 0x3498db, roughness: 0.08, metalness: 0.26, transparent: true, opacity: 0.80 }),
   )
   pond.rotation.x = -Math.PI / 2
   pond.position.set(13, 0.045, -20)
   scene.add(pond)
 
-  const rockMatLight = getStoneMaterial(0x90928d, 1, 1)
-  const rockMatDark = getStoneMaterial(0x6e716d, 1, 1)
+  const rockMatLight = getStoneMaterial(0xb4bac0, 1, 1)
+  const rockMatDark = getStoneMaterial(0x8d959c, 1, 1)
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2
     const rDist = 5.45 + ((i * 37) % 10) * 0.06
@@ -124,19 +124,22 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   }
 
   // Floating lily pads on pond.
-  const lilyMat = mat(0x3a7a34, 0.7)
+  const lilyMat = mat(0x2ecc71, 0.52)
+  const lotusMat = mat(0xffa6c9, 0.45)
   const lilyCoords: Array<[number, number, number]> = [
     [11.2, -18.5, 0.38], [11.9, -18.1, 0.28], [15.4, -21.2, 0.42], [14.7, -21.9, 0.30], [10.4, -21.4, 0.34],
   ]
-  for (const [lx, lz, lr] of lilyCoords) {
+  for (let i = 0; i < lilyCoords.length; i++) {
+    const [lx, lz, lr] = lilyCoords[i]!
     const pad = mesh(scene, new THREE.CircleGeometry(lr, 14, 0.2, Math.PI * 1.82), lilyMat, [lx, 0.055, lz])
     pad.rotation.x = -Math.PI / 2
     pad.rotation.z = lx * 1.3
+    if (i % 2 === 0) mesh(scene, new THREE.SphereGeometry(0.085, 8, 6), lotusMat, [lx + 0.04, 0.095, lz])
   }
 
   // Bankside cattail reeds.
-  const stemMat = mat(0x4a7532, 0.9)
-  const cattailMat = mat(0x57331e, 0.95)
+  const stemMat = mat(0x27ae60, 0.58)
+  const cattailMat = mat(0x8b4d2b, 0.62)
   for (const angle of [0.3, 0.55, 1.9, 2.15, 3.6, 3.85, 5.1]) {
     for (let k = 0; k < 3; k++) {
       const a = angle + (k - 1) * 0.06
@@ -151,7 +154,7 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
 
   // Textured stacked round hay bales bound with dark twine straps.
   const hay = getHayMaterial()
-  const twine = mat(0x6d522b, 0.95)
+  const twine = mat(0x9c6b28, 0.64)
   for (const [x, y, z] of [[-6.5, 0.6, -4], [-6.5, 0.6, -5.4], [-6.5, 1.7, -4.7]]) {
     const bale = cylinder(scene, 0.6, 0.6, 1.3, hay, [x, y, z], 20)
     bale.rotation.x = Math.PI / 2
@@ -161,17 +164,17 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   }
 
   // Planked wooden water trough with corner iron straps & glossy water.
-  const troughWood = getWoodSidingMaterial(0x7c5130, 2, 1, false)
+  const troughWood = getWoodSidingMaterial(0x9e6334, 2, 1, false)
   const iron = getIronMaterial()
   box(scene, [3.0, 0.52, 0.82], troughWood, [20, 0.26, -7])
   for (const bx of [18.8, 21.2]) {
     box(scene, [0.06, 0.54, 0.86], iron, [bx, 0.27, -7])
   }
-  box(scene, [2.82, 0.08, 0.64], new THREE.MeshStandardMaterial({ color: 0x3b96be, roughness: 0.08, metalness: 0.28 }), [20, 0.49, -7])
+  box(scene, [2.82, 0.08, 0.64], new THREE.MeshStandardMaterial({ color: 0x3498db, roughness: 0.08, metalness: 0.24 }), [20, 0.49, -7])
 
-  // Post-and-rail painted wooden pasture fence with chamfered post caps.
-  const fenceMat = getWoodSidingMaterial(0xefe8da, 1.5, 1, false)
-  const capMat = mat(0xded5c2, 0.88)
+  // Post-and-rail painted wooden pasture fence with clean chamfered caps.
+  const fenceMat = getWoodSidingMaterial(0xfbfaf7, 1.5, 1, false)
+  const capMat = mat(0xece4d2, 0.54)
   const fenceSegment = (x1: number, z1: number, x2: number, z2: number) => {
     const length = Math.hypot(x2 - x1, z2 - z1)
     const group = new THREE.Group()

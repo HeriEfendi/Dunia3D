@@ -68,8 +68,9 @@ Memindahkan karakter manusia dan hewan Dunia3D dari aset semi-realistis berat (A
 - [x] Terapkan finish **satin toy plastic** (`roughness ~0.48–0.56`) di karakter & default `solidMat` hewan kartun (nol tambahan segitiga!)
 - [x] Tambah **pose presets** (`greet`/`wave`, `explain`/`talk`, `working`/`plant`/`harvest`, `laugh`/`happy`) lewat `userData.playAction(...)` yang otomatis mengganti ekspresi wajah
 - [x] Terapkan palet cerah **Roblox-LEGO** pada **Petani** & **Warga Perempuan** (flanel merah, overall biru mainan, sarung tangan kuning `#F1C40F`, caping)
+- [x] Selaraskan **seluruh dunia Peternakan** ke tema Roblox-LEGO kartun (material satin bersama `src/assets/buildings/materials.ts` & `src/assets/environment/materials.ts`, pohon cerah `Tree.ts`, Barn, Farmhouse, ChickenCoop, Silo, Windmill, kolam + teratai, jerami emas, pagar putih, tempat minum biru, skyline kota pastel, serta pencahayaan/langit cerah `DayNightCycle.ts`)
 - [x] Verifikasi TypeScript (`npx vue-tsc --noEmit`)
-- [ ] **Gerbang tinjauan pengguna:** cek tampilan Roblox-LEGO di browser (caping, tangan C-grip, sheen mainan, wajah ekspresif, hewan di kolam/kandang) sebelum masuk **Tahap 5** (hapus `procedural-runtime/` & `bird.glb`)
+- [ ] **Gerbang tinjauan pengguna:** cek tampilan Roblox-LEGO di browser (karakter, hewan, bangunan, pohon, kolam, pencahayaan) sebelum masuk **Tahap 5** (hapus `procedural-runtime/` & `bird.glb`)
 - [ ] Evaluasi lanjutan (opsional): panduan rasio 9:16 YT Shorts, VFX partikel ringan, & panel pilih pose/ekspresi (masuk Tahap 5 Kreator di Roadmap)
 
 ### Tahap 5 — Pembersihan Aset & Dependency Lama (Sebagian selesai lebih awal)

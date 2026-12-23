@@ -3,18 +3,18 @@ import { mesh } from '../../../assets/core'
 import { getBarkMaterial } from '../../../assets/buildings'
 import { addCanopyClusters, createFlaredTrunk, createScallopedCone } from '../../../assets/plants'
 
-const pineMaterials = [0x244f28, 0x2d6131, 0x387439, 0x458642].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0 }),
+const pineMaterials = [0x229954, 0x27ae60, 0x2ecc71, 0x52d679].map(
+  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.56, metalness: 0 }),
 )
-const broadleafMaterials = [0x3b6e2d, 0x4a8235, 0x5c9640, 0x407630].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.90, metalness: 0 }),
+const broadleafMaterials = [0x27ae60, 0x2ecc71, 0x58d66b, 0x45c465].map(
+  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.54, metalness: 0 }),
 )
 
 /** Tree composed from the shared plant kit (`variant % 3 === 2` builds a broadleaf oak/maple, else conifer). */
 export function createTree(scale = 1, variant = 0): THREE.Group {
   const g = new THREE.Group()
   g.scale.setScalar(scale)
-  const bark = getBarkMaterial(0x583c26)
+  const bark = getBarkMaterial(0x8c5a34)
   const isBroadleaf = Math.abs(variant) % 3 === 2
 
   if (isBroadleaf) {

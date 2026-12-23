@@ -14,12 +14,12 @@ export function createChickenCoop(): THREE.Group {
   const g = new THREE.Group()
   g.name = 'ChickenCoop'
 
-  const wallMat = getWoodSidingMaterial(0x9a653c, 2, 1.2, true)
-  const trimMat = getWoodSidingMaterial(0x694225, 1, 1, true)
-  const roofMat = getRoofMaterial('shingle', 0x4b3b34, 2.5, 1.5)
-  const stone = getStoneMaterial(0x8a8983, 1, 1)
-  const darkInterior = mat(0x221912, 0.96)
-  const wireMat = mat(0x5a6066, 0.5)
+  const wallMat = getWoodSidingMaterial(0xd98a45, 2, 1.2, true)
+  const trimMat = getWoodSidingMaterial(0x9e5b27, 1, 1, true)
+  const roofMat = getRoofMaterial('shingle', 0xc0392b, 2.5, 1.5)
+  const stone = getStoneMaterial(0xb5babf, 1, 1)
+  const darkInterior = mat(0x2f231a, 0.72)
+  const wireMat = mat(0x7b8894, 0.42)
   const iron = getIronMaterial()
 
   // Sturdy corner stilts seated on concrete foot pads (y = 0..0.44).

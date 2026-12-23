@@ -12,33 +12,33 @@ export function createGrassTextures(repeatX = 42, repeatY = 42, seed = 11): Text
     repeatX,
     repeatY,
     (ctx, btx, size, random) => {
-      ctx.fillStyle = '#5a8f40'
+      ctx.fillStyle = '#48c668'
       ctx.fillRect(0, 0, size, size)
-      // Soft organic turf blotches
-      for (let i = 0; i < 65; i++) {
+      // Clean stylized toy meadow blotches (Paddy Green palette)
+      for (let i = 0; i < 55; i++) {
         const x = random() * size
         const y = random() * size
-        const r = 16 + random() * 34
-        ctx.fillStyle = random() > 0.5 ? 'rgba(72,118,46,0.22)' : 'rgba(116,158,68,0.18)'
+        const r = 18 + random() * 34
+        ctx.fillStyle = random() > 0.5 ? 'rgba(46,184,96,0.24)' : 'rgba(116,222,126,0.20)'
         ctx.beginPath()
         ctx.arc(x, y, r, 0, Math.PI * 2)
         ctx.fill()
       }
-      // Fine grass blades
-      for (let i = 0; i < 3800; i++) {
+      // Crisp cheerful grass tufts
+      for (let i = 0; i < 2400; i++) {
         const x = random() * size
         const y = random() * size
         const h = 2 + random() * 4
-        ctx.fillStyle = `hsl(${86 + random() * 32},${36 + random() * 26}%,${24 + random() * 24}%)`
-        ctx.fillRect(x, y, 1.5, h)
-        const bv = Math.round(98 + random() * 68)
+        ctx.fillStyle = `hsl(${118 + random() * 24},${52 + random() * 18}%,${38 + random() * 18}%)`
+        ctx.fillRect(x, y, 2, h)
+        const bv = Math.round(108 + random() * 48)
         btx.fillStyle = `rgb(${bv},${bv},${bv})`
-        btx.fillRect(x, y, 1.5, h)
+        btx.fillRect(x, y, 2, h)
       }
-      // Tiny subtle wildflower flecks (clover/daisy)
-      for (let i = 0; i < 18; i++) {
-        ctx.fillStyle = random() > 0.35 ? 'rgba(245,242,220,0.65)' : 'rgba(235,205,78,0.6)'
-        ctx.fillRect(random() * size, random() * size, 2, 2)
+      // Tiny playful wildflower specks (daisy & Rice Gold)
+      for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = random() > 0.4 ? 'rgba(255,253,245,0.82)' : 'rgba(241,196,15,0.85)'
+        ctx.fillRect(random() * size, random() * size, 3, 3)
       }
     },
     seed,
@@ -57,12 +57,12 @@ export function createDirtTexture(repeatX = 4, repeatY = 1, seed = 79): THREE.Ca
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D context is unavailable')
 
-  ctx.fillStyle = '#a2855c'
+  ctx.fillStyle = '#c89b62'
   ctx.fillRect(0, 0, size, size)
   const rand = seededNoise(seed)
-  for (let i = 0; i < 1400; i++) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(130,100,64,0.32)' : 'rgba(188,162,122,0.28)'
-    ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 3, 2)
+  for (let i = 0; i < 1100; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(168,116,66,0.28)' : 'rgba(228,194,142,0.28)'
+    ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 3, 2 + rand() * 1.5)
   }
 
   const tex = makeCanvasTexture(canvas, repeatX, repeatY, 4)
