@@ -1,10 +1,7 @@
 import * as THREE from 'three'
 import { createCharacter, type CharacterInput } from 'ara3d'
 
-export const ARA_HUMAN_ANIMATIONS = [
-  'idle', 'walk', 'run', 'jump', 'wave', 'talk_gestures', 'look_around', 'pick_up',
-  'carry_idle', 'carry_walk', 'sweep', 'clap', 'sit_down', 'sit_idle', 'stand_up',
-] as const
+export const ARA_HUMAN_ANIMATIONS = ['idle', 'walk', 'run'] as const
 
 const ARA_ASSETS_URL = new URL('ara3d-assets/', document.baseURI).href
 
@@ -31,6 +28,9 @@ export interface AraHumanProfile {
   accessories?: string[]
   garmentStyles?: Record<string, { pattern: string; color: string; color2?: string }>
   carry?: string
+  animations?: readonly string[]
+  faceShapes?: boolean
+  speechShapes?: boolean
 }
 
 /** Creates a low-detail rigged Three.js human with the selected shared Ara movement pack. */
@@ -70,12 +70,14 @@ export async function createAraHuman(
         ...profile.garmentStyles,
       },
       rig: 'game_lite',
+      faceShapes: profile.faceShapes ?? false,
+      speechShapes: profile.speechShapes ?? false,
     },
   }
 
   const character = await createCharacter(input, {
     detail: 'low',
-    animations: [...ARA_HUMAN_ANIMATIONS],
+    animations: [...(profile.animations ?? ARA_HUMAN_ANIMATIONS)],
     carry: (profile.carry ?? 'none') as never,
     assetsUrl: ARA_ASSETS_URL,
     onProgress,

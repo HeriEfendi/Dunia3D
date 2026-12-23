@@ -32,6 +32,13 @@ export class WorldRuntime {
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+  private readonly upAxis = new THREE.Vector3(0, 1, 0)
+  private readonly moveDirection = new THREE.Vector3()
+  private readonly cameraForward = new THREE.Vector3()
+  private readonly cameraRight = new THREE.Vector3()
+  private readonly oldPlayerPosition = new THREE.Vector3()
+  private readonly targetGoal = new THREE.Vector3()
+  private frameCounter = 0
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
@@ -47,7 +54,7 @@ export class WorldRuntime {
     this.scene.fog = new THREE.Fog('#b8d7d2', 90, 360)
     this.camera.position.set(14, 12, 18)
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -151,11 +158,11 @@ export class WorldRuntime {
     const npcs = this.scene.userData.npcs as THREE.Group[] | undefined
     const forward = Number(this.keys.has('w') || this.keys.has('arrowup')) - Number(this.keys.has('s') || this.keys.has('arrowdown')) + this.touchInput.y
     const sideways = Number(this.keys.has('d') || this.keys.has('arrowright')) - Number(this.keys.has('a') || this.keys.has('arrowleft')) + this.touchInput.x
-    let direction = new THREE.Vector3()
+    const direction = this.moveDirection.set(0, 0, 0)
     if (forward || sideways) {
-      const cameraForward = new THREE.Vector3(); this.camera.getWorldDirection(cameraForward); cameraForward.y = 0; cameraForward.normalize()
-      const right = new THREE.Vector3().crossVectors(cameraForward, new THREE.Vector3(0, 1, 0)).normalize()
-      direction.addScaledVector(cameraForward, forward).addScaledVector(right, sideways).normalize()
+      this.camera.getWorldDirection(this.cameraForward); this.cameraForward.y = 0; this.cameraForward.normalize()
+      this.cameraRight.crossVectors(this.cameraForward, this.upAxis).normalize()
+      direction.addScaledVector(this.cameraForward, forward).addScaledVector(this.cameraRight, sideways).normalize()
       this.movePath = []
     } else if (this.movePath.length) {
       const waypoint = this.movePath[0]!
@@ -164,14 +171,14 @@ export class WorldRuntime {
     }
     const moving = direction.lengthSq() > 0
     if (moving) {
-      const oldPosition = this.player.position.clone()
+      this.oldPlayerPosition.copy(this.player.position)
       this.player.position.addScaledVector(direction, dt * (this.keys.has('shift') ? 4 : 2.6))
       const obstacles = this.scene.userData.obstacles as WorldObstacles | undefined
       if (obstacles) {
         const dynamic: WorldObstacles = { boxes: obstacles.boxes, circles: [...obstacles.circles, ...(animals ?? []).map((animal) => [animal.position.x, animal.position.z, 0.5] as [number, number, number])] }
         resolveWorldCollision(this.player.position, 0.45, dynamic)
       }
-      const playerMoved = this.player.position.distanceTo(oldPosition) > 0.002
+      const playerMoved = this.player.position.distanceTo(this.oldPlayerPosition) > 0.002
       if (!playerMoved && this.movePath.length) this.movePath = []
       this.player.rotation.y = Math.atan2(direction.x, direction.z)
     }
@@ -185,9 +192,24 @@ export class WorldRuntime {
       update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
     animation?.update?.(dt, moving, moving && this.keys.has('shift'))
+    this.frameCounter = (this.frameCounter + 1) & 3
     npcs?.forEach((npc) => {
-      const update = (npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined)?.update
-      update?.(dt, false)
+      const anim = npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined
+      if (!anim?.update) return
+      const distSq = npc.position.distanceToSquared(this.camera.position)
+      if (distSq > 784) {
+        const pending = ((npc.userData.pendingAnimDt as number | undefined) ?? 0) + dt
+        if (this.frameCounter === 0) {
+          anim.update(pending, false)
+          npc.userData.pendingAnimDt = 0
+        } else {
+          npc.userData.pendingAnimDt = pending
+        }
+      } else {
+        const pending = (npc.userData.pendingAnimDt as number | undefined) ?? 0
+        npc.userData.pendingAnimDt = 0
+        anim.update(dt + pending, false)
+      }
     })
     if (!animation?.animator?.hasClipDriver) {
       const phase = elapsed * 8
@@ -206,12 +228,13 @@ export class WorldRuntime {
         if (wrist) wrist.rotation.x = moving ? -bend * 0.25 : wrist.rotation.x * 0.78
       })
     }
-    if (animals) updateAnimals(animals, dt, elapsed, this.scene.userData.obstacles as WorldObstacles | undefined, this.player.position)
+    if (animals) updateAnimals(animals, dt, elapsed, this.scene.userData.obstacles as WorldObstacles | undefined, this.player.position, this.camera.position)
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (blades) blades.rotation.z += dt * 0.9
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     clouds?.forEach((cloud) => { cloud.position.x += dt * 0.8; if (cloud.position.x > 100) cloud.position.x = -100 })
-    this.controls.target.lerp(this.player.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0.08)
+    this.targetGoal.set(this.player.position.x, this.player.position.y + 1.2, this.player.position.z)
+    this.controls.target.lerp(this.targetGoal, 0.08)
     this.controls.update(); this.renderer.render(this.scene, this.camera)
   }
 

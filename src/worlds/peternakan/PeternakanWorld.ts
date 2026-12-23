@@ -21,7 +21,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   scene.fog = new THREE.Fog('#8ec9f0', 60, 170)
   scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x6b5a3c, 1.15))
   const sun = new THREE.DirectionalLight(0xffffff, 2.2)
-  sun.position.set(35, 58, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048)
+  sun.position.set(35, 58, 30); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024)
   Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 200 }); scene.add(sun)
   const hemisphere = scene.children.find((item) => item instanceof THREE.HemisphereLight) as THREE.HemisphereLight
   const lamp = new THREE.PointLight(0xffb35c, 0, 28); lamp.position.set(-5, 4, -9); scene.add(lamp)
@@ -55,7 +55,11 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     region: [number, number, number, number],
     speed: number,
   ) => {
-    void createProceduralAnimal(species, { seed, quality: species === 'chicken' ? 'crowd' : 'low' }).then((instance) => {
+    void createProceduralAnimal(species, {
+      seed,
+      quality: species === 'chicken' ? 'crowd' : 'low',
+      receiveShadow: species !== 'chicken' && species !== 'cat',
+    }).then((instance) => {
       const animal = instance.object as THREE.Group
       if (scene.userData.disposed) {
         instance.dispose()
@@ -89,6 +93,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   }
   for (let i = 0; i < 3; i++) {
     const duck = createDuck(i)
+    duck.traverse((obj) => { if (obj instanceof THREE.Mesh) obj.receiveShadow = false })
     duck.position.set(11 + (i - 1) * 1.2, 0.05, -20 + (i % 2) * 1.1)
     duck.userData.species = 'duck'
     registerAnimal(duck, [8, 18, -25, -15], 0.65, false, i + 50)
@@ -97,6 +102,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   }
   for (let i = 0; i < 2; i++) {
     const goose = createGoose(i)
+    goose.traverse((obj) => { if (obj instanceof THREE.Mesh) obj.receiveShadow = false })
     goose.position.set(16 + i * 1.3, 0.05, -19 + i * 1.2)
     goose.userData.species = 'goose'
     registerAnimal(goose, [9, 20, -25, -15], 0.55, false, i + 60)

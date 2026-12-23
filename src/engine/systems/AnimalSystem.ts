@@ -30,6 +30,9 @@ export interface AnimalRuntimeData {
   eatCooldown: number
   eatQueueOrder: number
   externalEating: boolean
+  lod: number
+  pendingDt: number
+  frameTick: number
   clipController?: AnimalClipController
 }
 
@@ -41,8 +44,16 @@ interface ProceduralAnimalHandle {
   moveTo(point: THREE.Vector3 | null, options?: { speed?: number }): unknown
   play(name: string, options?: { loop?: boolean; [key: string]: unknown }): Promise<unknown>
   stopAction(name?: string): unknown
+  setLod?(level: number): unknown
   update(dt: number): unknown
 }
+
+const ANIMAL_LOD1_DIST_SQ = 16 * 16
+const ANIMAL_LOD2_DIST_SQ = 30 * 30
+const ANIMAL_THROTTLE_MID_DIST_SQ = 28 * 28
+const ANIMAL_THROTTLE_FAR_DIST_SQ = 45 * 45
+const scratchTarget = new THREE.Vector3()
+const scratchAway = new THREE.Vector2()
 
 const CHICKEN_STARTLE_RADIUS = 2.1
 const CHICKEN_STARTLE_COOLDOWN = 2.4
@@ -74,6 +85,7 @@ export function registerAnimal(animal: THREE.Group, region: [number, number, num
     sheepIdleClip: seed % 2 === 0 ? 'Idle_2' : 'Idle_Headlow', sheepIdleActive: false,
     sheepReactionPending: false, sheepReactionStage: null, sheepReactionTimer: 0, sheepFleeTimer: 0,
     isEating: false, eatTimer: 0, eatCooldown: 0, eatQueueOrder: -1, externalEating: false,
+    lod: -1, pendingDt: 0, frameTick: Math.abs(seed) % 4,
     clipController,
   } satisfies AnimalRuntimeData
   if (clipController) {
@@ -125,7 +137,14 @@ function allocateRuminantEatingSlots(animals: THREE.Group[], dt: number, time: n
   }
 }
 
-export function updateAnimals(animals: THREE.Group[], dt: number, time: number, obstacles?: WorldObstacles, playerPosition?: THREE.Vector3): void {
+export function updateAnimals(
+  animals: THREE.Group[],
+  dt: number,
+  time: number,
+  obstacles?: WorldObstacles,
+  playerPosition?: THREE.Vector3,
+  cameraPosition?: THREE.Vector3,
+): void {
   allocateRuminantEatingSlots(animals, dt, time)
   for (const animal of animals) {
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
@@ -150,8 +169,28 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
         )
       }
       if (ai.wait > 0 || ai.isEating) proceduralAnimal.stop()
-      else proceduralAnimal.moveTo(new THREE.Vector3(ai.target.x, 0, ai.target.y), { speed: proceduralAnimal.gears.walk ?? ai.speed })
-      proceduralAnimal.update(dt)
+      else {
+        scratchTarget.set(ai.target.x, 0, ai.target.y)
+        proceduralAnimal.moveTo(scratchTarget, { speed: proceduralAnimal.gears.walk ?? ai.speed })
+      }
+      let distSq = 0
+      if (cameraPosition) {
+        const cx = proceduralAnimal.position.x - cameraPosition.x
+        const cz = proceduralAnimal.position.z - cameraPosition.z
+        distSq = cx * cx + cz * cz
+        const nextLod = distSq > ANIMAL_LOD2_DIST_SQ ? 2 : distSq > ANIMAL_LOD1_DIST_SQ ? 1 : 0
+        if (nextLod !== ai.lod) {
+          ai.lod = nextLod
+          proceduralAnimal.setLod?.(nextLod)
+        }
+      }
+      ai.pendingDt += dt
+      ai.frameTick = (ai.frameTick + 1) & 3
+      const stepStride = distSq > ANIMAL_THROTTLE_FAR_DIST_SQ ? 4 : distSq > ANIMAL_THROTTLE_MID_DIST_SQ ? 2 : 1
+      if (ai.frameTick % stepStride === 0) {
+        proceduralAnimal.update(ai.pendingDt)
+        ai.pendingDt = 0
+      }
       continue
     }
     const isChicken = animal.userData.species === 'chicken'
@@ -178,12 +217,12 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
           ai.eatTimer = 0
           ai.eatQueueOrder = -1
           ai.wait = 0
-          const away = new THREE.Vector2(animal.position.x - playerPosition.x, animal.position.z - playerPosition.z)
-          if (away.lengthSq() < 1e-5) away.set(animal.id % 2 ? 1 : -1, 0.4)
-          away.normalize()
+          scratchAway.set(animal.position.x - playerPosition.x, animal.position.z - playerPosition.z)
+          if (scratchAway.lengthSq() < 1e-5) scratchAway.set(animal.id % 2 ? 1 : -1, 0.4)
+          scratchAway.normalize()
           ai.target.set(
-            THREE.MathUtils.clamp(animal.position.x + away.x * 3.2, ai.region[0], ai.region[1]),
-            THREE.MathUtils.clamp(animal.position.z + away.y * 3.2, ai.region[2], ai.region[3]),
+            THREE.MathUtils.clamp(animal.position.x + scratchAway.x * 3.2, ai.region[0], ai.region[1]),
+            THREE.MathUtils.clamp(animal.position.z + scratchAway.y * 3.2, ai.region[2], ai.region[3]),
           )
         }
       }
