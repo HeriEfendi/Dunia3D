@@ -1,29 +1,35 @@
 import type * as THREE from 'three'
 import { createCartoonHuman } from '../../../../assets/humanoid'
 
-/** Prototype Roblox-style rounded cartoon female villager built on the shared humanoid cartoon kit. Forward is +Z. */
+/** Roblox-LEGO style rounded cartoon female farmer (Farmer Ani vibe) with caping hat and overalls. Forward is +Z. */
 export async function createFemaleVillager(onProgress?: (label: string, fraction: number) => void): Promise<THREE.Group> {
   onProgress?.('Menyiapkan warga kartun', 0.5)
   const villager = createCartoonHuman({
     name: 'Warga Perempuan',
     assetId: 'character.cartoon.female-villager.v1',
-    scale: 0.96,
-    skinColor: '#eec09c',
+    scale: 0.98,
+    skinColor: '#f0c098',
     hairColor: '#523426',
     hairStyle: 'long',
-    eyeColor: '#463022',
+    eyeColor: '#3a2417',
     browColor: '#462c20',
     blush: true,
     lashes: true,
-    smile: 'smile',
-    shirtColor: '#c85b72',
-    shirtKind: 'plain',
-    pantsColor: '#405f84',
+    expression: 'happy',
+    shirtColor: '#d14338',
+    shirtKind: 'plaid',
+    pantsColor: '#3498db',
     pantsKind: 'denim',
-    shoesColor: '#5a3a2c',
-    beltColor: '#462c20',
-    hat: 'none',
-    build: 'slim',
+    overalls: true,
+    overallsColor: '#2e7bb8',
+    pocket: true,
+    gloveColor: '#f1c40f',
+    handStyle: 'lego-c',
+    shoesColor: '#694026',
+    hat: 'caping',
+    hatColor: '#e2c278',
+    hatBandColor: '#916336',
+    build: 'regular',
   })
   onProgress?.('Warga kartun siap', 1)
   return villager

@@ -1,0 +1,281 @@
+import * as THREE from 'three'
+import { addCartoonAnimalEye, addCartoonBox, makeCowSpotTexture, solidMat } from './common'
+
+export interface CartoonAnimalRig {
+  legs: Array<{ pivot: THREE.Group; side: number }>
+  wings?: Array<{ pivot: THREE.Group; side: number }>
+  tail?: THREE.Group
+  head?: THREE.Group
+  body?: THREE.Group
+  ears?: Array<{ pivot: THREE.Group; side: number }>
+  update: (delta: number, moving: boolean, grazing?: boolean, startled?: boolean, running?: boolean) => void
+}
+
+/**
+ * Lightweight Roblox-style rounded cartoon Holstein cow (~850 tris, 0 fur shells, 0 GLB).
+ * Forward is +Z. Hooves rest cleanly at y = 0.
+ */
+export function createCartoonCow(seed = 1): THREE.Group {
+  const root = new THREE.Group()
+  root.name = `cow_${seed}`
+  root.userData.species = 'cow'
+  root.userData.assetId = `animal.cartoon.cow.${seed}`
+  root.userData.disableClipController = true
+
+  const spotTex = makeCowSpotTexture('#f5f1e8', seed % 3 === 0 ? '#5c3c28' : '#262321', seed)
+  const coatMat = new THREE.MeshStandardMaterial({ map: spotTex, roughness: 0.86 })
+  const darkMat = solidMat('#2b2724', 0.88)
+  const hoofMat = solidMat('#221e1c', 0.82)
+  const muzzleMat = solidMat('#e8b2ad', 0.78)
+  const nostrilMat = solidMat('#694542', 0.9)
+  const hornMat = solidMat('#e2d4b4', 0.72)
+  const collarMat = solidMat('#b9382e', 0.75)
+  const bellMat = solidMat('#e2b64c', 0.32, 0.7)
+
+  const body = new THREE.Group()
+  body.name = 'CartoonCowBody'
+  root.add(body)
+
+  // Scale variation per individual for lively herd feel
+  const s = 0.94 + ((seed * 17) % 13) * 0.01
+  body.scale.setScalar(s)
+
+  // Legs (hip pivot at y = 0.62, hooves rest at y = 0)
+  const legY = 0.62
+  const legOffsets: Array<[number, number, number]> = [
+    [-0.27, 0.44, 1], [0.27, 0.44, -1],
+    [-0.27, -0.44, -1], [0.27, -0.44, 1],
+  ]
+  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const [lx, lz, phaseSign] of legOffsets) {
+    const pivot = new THREE.Group()
+    pivot.position.set(lx, legY, lz)
+    body.add(pivot)
+    addCartoonBox(pivot, 0.21, 0.48, 0.21, 1, 0.045, coatMat, 0, -0.24, 0)
+    addCartoonBox(pivot, 0.22, 0.14, 0.24, 1, 0.035, hoofMat, 0, -0.55, 0.01)
+    legs.push({ pivot, side: phaseSign })
+  }
+
+  // Chunky rounded torso
+  const torsoPivot = new THREE.Group()
+  torsoPivot.position.set(0, 0.96, 0)
+  body.add(torsoPivot)
+  addCartoonBox(torsoPivot, 0.84, 0.72, 1.38, 1, 0.13, coatMat, 0, 0, 0)
+  // Soft pink udder
+  addCartoonBox(torsoPivot, 0.34, 0.14, 0.32, 1, 0.06, muzzleMat, 0, -0.36, -0.34, false, true)
+
+  // Head pivot
+  const headPivot = new THREE.Group()
+  headPivot.position.set(0, 0.20, 0.68)
+  torsoPivot.add(headPivot)
+  // Short neck bridge
+  addCartoonBox(headPivot, 0.48, 0.44, 0.30, 1, 0.08, coatMat, 0, 0.0, 0.05)
+  // Main rounded head block (segments=2 for friendly cheeks)
+  addCartoonBox(headPivot, 0.54, 0.50, 0.48, 2, 0.11, coatMat, 0, 0.12, 0.31)
+  // Pink snout/muzzle + nostrils
+  addCartoonBox(headPivot, 0.44, 0.24, 0.22, 2, 0.07, muzzleMat, 0, -0.02, 0.54)
+  addCartoonBox(headPivot, 0.055, 0.05, 0.04, 1, 0.02, nostrilMat, -0.10, 0.0, 0.645, false, false)
+  addCartoonBox(headPivot, 0.055, 0.05, 0.04, 1, 0.02, nostrilMat, 0.10, 0.0, 0.645, false, false)
+  // Cute cartoon eyes
+  addCartoonAnimalEye(headPivot, -0.19, 0.20, 0.54, 0.078, 'front')
+  addCartoonAnimalEye(headPivot, 0.19, 0.20, 0.54, 0.078, 'front')
+
+  // Horns & floppy ears
+  const ears: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const horn = addCartoonBox(headPivot, 0.085, 0.17, 0.085, 1, 0.03, hornMat, side * 0.20, 0.40, 0.24)
+    horn.rotation.z = -side * 0.35
+    horn.rotation.x = 0.22
+
+    const earPivot = new THREE.Group()
+    earPivot.position.set(side * 0.27, 0.24, 0.24)
+    headPivot.add(earPivot)
+    const ear = addCartoonBox(earPivot, 0.20, 0.10, 0.12, 1, 0.035, darkMat, side * 0.09, -0.02, 0)
+    ear.rotation.z = -side * 0.28
+    ears.push({ pivot: earPivot, side })
+  }
+
+  // Farm red collar + tiny brass bell
+  addCartoonBox(torsoPivot, 0.54, 0.10, 0.10, 1, 0.03, collarMat, 0, -0.08, 0.66)
+  addCartoonBox(torsoPivot, 0.12, 0.12, 0.10, 1, 0.035, bellMat, 0, -0.20, 0.70)
+
+  // Swinging tufted tail
+  const tailPivot = new THREE.Group()
+  tailPivot.position.set(0, 0.20, -0.68)
+  torsoPivot.add(tailPivot)
+  addCartoonBox(tailPivot, 0.09, 0.44, 0.09, 1, 0.03, coatMat, 0, -0.20, -0.03)
+  addCartoonBox(tailPivot, 0.14, 0.16, 0.14, 1, 0.05, darkMat, 0, -0.45, -0.04)
+
+  const rig = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.96, seed, 'cow')
+  root.userData.animation = rig
+  root.userData.dispose = () => undefined
+  return root
+}
+
+/**
+ * Lightweight Roblox-style rounded cloud-puffy cartoon sheep (~720 tris, 0 fur shells, 0 GLB).
+ * Forward is +Z. Hooves rest cleanly at y = 0.
+ */
+export function createCartoonSheep(seed = 1): THREE.Group {
+  const root = new THREE.Group()
+  root.name = `sheep_${seed}`
+  root.userData.species = 'sheep'
+  root.userData.assetId = `animal.cartoon.sheep.${seed}`
+  root.userData.disableClipController = true
+
+  const woolColors = ['#f6f2ea', '#efe9dc', '#ece5d8']
+  const woolMat = solidMat(woolColors[seed % woolColors.length]!, 0.94)
+  const faceMat = solidMat('#3a3532', 0.85)
+  const hoofMat = solidMat('#25211f', 0.82)
+
+  const body = new THREE.Group()
+  body.name = 'CartoonSheepBody'
+  root.add(body)
+
+  const s = 0.92 + ((seed * 19) % 15) * 0.01
+  body.scale.setScalar(s)
+
+  // Short sturdy legs (pivot at y = 0.42, bottom at y = 0)
+  const legY = 0.42
+  const legOffsets: Array<[number, number, number]> = [
+    [-0.20, 0.28, 1], [0.20, 0.28, -1],
+    [-0.20, -0.28, -1], [0.20, -0.28, 1],
+  ]
+  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const [lx, lz, phaseSign] of legOffsets) {
+    const pivot = new THREE.Group()
+    pivot.position.set(lx, legY, lz)
+    body.add(pivot)
+    addCartoonBox(pivot, 0.14, 0.32, 0.14, 1, 0.04, faceMat, 0, -0.16, 0)
+    addCartoonBox(pivot, 0.15, 0.10, 0.16, 1, 0.03, hoofMat, 0, -0.37, 0.01)
+    legs.push({ pivot, side: phaseSign })
+  }
+
+  // Cloud-like rounded wool body built from overlapping soft rounded blocks
+  const torsoPivot = new THREE.Group()
+  torsoPivot.position.set(0, 0.68, 0)
+  body.add(torsoPivot)
+  addCartoonBox(torsoPivot, 0.72, 0.56, 0.94, 2, 0.18, woolMat, 0, 0, 0)
+  addCartoonBox(torsoPivot, 0.78, 0.42, 0.70, 2, 0.15, woolMat, 0, 0.02, 0.02)
+  addCartoonBox(torsoPivot, 0.58, 0.38, 0.80, 2, 0.14, woolMat, 0, 0.12, -0.02)
+
+  // Head pivot
+  const headPivot = new THREE.Group()
+  headPivot.position.set(0, 0.12, 0.44)
+  torsoPivot.add(headPivot)
+  // Dark rounded sheep head
+  addCartoonBox(headPivot, 0.38, 0.36, 0.38, 2, 0.10, faceMat, 0, 0.02, 0.16)
+  // Cute wool hair puff on forehead!
+  addCartoonBox(headPivot, 0.32, 0.16, 0.24, 2, 0.07, woolMat, 0, 0.20, 0.10)
+  // Glossy cartoon eyes
+  addCartoonAnimalEye(headPivot, -0.12, 0.07, 0.34, 0.062, 'front')
+  addCartoonAnimalEye(headPivot, 0.12, 0.07, 0.34, 0.062, 'front')
+
+  // Floppy ears
+  const ears: Array<{ pivot: THREE.Group; side: number }> = []
+  for (const side of [-1, 1]) {
+    const earPivot = new THREE.Group()
+    earPivot.position.set(side * 0.19, 0.08, 0.12)
+    headPivot.add(earPivot)
+    const ear = addCartoonBox(earPivot, 0.16, 0.08, 0.10, 1, 0.03, faceMat, side * 0.07, -0.03, 0)
+    ear.rotation.z = -side * 0.48
+    ears.push({ pivot: earPivot, side })
+  }
+
+  // Fluffy wagging tail puff
+  const tailPivot = new THREE.Group()
+  tailPivot.position.set(0, 0.02, -0.47)
+  torsoPivot.add(tailPivot)
+  addCartoonBox(tailPivot, 0.19, 0.19, 0.19, 2, 0.08, woolMat, 0, -0.04, -0.07)
+
+  const rig = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.68, seed, 'sheep')
+  root.userData.animation = rig
+  root.userData.dispose = () => undefined
+  return root
+}
+
+export interface QuadrupedAnimConfig {
+  walkSpeed?: number
+  runSpeed?: number
+  maxLegSwing?: number
+  grazeAngle?: number
+  tailWagSpeed?: number
+  tailWagSpeedMoving?: number
+  tailWagAmp?: number
+  tailBaseX?: number
+  earTwitchAmp?: number
+  earTwitchSpeed?: number
+  bounceAmp?: number
+}
+
+export function makeQuadrupedAnimation(
+  torsoPivot: THREE.Group,
+  headPivot: THREE.Group,
+  tailPivot: THREE.Group,
+  legs: Array<{ pivot: THREE.Group; side: number }>,
+  ears: Array<{ pivot: THREE.Group; side: number }>,
+  baseTorsoY: number,
+  seed: number,
+  species: 'cow' | 'sheep' | 'horse' | 'goat' | 'dog' | 'cat',
+  config: QuadrupedAnimConfig = {},
+): CartoonAnimalRig {
+  const walkSpeed = config.walkSpeed ?? (species === 'cow' ? 6.5 : 8.5)
+  const runSpeed = config.runSpeed ?? 12
+  const maxLegSwing = config.maxLegSwing ?? (species === 'cow' ? 0.38 : 0.48)
+  const grazeAngle = config.grazeAngle ?? (species === 'cow' ? 0.62 : 0.56)
+  const tailWagSpeed = config.tailWagSpeed ?? 2.8
+  const tailWagSpeedMoving = config.tailWagSpeedMoving ?? 5.5
+  const tailWagAmp = config.tailWagAmp ?? 0.24
+  const tailBaseX = config.tailBaseX ?? 0.08
+  const earTwitchAmp = config.earTwitchAmp ?? 0.08
+  const earTwitchSpeed = config.earTwitchSpeed ?? 3.1
+  const bounceAmp = config.bounceAmp ?? 0.032
+
+  let time = seed * 0.91
+  let walkPhase = 0
+  let walkBlend = 0
+  let eatBlend = 0
+
+  return {
+    legs,
+    head: headPivot,
+    tail: tailPivot,
+    body: torsoPivot,
+    ears,
+    update: (delta: number, moving: boolean, grazing = false, _startled = false, running = false) => {
+      time += delta
+      const targetWalk = moving ? (running ? 1.0 : 0.72) : 0
+      walkBlend += (targetWalk - walkBlend) * Math.min(1, delta * 9)
+      if (moving) walkPhase += delta * (running ? runSpeed : walkSpeed)
+
+      const targetEat = !moving && grazing ? 1 : 0
+      eatBlend += (targetEat - eatBlend) * Math.min(1, delta * 5)
+
+      // Legs swing
+      for (const { pivot, side } of legs) {
+        pivot.rotation.x = Math.sin(walkPhase) * side * maxLegSwing * walkBlend
+      }
+
+      // Lively torso bounce + subtle breathing
+      const breathe = Math.sin(time * 2.1) * 0.012
+      const bounce = Math.abs(Math.sin(walkPhase)) * bounceAmp * walkBlend
+      torsoPivot.position.y = baseTorsoY + bounce + breathe * (1 - walkBlend)
+      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.022 * walkBlend
+
+      // Head dip when grazing + curious idle bob
+      const headDip = grazeAngle + Math.sin(time * 5.2) * 0.07
+      const idleHeadX = Math.sin(time * 1.4) * 0.04
+      headPivot.rotation.x = idleHeadX * (1 - eatBlend) + headDip * eatBlend
+      headPivot.rotation.y = Math.sin(time * 0.85) * 0.14 * (1 - eatBlend) * (1 - walkBlend)
+
+      // Ear wiggle
+      for (const { pivot, side } of ears) {
+        pivot.rotation.z = Math.sin(time * earTwitchSpeed + side * 1.7) * earTwitchAmp
+      }
+
+      // Tail wag
+      tailPivot.rotation.z = Math.sin(time * (moving ? tailWagSpeedMoving : tailWagSpeed)) * tailWagAmp
+      tailPivot.rotation.x = tailBaseX + Math.sin(time * 1.9) * 0.08
+    },
+  }
+}

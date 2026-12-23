@@ -1,7 +1,15 @@
 # Rencana Refactor Gaya Roblox Kartun (*Rounded Blocky*)
 
 Terakhir diperbarui: 2026-12-23
-Status aktif: **Tahap 1 selesai (menunggu tinjauan visual pengguna sebelum masuk Tahap 2)**
+Status aktif: **Tahap 4 selesai (poles visual gaya Roblox-LEGO kartun + 4 ekspresi + topi caping + tangan C-grip + pose presets — menunggu tinjauan visual pengguna)**
+
+## Arah Visual Referensi (Roblox-LEGO Kartun)
+Palet cerah harmonis terinspirasi referensi *Educational Content Creator*:
+- **Paddy Green:** `#2ECC71`
+- **Rice Gold:** `#F1C40F` (sarung tangan kerja / aksen emas)
+- **Toy Blue:** `#3498DB` / `#2E7BB8` (overall denim mainan)
+- **Terracotta:** `#D35400` / `#C0392B` (kemeja flanel / syal hangat)
+- **Finish material:** *satin toy plastic* ringan (`roughness ~0.48–0.56`) dengan sudut `RoundedBoxGeometry` lembut, topi **caping** kerucut bambu, tangan **C-grip** ala LEGO, dan 4 ekspresi wajah (`happy`, `explaining`, `working`, `laughing`).
 
 ## Tujuan & Target Performa
 Memindahkan karakter manusia dan hewan Dunia3D dari aset semi-realistis berat (Ara3D + `procedural-runtime` fur shells/DQS/IK) ke gaya **Roblox kartun membulat (*rounded blocky*)** agar:
@@ -31,27 +39,38 @@ Memindahkan karakter manusia dan hewan Dunia3D dari aset semi-realistis berat (A
 - [x] Verifikasi TypeScript (`npx vue-tsc --noEmit`)
 - [ ] **Gerbang tinjauan pengguna:** cek proporsi, wajah, warna, topi, dan animasi jalan/lari di browser
 
-### Tahap 2 — Prototipe Hewan Ternak Utama (Belum mulai)
-- [ ] Buat kit hewan Roblox kartun bersama `src/assets/animals/cartoon/` (badan/kepala/kaki `RoundedBoxGeometry`, mata kartun ekspresif, telinga/ekor berayun, pola warna bercak/bulu canvas mini, animasi jalan/makan/kaget/lompat ringan)
-- [ ] Prototipe **Sapi** (bercak hitam-putih, moncong pink, lonceng kecil opsional)
-- [ ] Prototipe **Domba** (badan awan membulat ala blok lembut, muka gelap, telinga jatuh)
-- [ ] Prototipe **Ayam** (mungil bulat, jengger/pial merah, sayap mengepak saat kaget)
-- [ ] Pertahankan `getAnimalWorldPosition`, `getAnimalCollisionRadius`, batas kandang, dan antrean makan FIFO
-- [ ] Verifikasi visual & performa bersama pengguna sebelum mengganti sisa hewan
+### Tahap 2 — Prototipe Hewan Ternak Utama (Selesai)
+- [x] Buat kit hewan Roblox kartun bersama `src/assets/animals/cartoon/` (badan/kepala/kaki `RoundedBoxGeometry`, mata kartun ekspresif, telinga/ekor berayun, pola warna bercak canvas 256×256, animasi jalan/makan/kaget/lompat ringan)
+- [x] Prototipe **Sapi** (`createCartoonCow` — bercak hitam/cokelat-putih, moncong pink, tanduk, lonceng kuningan, telinga & ekor berayun)
+- [x] Prototipe **Domba** (`createCartoonSheep` — badan awan membulat, muka gelap, jambul wol, telinga jatuh, ekor bulat)
+- [x] Prototipe **Ayam** (`createCartoonChicken` — mungil bulat, jengger/pial merah, paruh, sayap mengepak saat kaget, mematuk saat diam)
+- [x] Export dari `src/assets/animals/index.ts` & aktifkan 4 sapi, 6 domba, 7 ayam kartun di `PeternakanWorld.ts` (`assetTotal` disesuaikan ke 8)
+- [x] Pertahankan `getAnimalWorldPosition`, `getAnimalCollisionRadius`, batas kandang (`clampToRegion`), pemisahan antarhewan berbasis posisi dunia asli, dan antrean makan FIFO
+- [x] Lewati `clipController` untuk hewan kartun (`disableClipController: true`) agar ayam kartun tidak memanggil `bird.glb`
+- [x] Verifikasi TypeScript (`npx vue-tsc --noEmit`)
+- [ ] **Gerbang tinjauan pengguna:** cek bentuk, ukuran, animasi, dan tabrakan Sapi, Domba, Ayam di browser sebelum masuk Tahap 3
 
-### Tahap 3 — Lengkapi Semua Hewan Peternakan (Belum mulai)
-- [ ] **Kuda** (dengan varian coat warna seperti sebelumnya)
-- [ ] **Kambing** (tanduk kecil melengkung, janggut kecil)
-- [ ] **Anjing Shepherd** (moncong & telinga tegak khas, ekor berayun)
-- [ ] **Kucing Lumbung** (telinga runcing, ekor panjang meliuk)
-- [ ] **Bebek & Angsa** (paruh pipih, kaki berselaput, gaya kolam)
-- [ ] Uji tabrakan semua spesies terhadap pagar, bangunan, pohon, hewan lain, dan pemain
+### Tahap 3 — Lengkapi Semua Hewan Peternakan (Selesai)
+- [x] **Kuda** (`createCartoonHorse` — 8 varian coat: bay, darkbay, chestnut, black, grey, palomino, dun, buckskin + blaze/mane/socks)
+- [x] **Kambing** (`createCartoonGoat` — 3 palet warna, tanduk melengkung, janggut kecil, ekor tegak)
+- [x] **Anjing Shepherd** (`createCartoonDog` — saddle gelap khas, moncong & lidah pink, telinga tegak, kalung merah + tag emas)
+- [x] **Kucing Lumbung** (`createCartoonCat` — 3 palet warna, telinga runcing berujung pink, ekor panjang meliuk)
+- [x] **Bebek & Angsa** (`createCartoonDuck`, `createCartoonGoose` via helper `buildCartoonWaterfowl` — paruh pipih, kaki berselaput, gaya berenang di kolam)
+- [x] Refactor `makeQuadrupedAnimation` di `quadruped.ts` untuk dipakai ulang semua hewan berkaki empat
+- [x] Aktifkan seluruh 25 hewan kartun di `PeternakanWorld.ts` secara instan (`assetTotal` turun ke 2 untuk Petani & Warga Perempuan)
+- [x] Pastikan bebek/angsa bebas berenang di dalam area kolam (`waterArea` + `baseY: -0.06`), sementara hewan darat & pemain tetap terhalang lingkaran kolam
+- [x] Verifikasi TypeScript (`npx vue-tsc --noEmit`)
+- [ ] **Gerbang tinjauan pengguna:** cek bentuk, ukuran, posisi kolam bebek/angsa, dan tabrakan semua hewan di browser sebelum masuk Tahap 4 / Tahap 5
 
-### Tahap 4 — Poles Visual & Animasi Hidup (Belum mulai)
-- [ ] Haluskan proporsi jika perlu (mis. lebih chibi / lebih Roblox klasik)
-- [ ] Tambah aksi ekspresif ringan (melambai, lompat ceria, kaget, makan) tanpa menambah beban berat
-- [ ] Evaluasi berbagi geometri & material cache antar hewan sejenis (atau `InstancedMesh` untuk kawanan jauh)
-- [ ] Cek konsistensi palet warna karakter/hewan dengan lingkungan Peternakan (pagar, pohon, tanah, air)
+### Tahap 4 — Poles Visual & Animasi Hidup (Gaya Roblox-LEGO Kartun — Selesai)
+- [x] Upgrade `face.ts` menjadi **4 ekspresi wajah** LEGO/Roblox (`happy`, `explaining`, `working`, `laughing`) + kedip otomatis, mata mengilap bold, & blush hangat
+- [x] Tambah opsi **topi caping** (`hat: 'caping'`, kerucut bambu + rim) dan **tangan C-grip / sarung tangan kerja** (`handStyle: 'lego-c'`, `gloveColor`) di `cartoon/factory.ts`
+- [x] Terapkan finish **satin toy plastic** (`roughness ~0.48–0.56`) di karakter & default `solidMat` hewan kartun (nol tambahan segitiga!)
+- [x] Tambah **pose presets** (`greet`/`wave`, `explain`/`talk`, `working`/`plant`/`harvest`, `laugh`/`happy`) lewat `userData.playAction(...)` yang otomatis mengganti ekspresi wajah
+- [x] Terapkan palet cerah **Roblox-LEGO** pada **Petani** & **Warga Perempuan** (flanel merah, overall biru mainan, sarung tangan kuning `#F1C40F`, caping)
+- [x] Verifikasi TypeScript (`npx vue-tsc --noEmit`)
+- [ ] **Gerbang tinjauan pengguna:** cek tampilan Roblox-LEGO di browser (caping, tangan C-grip, sheen mainan, wajah ekspresif, hewan di kolam/kandang) sebelum masuk **Tahap 5** (hapus `procedural-runtime/` & `bird.glb`)
+- [ ] Evaluasi lanjutan (opsional): panduan rasio 9:16 YT Shorts, VFX partikel ringan, & panel pilih pose/ekspresi (masuk Tahap 5 Kreator di Roadmap)
 
 ### Tahap 5 — Pembersihan Aset & Dependency Lama (Sebagian selesai lebih awal)
 - [x] Hapus ketergantungan `ara3d` dari `package.json` (hapus juga `predev`, `setup:ara-assets`, `build:characters` agar tidak mengunduh ulang)

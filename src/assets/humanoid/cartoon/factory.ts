@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeFabricMaterial } from '../materials/fabric'
 import type { FabricKind } from '../types'
-import { getCartoonFaceTextures } from './face'
+import { getCartoonFaceTextures, type CartoonExpression } from './face'
+
+export type CartoonPose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh'
 
 export interface CartoonHumanProfile {
   name: string
@@ -17,18 +19,21 @@ export interface CartoonHumanProfile {
   blush?: boolean
   lashes?: boolean
   smile?: 'smile' | 'grin' | 'neutral'
+  expression?: CartoonExpression
   shirtColor: string
   shirtKind?: FabricKind
   pantsColor: string
   pantsKind?: FabricKind
   shoesColor?: string
   beltColor?: string
+  gloveColor?: string
+  handStyle?: 'block' | 'lego-c'
   overalls?: boolean
   overallsColor?: string
   scarf?: boolean
   scarfColor?: string
   pocket?: boolean
-  hat?: 'straw' | 'none'
+  hat?: 'straw' | 'caping' | 'none'
   hatColor?: string
   hatBandColor?: string
   build?: 'regular' | 'slim' | 'broad'
@@ -47,7 +52,7 @@ function roundedBox(w: number, h: number, d: number, segments: number, radius: n
   return geo
 }
 
-function solidMat(color: string, roughness = 0.78, metalness = 0): THREE.MeshStandardMaterial {
+function solidMat(color: string, roughness = 0.56, metalness = 0): THREE.MeshStandardMaterial {
   const key = `sm:${color}:${roughness}:${metalness}`
   let mat = matCache.get(key)
   if (!mat) {
@@ -55,6 +60,30 @@ function solidMat(color: string, roughness = 0.78, metalness = 0): THREE.MeshSta
     matCache.set(key, mat)
   }
   return mat
+}
+
+function getLegoHandGeo(): THREE.BufferGeometry {
+  const key = 'lego-c-hand'
+  let geo = geoCache.get(key)
+  if (!geo) {
+    geo = new THREE.TorusGeometry(0.068, 0.025, 6, 12, Math.PI * 1.48)
+    geoCache.set(key, geo)
+  }
+  return geo
+}
+
+function getCapingGeo(kind: 'outer' | 'rim' | 'cap'): THREE.BufferGeometry {
+  const key = `caping:${kind}`
+  let geo = geoCache.get(key)
+  if (!geo) {
+    geo = kind === 'outer'
+      ? new THREE.ConeGeometry(0.46, 0.25, 18, 1)
+      : kind === 'rim'
+        ? new THREE.TorusGeometry(0.45, 0.022, 6, 18)
+        : new THREE.CylinderGeometry(0.24, 0.26, 0.06, 14)
+    geoCache.set(key, geo)
+  }
+  return geo
 }
 
 function addBox(
@@ -109,6 +138,36 @@ function addCartoonStrawHat(head: THREE.Object3D, hatColor: string, bandColor: s
   hat.add(ribbon)
 }
 
+function addCartoonCapingHat(head: THREE.Object3D, hatColor: string, bandColor: string): void {
+  const hat = new THREE.Group()
+  hat.name = 'CartoonCapingHat'
+  hat.position.set(0, 0.20, -0.005)
+  hat.rotation.x = -0.04
+  head.add(hat)
+
+  const straw = makeFabricMaterial('straw', hatColor)
+  const strawDouble = straw.clone()
+  strawDouble.side = THREE.DoubleSide
+  const rimMat = solidMat(bandColor, 0.62)
+
+  // Conical woven bamboo hat (caping) with clean thickness rim
+  const cone = new THREE.Mesh(getCapingGeo('outer'), strawDouble)
+  cone.position.set(0, 0.12, 0)
+  cone.castShadow = true
+  cone.receiveShadow = true
+  hat.add(cone)
+
+  const rim = new THREE.Mesh(getCapingGeo('rim'), rimMat)
+  rim.rotation.x = Math.PI / 2
+  rim.position.set(0, 0.0, 0)
+  rim.castShadow = true
+  hat.add(rim)
+
+  const innerCap = new THREE.Mesh(getCapingGeo('cap'), rimMat)
+  innerCap.position.set(0, 0.025, 0)
+  hat.add(innerCap)
+}
+
 function addCartoonHair(head: THREE.Object3D, style: CartoonHumanProfile['hairStyle'], color: string): void {
   const hairMat = solidMat(color, 0.86)
   // Top cap
@@ -145,13 +204,14 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
   const buildScale = profile.build === 'broad' ? 1.06 : profile.build === 'slim' ? 0.88 : 0.96
   const scale = profile.scale ?? 1.0
 
-  const skin = solidMat(profile.skinColor, 0.72)
+  const skin = solidMat(profile.skinColor, 0.50)
   const shirt = makeFabricMaterial(profile.shirtKind ?? 'plain', profile.shirtColor)
   const pants = makeFabricMaterial(profile.pantsKind ?? 'denim', profile.pantsColor)
-  const shoes = solidMat(profile.shoesColor ?? '#4a3122', 0.8)
-  const belt = solidMat(profile.beltColor ?? '#3b2619', 0.75)
+  const shoes = solidMat(profile.shoesColor ?? '#5b3a24', 0.48)
+  const belt = solidMat(profile.beltColor ?? '#3b2619', 0.52)
+  const handMat = profile.gloveColor ? solidMat(profile.gloveColor, 0.46) : skin
   const overallsMat = profile.overalls ? makeFabricMaterial('denim', profile.overallsColor ?? profile.pantsColor) : pants
-  const buttonMat = solidMat('#d4a84f', 0.35, 0.65)
+  const buttonMat = solidMat('#d8dde6', 0.30, 0.72)
 
   const body = new THREE.Group()
   body.name = 'CartoonBody'
@@ -223,10 +283,20 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     const pivot = new THREE.Group()
     pivot.position.set(side * shoulderX, 0.50, 0)
     torsoPivot.add(pivot)
-    // Short sleeve + bare forearm/hand (friendly Roblox silhouette)
+    // Short sleeve + bare forearm + optional LEGO C-grip hand/work glove
     addBox(pivot, armW, 0.22, 0.19, 1, 0.045, shirt, 0, -0.07, 0)
-    addBox(pivot, armW * 0.90, 0.26, 0.175, 1, 0.045, skin, 0, -0.28, 0)
-    addBox(pivot, armW * 0.86, 0.12, 0.16, 1, 0.045, skin, 0, -0.44, 0.01)
+    addBox(pivot, armW * 0.90, 0.24, 0.175, 1, 0.045, skin, 0, -0.27, 0)
+    if (profile.handStyle === 'lego-c') {
+      // Rounded wrist cuff + iconic C-grip toy hand
+      addBox(pivot, armW * 0.78, 0.07, 0.15, 1, 0.025, handMat, 0, -0.39, 0.0)
+      const cHand = new THREE.Mesh(getLegoHandGeo(), handMat)
+      cHand.position.set(0, -0.45, 0.02)
+      cHand.rotation.set(0, Math.PI / 2, -Math.PI * 0.25)
+      cHand.castShadow = true
+      pivot.add(cHand)
+    } else {
+      addBox(pivot, armW * 0.86, 0.12, 0.16, 1, 0.045, handMat, 0, -0.44, 0.01)
+    }
     arms.push({ pivot, side })
   }
 
@@ -244,10 +314,11 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     blush: profile.blush,
     lashes: profile.lashes,
     smile: profile.smile,
+    expression: profile.expression,
   })
   const faceMat = new THREE.MeshStandardMaterial({
     map: faceTextures.open,
-    roughness: 0.72,
+    roughness: 0.48,
     metalness: 0,
   })
   // Head block (segments = 2 for smooth pillowy cartoon cheeks!)
@@ -264,35 +335,80 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
   }
 
   addCartoonHair(headPivot, profile.hairStyle, profile.hairColor)
-  if (profile.hat === 'straw') {
+  if (profile.hat === 'caping') {
+    addCartoonCapingHat(headPivot, profile.hatColor ?? '#d9b56c', profile.hatBandColor ?? '#916336')
+  } else if (profile.hat === 'straw') {
     addCartoonStrawHat(headPivot, profile.hatColor ?? '#d4b362', profile.hatBandColor ?? '#7d3026')
   }
 
-  // --- LIVELY CARTOON ANIMATION (zero heavy mixer/bones/IK!) ---
+  // --- LIVELY CARTOON ANIMATION + POSE PRESETS (zero heavy mixer/bones/IK!) ---
   let time = 0
   let blinkTimer = 2.2 + ((profile.name.length * 0.47) % 2.4)
   let blinkRemaining = 0
   let walkPhase = 0
   let blend = 0
+  let activePose: CartoonPose = 'idle'
+  let poseTimer = 0
+
+  const applyPoseFace = (pose: CartoonPose) => {
+    const nextMap =
+      pose === 'laugh' ? faceTextures.expressions.laughing :
+      pose === 'explain' ? faceTextures.expressions.explaining :
+      pose === 'working' ? faceTextures.expressions.working :
+      faceTextures.open
+    if (faceMat.map !== nextMap) {
+      faceMat.map = nextMap
+      faceMat.needsUpdate = true
+    }
+  }
+
+  const playPose = (poseName: string): boolean => {
+    const key = poseName.toLowerCase()
+    const mapped: CartoonPose | null =
+      key === 'greet' || key === 'wave' ? 'greet' :
+      key === 'explain' || key === 'talk' ? 'explain' :
+      key === 'working' || key === 'plant' || key === 'harvest' ? 'working' :
+      key === 'laugh' || key === 'happy' ? 'laugh' :
+      key === 'idle' ? 'idle' : null
+    if (!mapped) return false
+    activePose = mapped
+    poseTimer = mapped === 'idle' ? 0 : 2.6
+    applyPoseFace(mapped)
+    return true
+  }
 
   root.userData.animation = {
     animator: { hasClipDriver: true },
     update: (delta: number, moving = false, running = false) => {
       time += delta
-      // Smooth blink
-      if (blinkRemaining > 0) {
-        blinkRemaining -= delta
-        if (blinkRemaining <= 0 && faceMat.map !== faceTextures.open) {
-          faceMat.map = faceTextures.open
-          faceMat.needsUpdate = true
+      if (moving && activePose !== 'idle') {
+        activePose = 'idle'
+        poseTimer = 0
+        applyPoseFace('idle')
+      } else if (poseTimer > 0) {
+        poseTimer = Math.max(0, poseTimer - delta)
+        if (poseTimer === 0) {
+          activePose = 'idle'
+          applyPoseFace('idle')
         }
-      } else {
-        blinkTimer -= delta
-        if (blinkTimer <= 0) {
-          blinkRemaining = 0.13
-          blinkTimer = 2.8 + Math.random() * 2.6
-          faceMat.map = faceTextures.blink
-          faceMat.needsUpdate = true
+      }
+
+      // Smooth blink (skip while laughing with shut crescent eyes)
+      if (activePose === 'idle') {
+        if (blinkRemaining > 0) {
+          blinkRemaining -= delta
+          if (blinkRemaining <= 0 && faceMat.map !== faceTextures.open) {
+            faceMat.map = faceTextures.open
+            faceMat.needsUpdate = true
+          }
+        } else {
+          blinkTimer -= delta
+          if (blinkTimer <= 0) {
+            blinkRemaining = 0.13
+            blinkTimer = 2.8 + Math.random() * 2.6
+            faceMat.map = faceTextures.blink
+            faceMat.needsUpdate = true
+          }
         }
       }
 
@@ -305,25 +421,44 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
         const swing = Math.sin(walkPhase) * side * (0.68 * blend)
         pivot.rotation.x = swing
       }
-      // Arms swing opposite + subtle idle sway
+      // Arms swing opposite + lively pose presets
       for (const { pivot, side } of arms) {
-        const idleSway = Math.sin(time * 2.1 + side) * 0.035 * (1 - blend)
-        pivot.rotation.x = -Math.sin(walkPhase) * side * (0.62 * blend)
-        pivot.rotation.z = side * (0.06 + idleSway)
+        if (!moving && activePose === 'greet' && side === 1) {
+          pivot.rotation.x = -2.35
+          pivot.rotation.z = 0.35 + Math.sin(time * 12) * 0.28
+        } else if (!moving && activePose === 'explain' && side === 1) {
+          pivot.rotation.x = -1.05 + Math.sin(time * 5.2) * 0.18
+          pivot.rotation.z = 0.28
+        } else if (!moving && activePose === 'working') {
+          pivot.rotation.x = -0.85 + Math.sin(time * 6.5 + side * 0.6) * 0.28
+          pivot.rotation.z = side * 0.14
+        } else if (!moving && activePose === 'laugh') {
+          pivot.rotation.x = -0.45 + Math.sin(time * 10) * 0.12
+          pivot.rotation.z = side * 0.32
+        } else {
+          const idleSway = Math.sin(time * 2.1 + side) * 0.035 * (1 - blend)
+          pivot.rotation.x = -Math.sin(walkPhase) * side * (0.62 * blend)
+          pivot.rotation.z = side * (0.06 + idleSway)
+        }
       }
-      // Lively torso bounce + lean forward when running + subtle breathing
+      // Lively torso bounce + lean forward when running/working + breathing
       const breathe = Math.sin(time * 2.2) * 0.012
       const bounce = Math.abs(Math.sin(walkPhase)) * 0.055 * blend
-      torsoPivot.position.y = hipY + bounce + breathe * (1 - blend)
-      torsoPivot.rotation.x = running ? 0.11 * blend : 0.04 * blend
+      const laughBounce = !moving && activePose === 'laugh' ? Math.abs(Math.sin(time * 11)) * 0.035 : 0
+      torsoPivot.position.y = hipY + bounce + laughBounce + breathe * (1 - blend)
+      torsoPivot.rotation.x = running
+        ? 0.11 * blend
+        : !moving && activePose === 'working'
+          ? 0.26
+          : 0.04 * blend
       torsoPivot.rotation.z = Math.sin(walkPhase) * 0.035 * blend
       // Gentle head look bob
       headPivot.rotation.y = Math.sin(time * 1.1) * 0.06 * (1 - blend)
       headPivot.rotation.x = Math.sin(time * 2.2) * 0.025 * (1 - blend) - torsoPivot.rotation.x * 0.5
     },
-    playAction: () => false,
+    playAction: (clipName: string) => playPose(clipName),
   }
-  root.userData.playAction = () => false
+  root.userData.playAction = (clipName: string) => playPose(clipName)
   // Geometries/materials/textures are shared in caches for maximum lightness.
   root.userData.dispose = () => undefined
   return root

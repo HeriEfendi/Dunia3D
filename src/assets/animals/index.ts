@@ -4,6 +4,19 @@ export * from './fleece'
 export * from './avian'
 export { createShepherdDog } from './dog'
 export { createHorse, HORSE_COAT_VARIANTS } from './horse'
+export {
+  CARTOON_HORSE_COATS,
+  createCartoonCow,
+  createCartoonSheep,
+  createCartoonHorse,
+  createCartoonGoat,
+  createCartoonDog,
+  createCartoonCat,
+  createCartoonChicken,
+  createCartoonDuck,
+  createCartoonGoose,
+  type CartoonAnimalRig,
+} from './cartoon'
 export { createProceduralAnimal } from './procedural-runtime/runtime.js'
 export {
   ANIMAL_CLIP_PRESETS,

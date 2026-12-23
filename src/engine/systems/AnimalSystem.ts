@@ -107,13 +107,33 @@ function pickRegionTarget(ai: AnimalRuntimeData, pad: number, seed: number): voi
   )
 }
 
+function clampToWaterArea(pos: THREE.Vector3, waterArea: { x: number; z: number; radius: number }, pad: number): boolean {
+  const maxR = Math.max(0.2, waterArea.radius - pad)
+  const dx = pos.x - waterArea.x
+  const dz = pos.z - waterArea.z
+  const dist = Math.hypot(dx, dz)
+  if (dist > maxR && dist > 1e-5) {
+    pos.x = waterArea.x + (dx / dist) * maxR
+    pos.z = waterArea.z + (dz / dist) * maxR
+    return true
+  }
+  return false
+}
+
 function buildDynamicObstacles(
   animals: THREE.Group[],
   self: THREE.Group,
   obstacles?: WorldObstacles,
   playerPosition?: THREE.Vector3,
+  skipPond?: { x: number; z: number; radius: number },
 ): WorldObstacles {
-  const circles: Array<[number, number, number]> = obstacles ? [...obstacles.circles] : []
+  const circles: Array<[number, number, number]> = []
+  if (obstacles) {
+    for (const circle of obstacles.circles) {
+      if (skipPond && Math.hypot(circle[0] - skipPond.x, circle[1] - skipPond.z) < 0.5) continue
+      circles.push(circle)
+    }
+  }
   for (const other of animals) {
     if (other === self) continue
     const pos = getAnimalWorldPosition(other)
@@ -145,7 +165,8 @@ let nextEatQueueOrder = 0
 export function registerAnimal(animal: THREE.Group, region: [number, number, number, number], speed: number, hop = false, seed = 1): void {
   const species = typeof animal.userData.species === 'string' ? animal.userData.species : undefined
   const rig = animal.userData.animation as AnimalRigLike | undefined
-  const clipController = species && rig ? createAnimalClipController(rig, species) : undefined
+  const disableClips = Boolean(animal.userData.disableClipController)
+  const clipController = species && rig && !disableClips ? createAnimalClipController(rig, species) : undefined
   const pos = getAnimalWorldPosition(animal)
   animal.userData.animalAI = {
     region, speed, hop, target: new THREE.Vector2(pos.x, pos.z),
@@ -219,7 +240,13 @@ export function updateAnimals(
   allocateRuminantEatingSlots(animals, dt, time)
   for (const animal of animals) {
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
-    const animation = animal.userData.animation as { legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>; wings?: Array<{ pivot: THREE.Group; side: number }>; tail?: THREE.Group; head?: THREE.Group } | undefined
+    const animation = animal.userData.animation as {
+      legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>
+      wings?: Array<{ pivot: THREE.Group; side: number }>
+      tail?: THREE.Group
+      head?: THREE.Group
+      update?: (delta: number, moving: boolean, grazing?: boolean, startled?: boolean, running?: boolean) => void
+    } | undefined
     if (!ai) continue
     const proceduralAnimal = animal.userData.proceduralAnimal as ProceduralAnimalHandle | undefined
     if (proceduralAnimal) {
@@ -314,24 +341,34 @@ export function updateAnimals(
       ai.playerWasNear = false
     }
     let moving = false
+    const radius = getAnimalCollisionRadius(animal)
+    const waterArea = animal.userData.waterArea as { x: number; z: number; radius: number } | undefined
     if (ai.wait > 0) ai.wait -= dt
     else {
       const dx = ai.target.x - animal.position.x, dz = ai.target.y - animal.position.z
-      if (Math.hypot(dx, dz) < 0.3) {
+      if (Math.hypot(dx, dz) < 0.35) {
         ai.wait = 2 + Math.abs(rand(time + animal.id)) * 5
-        ai.target.set(ai.region[0] + Math.abs(rand(time + animal.id * 2)) * (ai.region[1] - ai.region[0]), ai.region[2] + Math.abs(rand(time + animal.id * 3)) * (ai.region[3] - ai.region[2]))
+        if (waterArea) {
+          const angle = Math.abs(rand(time + animal.id * 2)) * Math.PI * 2
+          const dist = Math.sqrt(Math.abs(rand(time + animal.id * 3))) * Math.max(0.4, waterArea.radius - radius)
+          ai.target.set(waterArea.x + Math.cos(angle) * dist, waterArea.z + Math.sin(angle) * dist)
+        } else {
+          pickRegionTarget(ai, radius, time + animal.id * 2)
+        }
       } else {
         const desired = Math.atan2(dx, dz), delta = Math.atan2(Math.sin(desired - animal.rotation.y), Math.cos(desired - animal.rotation.y))
         animal.rotation.y += delta * Math.min(1, dt * 3)
         if (Math.abs(delta) < 1) {
-          const previous = animal.position.clone()
+          scratchBefore.copy(animal.position)
           const speed = ai.speed * (isSheep && ai.sheepFleeTimer > 0 ? 2.1 : 1)
           animal.position.x += Math.sin(animal.rotation.y) * speed * dt; animal.position.z += Math.cos(animal.rotation.y) * speed * dt
+          if (waterArea) clampToWaterArea(animal.position, waterArea, radius)
+          else clampToRegion(animal.position, ai.region, radius)
           if (obstacles) {
-            const dynamic = buildDynamicObstacles(animals, animal, obstacles, playerPosition)
-            resolveWorldCollision(animal.position, getAnimalCollisionRadius(animal), dynamic)
+            const dynamic = buildDynamicObstacles(animals, animal, obstacles, playerPosition, waterArea)
+            resolveWorldCollision(animal.position, radius, dynamic)
           }
-          moving = animal.position.distanceTo(previous) > 0.001
+          moving = animal.position.distanceTo(scratchBefore) > 0.001
         }
       }
     }
@@ -340,7 +377,13 @@ export function updateAnimals(
     const grazing = isCow || isSheep
       ? !moving && ai.isEating
       : !moving && ai.wait > 0 && Math.sin(time * 0.45 + animal.id * 1.7) > 0.35
-    const clipActive = ai.clipController?.update(dt, moving, grazing, isSheep && ai.sheepFleeTimer > 0) ?? false
+    const running = isSheep && ai.sheepFleeTimer > 0
+    const startled = isChicken ? ai.startleTimer > 0 : running
+    const hasCustomUpdate = typeof animation?.update === 'function'
+    if (hasCustomUpdate) {
+      animation.update!(dt, moving, grazing, startled, running)
+    }
+    const clipActive = hasCustomUpdate ? true : (ai.clipController?.update(dt, moving, grazing, running) ?? false)
     if (isChicken) {
       if (ai.looking) {
         if (moving || grazing || ai.startleTimer > 0) {
@@ -461,7 +504,8 @@ export function updateAnimals(
     const startleJump = isChicken && ai.startleTimer > 0 ? Math.sin(startleProgress * Math.PI) * CHICKEN_JUMP_HEIGHT : 0
     const sheepJumpProgress = ai.sheepReactionStage === 'jump' ? 1 - ai.sheepReactionTimer / SHEEP_GALLOP_JUMP_DURATION : 1
     const sheepJump = isSheep && ai.sheepReactionStage === 'jump' ? Math.sin(sheepJumpProgress * Math.PI) * 0.28 : 0
-    animal.position.y = Math.max(normalHop, startleJump, sheepJump)
+    const baseY = (animal.userData.baseY as number | undefined) ?? 0
+    animal.position.y = baseY + Math.max(normalHop, startleJump, sheepJump)
   }
 
   // Positional separation runs for every pair every frame, including animals at rest.
@@ -469,18 +513,23 @@ export function updateAnimals(
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < animals.length; i++) for (let j = i + 1; j < animals.length; j++) {
       const first = animals[i]!, second = animals[j]!
-      const firstRadius = first.userData.species === 'cow' ? 0.66 : first.userData.species === 'sheep' ? 0.48 : 0.24
-      const secondRadius = second.userData.species === 'cow' ? 0.66 : second.userData.species === 'sheep' ? 0.48 : 0.24
-      const minDistance = firstRadius + secondRadius, dx = second.position.x - first.position.x, dz = second.position.z - first.position.z
+      const firstPos = getAnimalWorldPosition(first), secondPos = getAnimalWorldPosition(second)
+      const firstRadius = getAnimalCollisionRadius(first)
+      const secondRadius = getAnimalCollisionRadius(second)
+      const minDistance = firstRadius + secondRadius, dx = secondPos.x - firstPos.x, dz = secondPos.z - firstPos.z
       const distance = Math.hypot(dx, dz)
       if (distance >= minDistance) continue
       const angle = distance > 1e-5 ? Math.atan2(dz, dx) : (first.id * 17 + second.id * 31) % 628 / 100
       const overlap = (minDistance - distance) / 2, nx = Math.cos(angle), nz = Math.sin(angle)
-      first.position.x -= nx * overlap; first.position.z -= nz * overlap
-      second.position.x += nx * overlap; second.position.z += nz * overlap
+      firstPos.x -= nx * overlap; firstPos.z -= nz * overlap
+      secondPos.x += nx * overlap; secondPos.z += nz * overlap
+      const firstWater = first.userData.waterArea as { x: number; z: number; radius: number } | undefined
+      const secondWater = second.userData.waterArea as { x: number; z: number; radius: number } | undefined
+      if (firstWater) clampToWaterArea(firstPos, firstWater, firstRadius)
+      if (secondWater) clampToWaterArea(secondPos, secondWater, secondRadius)
       if (obstacles) {
-        resolveWorldCollision(first.position, firstRadius, obstacles)
-        resolveWorldCollision(second.position, secondRadius, obstacles)
+        if (!firstWater) resolveWorldCollision(firstPos, firstRadius, obstacles)
+        if (!secondWater) resolveWorldCollision(secondPos, secondRadius, obstacles)
       }
     }
   }
