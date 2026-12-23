@@ -21,10 +21,16 @@ export interface AraHumanProfile {
   beardColor?: string
   shirt: string
   shirtColor: string
+  shirtPattern?: string
   pants: string
   pantsColor: string
+  pantsPattern?: string
+  pantsColor2?: string
   shoes: string
   hat?: string
+  accessories?: string[]
+  garmentStyles?: Record<string, { pattern: string; color: string; color2?: string }>
+  carry?: string
 }
 
 /** Creates a low-detail rigged Three.js human with the selected shared Ara movement pack. */
@@ -53,10 +59,15 @@ export async function createAraHuman(
       bottom: profile.pants,
       shoes: profile.shoes,
       hat: profile.hat ?? 'none',
-      accessories: profile.gender === 'male' ? ['belt'] : [],
+      accessories: profile.accessories ?? (profile.gender === 'male' ? ['belt'] : []),
       garmentStyles: {
-        [profile.shirt]: { pattern: 'solid', color: profile.shirtColor },
-        [profile.pants]: { pattern: 'solid', color: profile.pantsColor },
+        [profile.shirt]: { pattern: profile.shirtPattern ?? 'solid', color: profile.shirtColor },
+        [profile.pants]: {
+          pattern: profile.pantsPattern ?? 'solid',
+          color: profile.pantsColor,
+          ...(profile.pantsColor2 ? { color2: profile.pantsColor2 } : {}),
+        },
+        ...profile.garmentStyles,
       },
       rig: 'game_lite',
     },
@@ -65,6 +76,7 @@ export async function createAraHuman(
   const character = await createCharacter(input, {
     detail: 'low',
     animations: [...ARA_HUMAN_ANIMATIONS],
+    carry: (profile.carry ?? 'none') as never,
     assetsUrl: ARA_ASSETS_URL,
     onProgress,
   })
