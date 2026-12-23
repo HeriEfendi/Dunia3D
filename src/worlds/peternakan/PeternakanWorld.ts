@@ -22,6 +22,7 @@ import {
 } from '../../assets/animals'
 import { createFarmer } from './characters/Farmer'
 import { createFemaleVillager } from './characters/female-villager'
+import { buildCharacterFactories } from '../characters/roster'
 import { createTree } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
 import { registerAnimal, type AnimalRuntimeData } from '../../engine/systems/AnimalSystem'
@@ -271,10 +272,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
     })
   }
 
-  scene.userData.characterFactories = {
-    farmer: () => createFarmer(),
-    villager: () => createFemaleVillager(),
-  }
+  scene.userData.characterFactories = buildCharacterFactories()
   void createFarmer((label) => humanProgress(`Petani: ${label}`)).then((farmer) => {
     if (scene.userData.disposed) {
       (farmer.userData.dispose as (() => void) | undefined)?.()

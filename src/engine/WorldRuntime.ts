@@ -169,8 +169,6 @@ export class WorldRuntime {
 
   get timeOfDay(): number { return this.currentTime }
 
-  get timeOfDay(): number { return this.currentTime }
-
   getPlayerPosition(): [number, number, number] {
     return [
       Number(this.player.position.x.toFixed(1)),

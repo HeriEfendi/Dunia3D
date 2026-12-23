@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeFabricMaterial } from '../materials/fabric'
-import type { FabricKind } from '../types'
+import type { FabricKind } from '../materials/fabric'
 import { getCartoonFaceTextures, type CartoonExpression } from './face'
 
 export type CartoonPose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh'

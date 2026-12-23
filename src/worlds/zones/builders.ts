@@ -1,9 +1,51 @@
 import * as THREE from 'three'
-import { addCartoonBox, createCartoonBuffalo, createCartoonDuck, solidMat } from '../../assets/animals/cartoon'
+import {
+  addCartoonBox,
+  createCartoonBuffalo,
+  createCartoonCat,
+  createCartoonChicken,
+  createCartoonDog,
+  createCartoonDuck,
+  createCartoonGoat,
+  createCartoonGoose,
+  createCartoonRabbit,
+  solidMat,
+} from '../../assets/animals/cartoon'
+import { createRosterCharacter } from '../characters/roster'
 import { createTree } from '../peternakan/plants/Tree'
 import type { WorldObstacles } from '../../engine/systems/CollisionSystem'
 import { createZoneSilhouette } from './silhouette'
 import type { WorldZoneDef, ZoneRuntimeEntry } from './types'
+
+interface ZoneActor {
+  object: THREE.Object3D
+  grazing?: boolean
+}
+
+function addZoneNpc(parent: THREE.Object3D, actors: ZoneActor[], id: string, x: number, y: number, z: number, rotY: number): void {
+  const npc = createRosterCharacter(id)
+  npc.position.set(x, y, z)
+  npc.rotation.y = rotY
+  parent.add(npc)
+  actors.push({ object: npc })
+}
+
+function addZoneAnimal(parent: THREE.Object3D, actors: ZoneActor[], animal: THREE.Object3D, x: number, y: number, z: number, rotY: number, grazing = false): void {
+  animal.position.set(x, y, z)
+  animal.rotation.y = rotY
+  parent.add(animal)
+  actors.push({ object: animal, grazing })
+}
+
+function makeActorUpdater(actors: ZoneActor[], extra?: (delta: number) => void): (delta: number) => void {
+  return (delta: number) => {
+    extra?.(delta)
+    for (const actor of actors) {
+      const anim = actor.object.userData.animation as { update?: (d: number, m: boolean, g?: boolean) => void } | undefined
+      anim?.update?.(delta, false, actor.grazing)
+    }
+  }
+}
 
 function addPad(parent: THREE.Object3D, w: number, d: number, color: string): void {
   const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), solidMat(color, 0.68))
@@ -124,11 +166,17 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
   addPalmTree(detail, 11.2, -7.2, 5.8)
   addPalmTree(detail, 11.5, 4.8, 4.8)
 
-  // Iconic water buffalo grazing near the lower terrace
-  const buffalo = createCartoonBuffalo(3)
-  buffalo.position.set(6.5, 0.14, 9.2)
-  buffalo.rotation.y = -Math.PI * 0.35
-  detail.add(buffalo)
+  // Living zone cast: 2 rice-field workers, 2 buffaloes, 3 ducks & 2 chickens
+  const actors: ZoneActor[] = []
+  addZoneNpc(detail, actors, 'rice_farmer', -6.8, 0.14, 1.5, Math.PI * 0.35)
+  addZoneNpc(detail, actors, 'villager', -2.5, 0.14, 9.6, -Math.PI * 0.15)
+  addZoneAnimal(detail, actors, createCartoonBuffalo(3), 6.5, 0.14, 9.2, -Math.PI * 0.35, true)
+  addZoneAnimal(detail, actors, createCartoonBuffalo(7), -7.2, 0.14, 9.8, Math.PI * 0.4, false)
+  addZoneAnimal(detail, actors, createCartoonDuck(0), -3.2, 0.45, 6.2, 0.5)
+  addZoneAnimal(detail, actors, createCartoonDuck(1), 2.4, 0.45, 5.8, -1.2)
+  addZoneAnimal(detail, actors, createCartoonDuck(2), 0.2, 1.15, 0.1, 2.0)
+  addZoneAnimal(detail, actors, createCartoonChicken(1), -9.2, 0.14, -2.5, 0.8, true)
+  addZoneAnimal(detail, actors, createCartoonChicken(2), -8.0, 0.14, -1.8, -0.4)
 
   const silhouette = createZoneSilhouette(def.id, def.silhouetteColor, [
     { size: [18, 2.0, 6], pos: [0, 1.0, -6.5] },
@@ -145,12 +193,9 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
     silhouette,
     obstacles: offsetObstacles(def.center, {
       boxes: [[-12, -8.5, -8, -4.5]],
-      circles: [[6.5, 9.2, 1.1]],
+      circles: [[6.5, 9.2, 1.1], [-7.2, 9.8, 1.1]],
     }),
-    update: (delta) => {
-      const anim = buffalo.userData.animation as { update?: (d: number, m: boolean, g?: boolean) => void } | undefined
-      anim?.update?.(delta, false, true)
-    },
+    update: makeActorUpdater(actors),
   }
 }
 
@@ -231,6 +276,17 @@ export function createOrchardZone(def: WorldZoneDef): ZoneRuntimeEntry {
     detail.add(t)
   }
 
+  // Living zone cast: gardener, beekeeper, 3 rabbits, 1 cat & 2 chickens
+  const actors: ZoneActor[] = []
+  addZoneNpc(detail, actors, 'gardener', -2.2, 0.14, 4.8, -Math.PI * 0.35)
+  addZoneNpc(detail, actors, 'beekeeper', 7.4, 0.14, 4.2, Math.PI * 0.45)
+  addZoneAnimal(detail, actors, createCartoonRabbit(0), -9.6, 0.14, 5.2, 0.8)
+  addZoneAnimal(detail, actors, createCartoonRabbit(1), -9.0, 0.14, 6.4, -0.5, true)
+  addZoneAnimal(detail, actors, createCartoonRabbit(2), 5.6, 0.14, 8.2, -2.0)
+  addZoneAnimal(detail, actors, createCartoonCat(3), -6.5, 0.14, -3.5, 0.3)
+  addZoneAnimal(detail, actors, createCartoonChicken(4), -1.5, 0.14, -2.8, 1.1, true)
+  addZoneAnimal(detail, actors, createCartoonChicken(5), 0.2, 0.14, -2.2, -0.8)
+
   const silhouette = createZoneSilhouette(def.id, def.silhouetteColor, [
     { size: [8.4, 4.2, 6.4], pos: [6, 2.1, -5] },
     { size: [5, 3.4, 4.2], pos: [-8.5, 1.7, -6.5] },
@@ -247,6 +303,7 @@ export function createOrchardZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[1.9, -8.1, 10.1, -1.9], [-11, -8.6, -6, -4.4]],
       circles: [[-10.5, 1.5, 0.6], [10.5, 0, 0.6], [9.5, 9.5, 0.6]],
     }),
+    update: makeActorUpdater(actors),
   }
 }
 
@@ -300,6 +357,15 @@ export function createMillZone(def: WorldZoneDef): ZoneRuntimeEntry {
   // Delivery pickup truck
   addToyTruck(detail, 8.0, 5.5, -Math.PI * 0.15, '#6d7f58', '#e67e22')
 
+  // Living zone cast: miller, truck driver, guard dog, barn cat & 2 chickens
+  const actors: ZoneActor[] = []
+  addZoneNpc(detail, actors, 'miller', -5.2, 0.14, 1.2, 0.15)
+  addZoneNpc(detail, actors, 'driver', 5.2, 0.14, 6.2, Math.PI * 0.5)
+  addZoneAnimal(detail, actors, createCartoonCat(1), 3.6, 0.14, 3.8, 0.7)
+  addZoneAnimal(detail, actors, createCartoonDog(4), 1.8, 0.14, 0.4, -0.3)
+  addZoneAnimal(detail, actors, createCartoonChicken(6), -10.5, 0.14, 3.2, 1.2, true)
+  addZoneAnimal(detail, actors, createCartoonChicken(7), -9.4, 0.14, 4.0, -0.6)
+
   const silhouette = createZoneSilhouette(def.id, def.silhouetteColor, [
     { size: [9.5, 5.6, 7.6], pos: [-5.5, 2.8, -4.5] },
     { kind: 'cyl', size: [4.2, 9.2, 4.2], pos: [2.5, 4.6, -5.5] },
@@ -316,6 +382,7 @@ export function createMillZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[-10.3, -8.3, -0.7, -0.7], [6.5, 3.2, 9.5, 7.8]],
       circles: [[2.5, -5.5, 2.1], [7.2, -5.5, 2.1]],
     }),
+    update: makeActorUpdater(actors),
   }
 }
 
@@ -369,6 +436,15 @@ export function createMarketZone(def: WorldZoneDef): ZoneRuntimeEntry {
   addToyTruck(detail, -5.5, 7.2, Math.PI * 0.45, '#ecf0f1', '#2ecc71')
   addToyTruck(detail, 4.5, 7.5, -Math.PI * 0.35, '#f1c40f', '#e74c3c')
 
+  // Living zone cast: market vendor, buyer, driver, dog, cat & chicken
+  const actors: ZoneActor[] = []
+  addZoneNpc(detail, actors, 'vendor', 0.4, 0.14, -5.2, 0.05)
+  addZoneNpc(detail, actors, 'buyer', -1.8, 0.14, -2.5, 0.85)
+  addZoneNpc(detail, actors, 'driver', 1.6, 0.14, 5.2, Math.PI * 0.4)
+  addZoneAnimal(detail, actors, createCartoonDog(8), -9.6, 0.14, 1.8, 0.4)
+  addZoneAnimal(detail, actors, createCartoonCat(2), 5.0, 0.14, -2.8, -0.9)
+  addZoneAnimal(detail, actors, createCartoonChicken(9), -9.2, 0.14, 4.2, 1.5, true)
+
   const silhouette = createZoneSilhouette(def.id, def.silhouetteColor, [
     { size: [5.4, 3.4, 3.2], pos: [-6.5, 1.7, -6.5] },
     { size: [5.4, 3.4, 3.2], pos: [0.5, 1.7, -7.8] },
@@ -386,6 +462,7 @@ export function createMarketZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[-9.2, -8, -3.8, -5], [-2.2, -9.2, 3.2, -6.4], [4.8, -7.5, 10.2, -4.5], [6.2, -0.2, 9.4, 5.2]],
       circles: [[-11, 0, 0.55], [11.5, -10.5, 0.55]],
     }),
+    update: makeActorUpdater(actors),
   }
 }
 
@@ -455,9 +532,17 @@ export function createIrrigationZone(def: WorldZoneDef): ZoneRuntimeEntry {
     }
   }
   addCartoonBox(detail, 2.6, 0.24, 3.6, 1, 0.05, wood, 7.2, 0.42, 4.8)
-  const duck = createCartoonDuck(0)
-  duck.position.set(5.2, 0.04, 1.8)
-  detail.add(duck)
+  // Living zone cast: irrigation engineer, farmer on pier, 3 ducks, 2 geese, goat & buffalo
+  const actors: ZoneActor[] = []
+  addZoneNpc(detail, actors, 'engineer', 2.4, 0.14, -4.5, -Math.PI * 0.35)
+  addZoneNpc(detail, actors, 'rice_farmer', 7.2, 0.54, 4.8, -Math.PI * 0.8)
+  addZoneAnimal(detail, actors, createCartoonDuck(0), 5.2, 0.04, 1.8, 0.3)
+  addZoneAnimal(detail, actors, createCartoonDuck(1), 3.4, 0.04, 2.8, -1.0)
+  addZoneAnimal(detail, actors, createCartoonDuck(2), -3.8, 0.04, 3.4, 0.9)
+  addZoneAnimal(detail, actors, createCartoonGoose(0), -2.4, 0.04, 1.5, -0.4)
+  addZoneAnimal(detail, actors, createCartoonGoose(1), 8.2, 0.04, -0.2, 1.8)
+  addZoneAnimal(detail, actors, createCartoonGoat(2), -8.8, 0.14, -9.5, 0.6, true)
+  addZoneAnimal(detail, actors, createCartoonBuffalo(5), -4.8, 0.14, 9.2, -0.6, true)
 
   const silhouette = createZoneSilhouette(def.id, def.silhouetteColor, [
     { size: [4.8, 3.8, 4.2], pos: [5.5, 1.9, -7.2] },
@@ -473,13 +558,11 @@ export function createIrrigationZone(def: WorldZoneDef): ZoneRuntimeEntry {
     silhouette,
     obstacles: offsetObstacles(def.center, {
       boxes: [[3.2, -9.3, 11, -5.0]],
-      circles: [[-7.5, 1.8, 2.0]],
+      circles: [[-7.5, 1.8, 2.0], [-4.8, 9.2, 1.1]],
     }),
-    update: (delta) => {
+    update: makeActorUpdater(actors, (delta) => {
       wheel.rotation.x += delta * 1.15
-      const anim = duck.userData.animation as { update?: (d: number, m: boolean) => void } | undefined
-      anim?.update?.(delta, false)
-    },
+    }),
   }
 }
 

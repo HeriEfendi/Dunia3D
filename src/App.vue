@@ -6,6 +6,7 @@ import type { WorldZoneId } from './worlds/zones'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
+import { CHARACTER_ROSTER } from './worlds/characters/roster'
 import { loadProject, saveProject } from './data/database'
 import {
   buildChunksFromEntities,
@@ -332,13 +333,21 @@ async function save(): Promise<void> {
   <main class="app-shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Dunia 3D beranda"><span class="brand-mark">D</span><span>Dunia<span class="brand-light">3D</span></span></a>
+      <span class="topbar-divider" aria-hidden="true"></span>
       <div class="world-meta"><span class="eyebrow">DUNIA AKTIF</span><strong>{{ project.name }}</strong></div>
-      <div class="top-actions"><span class="save-status"><i></i>{{ saveState }}</span><button class="save-button" @click="save">Simpan dunia</button><button class="avatar" aria-label="Profil">A</button></div>
+      <div class="top-actions">
+        <span class="save-status" :class="{ dirty: saveState === 'Belum disimpan' }"><i></i>{{ saveState }}</span>
+        <button class="save-button" @click="save">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>Simpan dunia</span>
+        </button>
+        <button class="avatar" aria-label="Profil">A</button>
+      </div>
     </header>
 
     <section class="workspace">
       <aside class="sidebar">
-        <div class="sidebar-head"><div><span class="eyebrow">{{ mode === 'build' ? 'BANGUN DUNIA' : 'JELAJAHI' }}</span><h1>{{ mode === 'build' ? 'Builder Mode' : 'Dunia terbuka' }}</h1></div></div>
+        <div class="sidebar-head"><div><span class="eyebrow accent">{{ mode === 'build' ? 'BANGUN DUNIA' : 'JELAJAHI' }}</span><h1>{{ mode === 'build' ? 'Builder Mode' : 'Dunia terbuka' }}</h1></div></div>
 
         <template v-if="mode === 'explore'">
           <div class="location-card"><div class="location-preview"><span>✦</span><span>WORLD / 01</span></div><div class="location-info"><span class="eyebrow">LOKASI SEKARANG</span><h2>{{ activeLocation.name }}</h2><p>{{ activeLocation.description }}</p></div></div>
@@ -391,8 +400,14 @@ async function save(): Promise<void> {
             <div class="builder-section">
               <span class="eyebrow">PROYEK JSON</span>
               <div class="io-actions">
-                <button @click="exportJson">Ekspor JSON</button>
-                <button @click="triggerImport">Impor JSON</button>
+                <button @click="exportJson">
+                  <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <span>Ekspor JSON</span>
+                </button>
+                <button @click="triggerImport">
+                  <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Impor JSON</span>
+                </button>
                 <input ref="importInput" type="file" accept=".json,application/json" hidden @change="onImportFile" />
               </div>
             </div>
@@ -410,8 +425,18 @@ async function save(): Promise<void> {
 
       <section class="world-panel">
         <div ref="viewport" class="viewport" :class="{ 'build-cursor': mode === 'build' && armedAsset }" aria-label="Viewport dunia 3D">
-          <div class="viewport-top"><div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</strong></div><div class="scene-tools"><button title="Atur ulang tampilan" @click="travel(activeLocation.id)">⌖</button><button title="Tampilan penuh" @click="toggleFullscreen">⛶</button></div></div>
-          <label v-if="mode === 'explore'" class="character-picker"><span>Karakter</span><select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)"><option value="farmer">Petani</option><option value="villager">Warga perempuan</option></select></label>
+          <div class="viewport-top">
+            <div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</strong></div>
+            <div class="scene-tools">
+              <button title="Atur ulang tampilan" @click="travel(activeLocation.id)">
+                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+              </button>
+              <button title="Tampilan penuh" @click="toggleFullscreen">
+                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+            </div>
+          </div>
+          <label v-if="mode === 'explore'" class="character-picker"><span>Karakter</span><select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)"><option v-for="char in CHARACTER_ROSTER" :key="char.id" :value="char.id">{{ char.label }} · {{ char.role }}</option></select></label>
           <div v-if="mode === 'build'" class="build-hint">{{ armedAsset ? `Klik tanah untuk menaruh ${armedAssetLabel}` : selectedEntity ? `Klik tanah untuk memindahkan ${selectedEntity.id}` : 'Klik objek untuk memilih / pilih aset di panel' }}</div>
           <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
@@ -419,7 +444,7 @@ async function save(): Promise<void> {
           <div class="viewport-bottom"><div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div><div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div></div>
           <div v-if="mode === 'explore'" class="crosshair">＋</div>
         </div>
-        <footer class="world-footer"><span><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities} entitas` : `${project.entities.length} entitas` }} <b>·</b> {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks} chunk` : `${project.chunks.length} chunk` }} <b>·</b> World v{{ project.version }}</span></footer>
+        <footer class="world-footer"><span class="status-chip"><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities} entitas` : `${project.entities.length} entitas` }} <b>·</b> {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks} chunk` : `${project.chunks.length} chunk` }} <b>·</b> World v{{ project.version }}</span></footer>
       </section>
     </section>
     <div v-if="loadingVisible" class="loading-screen" role="status" aria-live="polite">
