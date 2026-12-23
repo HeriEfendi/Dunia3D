@@ -24,6 +24,20 @@ Bangun aplikasi dunia 3D open-world untuk browser dan, melalui Tauri 2, Android,
 - Jangan menandai fitur sebagai selesai jika masih berupa placeholder.
 - **Build/verifikasi:** jangan jalankan `npm run build` atau build penuh secara otomatis; build proyek bisa lama. Gunakan diagnostics TypeScript/editor dan pemeriksaan statis yang relevan. Jalankan build penuh hanya jika pengguna secara eksplisit memintanya.
 
+## Workflow Modifikasi & Build Ulang Karakter GLB
+Agar karakter manusia ringan di runtime (tidak di-bake ulang di browser setiap reload), karakter Ara3D memakai **spec JSON deklaratif** yang di-export menjadi `.glb` statis:
+- **Sumber spec karakter:** `src/worlds/<world>/characters/<id>/ara-character.json` (contoh: `farmer`, `female-villager`).
+- **Aset Ara3D lokal (gitignored):** `public/ara3d-assets/` — otomatis diunduh via `npm run setup:ara-assets` (atau `--force` jika ada tekstur yang hilang/rusak).
+- **Output GLB runtime:** `public/models/characters/<id>.glb` — dimuat lewat `loadAraCharacterGLB(...)` dari `src/assets/humanoid/`.
+- **Setiap kali memodifikasi karakter** (rambut, jenggot, mata, alis, pakaian, warna, sepatu, proporsi, animasi, dll.):
+  1. Ubah `ara-character.json` pada folder karakter tersebut (dan jika memakai runtime fallback, selaraskan juga `factory.ts`/`profile.ts`).
+  2. Jalankan build ulang GLB untuk karakter yang diubah:
+     - Satu karakter: `npm run build:characters -- <id>` (mis. `npm run build:characters -- farmer`)
+     - Semua karakter: `npm run build:characters`
+  3. Untuk aksesori rawan z-fighting di Ara3D (seperti topi jerami `cowboy_hat` yang brim-nya datar tanpa ketebalan dan menyembunyikan rambut), gunakan `hat: "none"` di spec JSON lalu pasang komponen solid reusable dari `src/assets/humanoid/parts/hat.ts` (`buildHat`) melalui opsi `strawHat: true` pada `loadAraCharacterGLB(...)`.
+  4. Pertahankan `faceShapes: false`, `speechShapes: false`, `carry: "none"`, `detail: "low"`, `rig: "game_lite"`, dan daftar animasi seminimal yang dipakai runtime (`idle,walk,run`) agar ukuran GLB dan beban GPU tetap ringan.
+  5. Verifikasi dengan `npx vue-tsc --noEmit` lalu cek visual karakter di browser (`npm run dev`).
+
 ## Referensi
 - Status: [docs/STATUS.md](docs/STATUS.md)
 - Arsitektur: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)

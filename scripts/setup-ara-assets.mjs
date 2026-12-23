@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const TARGET_DIR = join(ROOT, 'public', 'ara3d-assets')
-const SENTINELS = ['base.pack', 'catalog.json', join('web', 'index.json')]
+const SENTINELS = ['base.pack', 'catalog.json', 'targets.pack', 'textures', join('web', 'index.json')]
 
 const args = new Set(process.argv.slice(2))
 const force = args.has('--force')

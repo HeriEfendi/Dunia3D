@@ -1,0 +1,42 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "name": "Petani",
+    "seed": 312,
+    "gender": 1,
+    "ageYears": 38,
+    "height": 0.68,
+    "muscle": 0.62,
+    "weight": 0.55,
+    "proportions": 0.5,
+    "eyes": "darkbrown",
+    "eyebrows": "eyebrow002",
+    "hair": "short01",
+    "hairColor": "#3b3029",
+    "facialHair": "stubble",
+    "beardColor": "#4a3d34",
+    "outfit": "none",
+    "top": "school_shirt",
+    "bottom": "baggy_jeans",
+    "shoes": "shoes01",
+    "hat": "none",
+    "accessories": ["belt"],
+    "carry": "none",
+    "garmentStyles": {
+      "school_shirt": {
+        "pattern": "linen",
+        "color": "#8c3b2f"
+      },
+      "baggy_jeans": {
+        "pattern": "denim",
+        "color": "#2c4c70",
+        "color2": "#7d92ad"
+      }
+    },
+    "detail": "low",
+    "rig": "game_lite",
+    "faceShapes": false,
+    "speechShapes": false
+  }
+}

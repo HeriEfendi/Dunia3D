@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "setup:ara-assets": "node scripts/setup-ara-assets.mjs",
+    "build:characters": "node scripts/build-characters.mjs",
     "predev": "node scripts/setup-ara-assets.mjs --soft",
     "dev": "vite",
     "build": "vue-tsc -b && vite build",

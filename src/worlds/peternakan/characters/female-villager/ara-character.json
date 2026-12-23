@@ -1,0 +1,40 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "name": "Warga Perempuan",
+    "seed": 821,
+    "gender": 0,
+    "ageYears": 32,
+    "height": 0.48,
+    "muscle": 0.38,
+    "weight": 0.46,
+    "proportions": 0.5,
+    "eyes": "brown",
+    "eyebrows": "eyebrow004",
+    "hair": "long01",
+    "hairColor": "#4b2f25",
+    "facialHair": "none",
+    "outfit": "none",
+    "top": "silk_blouse",
+    "bottom": "trousers",
+    "shoes": "shoes03",
+    "hat": "none",
+    "accessories": [],
+    "carry": "none",
+    "garmentStyles": {
+      "silk_blouse": {
+        "pattern": "solid",
+        "color": "#b94f63"
+      },
+      "trousers": {
+        "pattern": "solid",
+        "color": "#405a7a"
+      }
+    },
+    "detail": "low",
+    "rig": "game_lite",
+    "faceShapes": false,
+    "speechShapes": false
+  }
+}

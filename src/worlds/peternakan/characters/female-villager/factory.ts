@@ -1,9 +1,22 @@
 import type * as THREE from 'three'
-import { createAraHuman, createHumanoid } from '../../../../assets/humanoid'
+import { createAraHuman, createHumanoid, loadAraCharacterGLB } from '../../../../assets/humanoid'
 import { FEMALE_VILLAGER_PROFILE } from './profile'
 
-/** Build a female villager from the shared humanoid kit. Forward is +Z. */
+const VILLAGER_GLB_URL = new URL('models/characters/female-villager.glb', document.baseURI).href
+
+/** Load the pre-baked female villager GLB, falling back cleanly if unavailable. */
 export async function createFemaleVillager(onProgress?: (label: string, fraction: number) => void): Promise<THREE.Group> {
+  try {
+    return await loadAraCharacterGLB({
+      url: VILLAGER_GLB_URL,
+      name: 'Warga Perempuan',
+      assetId: 'character.ara.warga-perempuan.v1',
+      onProgress,
+    })
+  } catch (glbError) {
+    console.warn('Could not load pre-baked female villager GLB; falling back to Ara3D runtime.', glbError)
+  }
+
   try {
     return await createAraHuman({
       name: 'Warga Perempuan', seed: 821, gender: 'female', height: 0.48, muscle: 0.38, weight: 0.46,
