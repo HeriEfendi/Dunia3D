@@ -7,6 +7,7 @@ import {
   getWoodSidingMaterial,
 } from '../../assets/buildings'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
+import { createTree as createEnvironmentTree } from './plants/Tree'
 
 /** Build the grounded peternakan terrain, pond with reeds/lilies, hay bales, trough, and post-and-rail fence. */
 export function addPeternakanEnvironment(scene: THREE.Scene): void {
@@ -40,6 +41,52 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   )
   path.rotation.x = -Math.PI / 2
   path.receiveShadow = true
+
+  // Outbound packed-dirt branches lead toward the future town (east) and forest (north-west).
+  const branchMaterial = new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.98 })
+  const addRoadBranch = (points: THREE.Vector2[], width = 5) => {
+    const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(point.x, 0, point.y)))
+    const samples = curve.getPoints(Math.max(24, points.length * 16))
+    for (let i = 0; i < samples.length - 1; i++) {
+      const a = samples[i]!, b = samples[i + 1]!
+      const dx = b.x - a.x, dz = b.z - a.z
+      const segment = mesh(scene, new THREE.PlaneGeometry(Math.hypot(dx, dz) + 0.08, width), branchMaterial,
+        [(a.x + b.x) * 0.5, 0.028, (a.z + b.z) * 0.5])
+      segment.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx))
+      segment.receiveShadow = true
+    }
+  }
+  // Head west out of the paddock opening, then route south of its fence before turning east.
+  addRoadBranch([new THREE.Vector2(-3, 2), new THREE.Vector2(-8, -2), new THREE.Vector2(-8, -14), new THREE.Vector2(25, -15), new THREE.Vector2(62, -15), new THREE.Vector2(108, -15)])
+  // Forest branch passes west of the barn/silo and terminates in a dense tree line.
+  addRoadBranch([new THREE.Vector2(-3, 2), new THREE.Vector2(-22, 1), new THREE.Vector2(-34, -12), new THREE.Vector2(-55, -30), new THREE.Vector2(-88, -56), new THREE.Vector2(-112, -82)])
+
+  // Distant forest destination: dense reusable farm trees, with staggered rows for depth.
+  // Buildings added below form the town destination at the end of the east branch.
+  const townMaterials = [0x777d86, 0x928f89, 0x6e777d, 0xb39e88].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.88 }))
+  const windowMat = new THREE.MeshStandardMaterial({ color: 0xd7dfdc, emissive: 0x222b2c, roughness: 0.3 })
+  for (let i = 0; i < 11; i++) {
+    const x = 92 + (i % 4) * 8 + (Math.floor(i / 4) % 2) * 3
+    const z = -39 + Math.floor(i / 4) * 11
+    const width = 5 + (i % 3) * 1.2
+    const depth = 5 + ((i + 1) % 3) * 1.1
+    const height = 14 + ((i * 17) % 5) * 4
+    const building = new THREE.Group()
+    building.position.set(x, 0, z)
+    const material = townMaterials[i % townMaterials.length]!
+    box(building, [width, height, depth], material, [0, height / 2, 0])
+    for (let floor = 1; floor < height / 3; floor++) for (const side of [-1, 1]) {
+      box(building, [0.7, 1.1, 0.045], windowMat, [side * width * 0.23, floor * 2.7, depth / 2 + 0.025])
+    }
+    scene.add(building)
+  }
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 7; col++) {
+    const x = -110 + col * 7 + (row % 2) * 3
+    const z = -76 - row * 8
+    const tree = createEnvironmentTree(1.0 + ((row * 3 + col) % 4) * 0.18, row * 7 + col)
+    tree.position.set(x, 0, z)
+    scene.add(tree)
+  }
 
   // Pond with deep center ring, varied natural boulders, lily pads, and bank reeds.
   const pondDeep = new THREE.Mesh(

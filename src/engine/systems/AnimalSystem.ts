@@ -9,8 +9,45 @@ export interface AnimalRuntimeData {
   target: THREE.Vector2
   wait: number
   phase: number
+  playerWasNear: boolean
+  startleCooldown: number
+  startleTimer: number
+  flapPending: boolean
+  flapActive: boolean
+  lookTimer: number
+  lookCooldown: number
+  looking: boolean
+  sheepIdleTimer: number
+  sheepIdleCooldown: number
+  sheepIdleClip: 'Idle_2' | 'Idle_Headlow'
+  sheepIdleActive: boolean
+  sheepReactionPending: boolean
+  sheepReactionStage: 'hit' | 'jump' | 'land' | null
+  sheepReactionTimer: number
+  sheepFleeTimer: number
+  isEating: boolean
+  eatTimer: number
+  eatCooldown: number
+  eatQueueOrder: number
   clipController?: AnimalClipController
 }
+
+const CHICKEN_STARTLE_RADIUS = 2.1
+const CHICKEN_STARTLE_COOLDOWN = 2.4
+const CHICKEN_JUMP_DURATION = 0.78
+const CHICKEN_JUMP_HEIGHT = 0.32
+const CHICKEN_LOOK_DURATION = 2.2
+const SHEEP_IDLE_VARIATION_DURATION = 2.8
+const SHEEP_FLEE_DURATION = 3.4
+const SHEEP_HIT_REACT_DURATION = 0.667
+const SHEEP_GALLOP_JUMP_DURATION = 1.458
+const SHEEP_JUMP_TO_IDLE_DURATION = 1.708
+const SHEEP_STARTLE_RADIUS = 2.15
+const MAX_RUMINANT_EATERS = 4
+const RUMINANT_EAT_DURATION_MIN = 3.5
+const RUMINANT_EAT_DURATION_RANGE = 2.5
+
+let nextEatQueueOrder = 0
 
 export function registerAnimal(animal: THREE.Group, region: [number, number, number, number], speed: number, hop = false, seed = 1): void {
   const species = typeof animal.userData.species === 'string' ? animal.userData.species : undefined
@@ -19,6 +56,12 @@ export function registerAnimal(animal: THREE.Group, region: [number, number, num
   animal.userData.animalAI = {
     region, speed, hop, target: new THREE.Vector2(animal.position.x, animal.position.z),
     wait: (seed * 0.73) % 3, phase: (seed * 1.91) % 6,
+    playerWasNear: false, startleCooldown: 0, startleTimer: 0, flapPending: false, flapActive: false,
+    lookTimer: 0, lookCooldown: 2 + Math.abs(rand(seed * 13)) * 7, looking: false,
+    sheepIdleTimer: 0, sheepIdleCooldown: 3 + Math.abs(rand(seed * 17)) * 6,
+    sheepIdleClip: seed % 2 === 0 ? 'Idle_2' : 'Idle_Headlow', sheepIdleActive: false,
+    sheepReactionPending: false, sheepReactionStage: null, sheepReactionTimer: 0, sheepFleeTimer: 0,
+    isEating: false, eatTimer: 0, eatCooldown: 0, eatQueueOrder: -1,
     clipController,
   } satisfies AnimalRuntimeData
   if (clipController) {
@@ -30,11 +73,89 @@ export function registerAnimal(animal: THREE.Group, region: [number, number, num
 
 function rand(seed: number): number { return (Math.sin(seed * 127.1 + 311.7) * 43758.5453) % 1 }
 
+function allocateRuminantEatingSlots(animals: THREE.Group[], dt: number, time: number): void {
+  const ruminants: Array<{ animal: THREE.Group; ai: AnimalRuntimeData }> = []
+  for (const animal of animals) {
+    const species = animal.userData.species
+    if (species !== 'cow' && species !== 'sheep') continue
+    const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
+    if (!ai) continue
+    ruminants.push({ animal, ai })
+    ai.eatCooldown = Math.max(0, ai.eatCooldown - dt)
+    if (ai.isEating && (ai.eatTimer <= dt || ai.wait <= dt || ai.sheepFleeTimer > 0)) {
+      ai.isEating = false
+      ai.eatTimer = 0
+      ai.eatCooldown = 4 + Math.abs(rand(time + animal.id * 7)) * 4
+      ai.eatQueueOrder = -1
+    } else if (ai.isEating) {
+      ai.eatTimer -= dt
+    }
+    if (!ai.isEating) {
+      const canWaitToEat = ai.wait > dt && ai.sheepFleeTimer <= 0
+      if (canWaitToEat && ai.eatCooldown <= 0) {
+        if (ai.eatQueueOrder < 0) ai.eatQueueOrder = nextEatQueueOrder++
+      } else {
+        ai.eatQueueOrder = -1
+      }
+    }
+  }
+
+  let slotsUsed = ruminants.filter(({ ai }) => ai.isEating).length
+  const waiters = ruminants
+    .filter(({ ai }) => !ai.isEating && ai.eatQueueOrder >= 0)
+    .sort((a, b) => a.ai.eatQueueOrder - b.ai.eatQueueOrder)
+  for (const { animal, ai } of waiters) {
+    if (slotsUsed >= MAX_RUMINANT_EATERS) break
+    ai.isEating = true
+    ai.eatTimer = RUMINANT_EAT_DURATION_MIN + Math.abs(rand(time + animal.id * 13)) * RUMINANT_EAT_DURATION_RANGE
+    ai.eatQueueOrder = -1
+    slotsUsed++
+  }
+}
+
 export function updateAnimals(animals: THREE.Group[], dt: number, time: number, obstacles?: WorldObstacles, playerPosition?: THREE.Vector3): void {
+  allocateRuminantEatingSlots(animals, dt, time)
   for (const animal of animals) {
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
-    const animation = animal.userData.animation as { legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>; tail?: THREE.Group; head?: THREE.Group } | undefined
+    const animation = animal.userData.animation as { legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>; wings?: Array<{ pivot: THREE.Group; side: number }>; tail?: THREE.Group; head?: THREE.Group } | undefined
     if (!ai) continue
+    const isChicken = animal.userData.species === 'chicken'
+    const isSheep = animal.userData.species === 'sheep'
+    ai.startleCooldown = Math.max(0, ai.startleCooldown - dt)
+    if ((isChicken || isSheep) && playerPosition) {
+      const playerDistance = Math.hypot(playerPosition.x - animal.position.x, playerPosition.z - animal.position.z)
+      const playerIsNear = playerDistance <= (isChicken ? CHICKEN_STARTLE_RADIUS : SHEEP_STARTLE_RADIUS)
+      // Trigger once on approach; the radius also covers the player's collision boundary.
+      if (playerIsNear && !ai.playerWasNear && ai.startleCooldown <= 0) {
+        if (isChicken) {
+          ai.startleTimer = CHICKEN_JUMP_DURATION
+          ai.startleCooldown = CHICKEN_STARTLE_COOLDOWN
+          ai.flapPending = true
+          ai.flapActive = false
+        } else {
+          ai.startleCooldown = 4
+          ai.sheepFleeTimer = SHEEP_FLEE_DURATION
+          ai.sheepReactionPending = true
+          ai.sheepReactionStage = 'hit'
+          ai.sheepReactionTimer = 0
+          ai.sheepIdleActive = false
+          ai.isEating = false
+          ai.eatTimer = 0
+          ai.eatQueueOrder = -1
+          ai.wait = 0
+          const away = new THREE.Vector2(animal.position.x - playerPosition.x, animal.position.z - playerPosition.z)
+          if (away.lengthSq() < 1e-5) away.set(animal.id % 2 ? 1 : -1, 0.4)
+          away.normalize()
+          ai.target.set(
+            THREE.MathUtils.clamp(animal.position.x + away.x * 3.2, ai.region[0], ai.region[1]),
+            THREE.MathUtils.clamp(animal.position.z + away.y * 3.2, ai.region[2], ai.region[3]),
+          )
+        }
+      }
+      ai.playerWasNear = playerIsNear
+    } else {
+      ai.playerWasNear = false
+    }
     let moving = false
     if (ai.wait > 0) ai.wait -= dt
     else {
@@ -47,7 +168,8 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
         animal.rotation.y += delta * Math.min(1, dt * 3)
         if (Math.abs(delta) < 1) {
           const previous = animal.position.clone()
-          animal.position.x += Math.sin(animal.rotation.y) * ai.speed * dt; animal.position.z += Math.cos(animal.rotation.y) * ai.speed * dt
+          const speed = ai.speed * (isSheep && ai.sheepFleeTimer > 0 ? 2.1 : 1)
+          animal.position.x += Math.sin(animal.rotation.y) * speed * dt; animal.position.z += Math.cos(animal.rotation.y) * speed * dt
           if (obstacles) {
             const dynamic: WorldObstacles = { boxes: obstacles.boxes, circles: [...obstacles.circles, ...animals.filter((other) => other !== animal).map((other) => [other.position.x, other.position.z, 0.45] as [number, number, number]), ...(playerPosition ? [[playerPosition.x, playerPosition.z, 0.55] as [number, number, number]] : [])] }
             resolveWorldCollision(animal.position, 0.35, dynamic)
@@ -57,8 +179,111 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
       }
     }
     ai.phase += moving ? dt * ai.speed * 6 : 0
-    const grazing = !moving && ai.wait > 0 && Math.sin(time * 0.45 + animal.id * 1.7) > 0.35
-    const clipActive = ai.clipController?.update(dt, moving, grazing) ?? false
+    const isCow = animal.userData.species === 'cow'
+    const grazing = isCow || isSheep
+      ? !moving && ai.isEating
+      : !moving && ai.wait > 0 && Math.sin(time * 0.45 + animal.id * 1.7) > 0.35
+    const clipActive = ai.clipController?.update(dt, moving, grazing, isSheep && ai.sheepFleeTimer > 0) ?? false
+    if (isChicken) {
+      if (ai.looking) {
+        if (moving || grazing || ai.startleTimer > 0) {
+          ai.clipController?.resumeAutomatic()
+          ai.looking = false
+          ai.lookTimer = 0
+          ai.lookCooldown = 3
+        } else {
+          ai.lookTimer = Math.max(0, ai.lookTimer - dt)
+          if (ai.lookTimer === 0) {
+            ai.clipController?.resumeAutomatic()
+            ai.looking = false
+            ai.lookCooldown = 5 + Math.abs(rand(time + animal.id * 9)) * 5
+          }
+        }
+      } else if (!moving && !grazing && ai.startleTimer <= 0) {
+        ai.lookCooldown = Math.max(0, ai.lookCooldown - dt)
+        if (ai.lookCooldown === 0 && ai.clipController?.ready) {
+          ai.looking = ai.clipController.playClip('look-loop', { loop: true, fade: 0.18, timeScale: 1.9 })
+          if (ai.looking) ai.lookTimer = CHICKEN_LOOK_DURATION
+        }
+      }
+    }
+    if (isChicken && ai.flapPending && ai.clipController?.ready) {
+      ai.flapPending = false
+      if (ai.startleTimer > 0) {
+        ai.flapActive = ai.clipController.playClip('flap-loop', { loop: true, fade: 0.08, timeScale: 1.8 })
+      }
+    }
+    if (isSheep) {
+      if (ai.sheepIdleActive) {
+        if (moving || grazing || ai.sheepFleeTimer > 0 || ai.sheepReactionStage !== null) {
+          ai.clipController?.resumeAutomatic()
+          ai.sheepIdleActive = false
+          ai.sheepIdleTimer = 0
+          ai.sheepIdleCooldown = 2
+        } else {
+          ai.sheepIdleTimer = Math.max(0, ai.sheepIdleTimer - dt)
+          if (ai.sheepIdleTimer === 0) {
+            ai.clipController?.resumeAutomatic()
+            ai.sheepIdleActive = false
+            ai.sheepIdleClip = ai.sheepIdleClip === 'Idle_2' ? 'Idle_Headlow' : 'Idle_2'
+            ai.sheepIdleCooldown = 5 + Math.abs(rand(time + animal.id * 11)) * 6
+          }
+        }
+      } else if (!moving && !grazing && ai.sheepFleeTimer <= 0 && ai.sheepReactionStage === null) {
+        ai.sheepIdleCooldown = Math.max(0, ai.sheepIdleCooldown - dt)
+        if (ai.sheepIdleCooldown === 0 && ai.clipController?.ready) {
+          ai.sheepIdleActive = ai.clipController.playClip(ai.sheepIdleClip, { loop: true, fade: 0.2, timeScale: 1.15 })
+          if (ai.sheepIdleActive) ai.sheepIdleTimer = SHEEP_IDLE_VARIATION_DURATION
+        }
+      }
+
+      if (ai.sheepReactionPending && ai.clipController?.ready) {
+        ai.sheepReactionPending = false
+        ai.sheepReactionStage = ai.clipController.playClip('Idle_HitReact_Left', { loop: false, fade: 0.1 }) ? 'hit' : null
+        ai.sheepReactionTimer = ai.sheepReactionStage ? SHEEP_HIT_REACT_DURATION : 0
+      } else if (ai.sheepReactionStage && ai.sheepReactionTimer > 0) {
+        ai.sheepReactionTimer = Math.max(0, ai.sheepReactionTimer - dt)
+        if (ai.sheepReactionTimer === 0) {
+          if (ai.sheepReactionStage === 'hit' && ai.sheepFleeTimer > SHEEP_GALLOP_JUMP_DURATION) {
+            ai.sheepReactionStage = ai.clipController?.playClip('Gallop_Jump', { loop: false, fade: 0.12 }) ? 'jump' : null
+            ai.sheepReactionTimer = ai.sheepReactionStage ? SHEEP_GALLOP_JUMP_DURATION : 0
+          } else if (ai.sheepReactionStage === 'jump') {
+            ai.clipController?.resumeAutomatic()
+            ai.sheepReactionStage = null
+          } else if (ai.sheepReactionStage === 'land') {
+            ai.clipController?.resumeAutomatic()
+            ai.sheepReactionStage = null
+          } else {
+            ai.clipController?.resumeAutomatic()
+            ai.sheepReactionStage = null
+          }
+        }
+      }
+
+      if (ai.sheepFleeTimer > 0) {
+        ai.sheepFleeTimer = Math.max(0, ai.sheepFleeTimer - dt)
+        if (ai.sheepFleeTimer === 0) {
+          ai.sheepReactionPending = false
+          ai.wait = SHEEP_JUMP_TO_IDLE_DURATION
+          ai.target.set(animal.position.x, animal.position.z)
+          if (ai.clipController?.ready && ai.clipController.playClip('Jump_toIdle', { loop: false, fade: 0.12 })) {
+            ai.sheepReactionStage = 'land'
+            ai.sheepReactionTimer = SHEEP_JUMP_TO_IDLE_DURATION
+          } else {
+            ai.clipController?.resumeAutomatic()
+            ai.sheepReactionStage = null
+          }
+        }
+      }
+    }
+    if (ai.startleTimer > 0) {
+      ai.startleTimer = Math.max(0, ai.startleTimer - dt)
+      if (ai.startleTimer === 0) {
+        ai.flapPending = false
+        if (ai.flapActive) ai.clipController?.resumeAutomatic()
+        ai.flapActive = false
+      }
+    }
     if (!clipActive) {
       animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
         const stride = Math.sin(ai.phase) * side
@@ -67,10 +292,19 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
         if (knee) knee.rotation.x = moving ? bend : knee.rotation.x * 0.82
         if (ankle) ankle.rotation.x = moving ? -bend * 0.38 - stride * 0.08 : ankle.rotation.x * 0.82
       })
+      if (isChicken && animation?.wings) {
+        const flap = ai.startleTimer > 0 ? Math.sin((1 - ai.startleTimer / CHICKEN_JUMP_DURATION) * Math.PI * 4) * 0.72 : 0
+        animation.wings.forEach(({ pivot, side }) => { pivot.rotation.x = -0.12 + flap * side })
+      }
       if (animation?.tail) { animation.tail.rotation.x = Math.sin(time * 2 + ai.phase) * 0.15; animation.tail.rotation.z = Math.sin(time * 1.3 + ai.phase) * 0.12 }
       if (animation?.head) animation.head.rotation.x = (animal.userData.species === 'sheep' ? 0.25 : 0.3) + (ai.wait > 0 ? Math.max(0, Math.sin(time * 0.6 + ai.phase)) * 0.35 : 0)
     }
-    animal.position.y = ai.hop && moving ? Math.abs(Math.sin(ai.phase)) * 0.06 : 0
+    const normalHop = ai.hop && moving ? Math.abs(Math.sin(ai.phase)) * 0.06 : 0
+    const startleProgress = ai.startleTimer > 0 ? 1 - ai.startleTimer / CHICKEN_JUMP_DURATION : 1
+    const startleJump = isChicken && ai.startleTimer > 0 ? Math.sin(startleProgress * Math.PI) * CHICKEN_JUMP_HEIGHT : 0
+    const sheepJumpProgress = ai.sheepReactionStage === 'jump' ? 1 - ai.sheepReactionTimer / SHEEP_GALLOP_JUMP_DURATION : 1
+    const sheepJump = isSheep && ai.sheepReactionStage === 'jump' ? Math.sin(sheepJumpProgress * Math.PI) * 0.28 : 0
+    animal.position.y = Math.max(normalHop, startleJump, sheepJump)
   }
 
   // Positional separation runs for every pair every frame, including animals at rest.

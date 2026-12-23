@@ -17,6 +17,12 @@
 - [x] Joystick sentuh dan collider dasar untuk lingkungan/hewan
 - [x] A* untuk rute klik-ke-jalan mengitari rintangan
 - [x] Resolusi pemisahan antarhewan untuk mencegah sapi/domba saling menembus
+- [x] Reaksi ayam melompat dan mengepak saat pemain mendekat/menyentuh area tabrakan
+- [x] Variasi animasi ayam: idle, jalan, mematuk, dan melihat sekitar
+- [x] Variasi animasi domba: idle, merumput, reaksi kaget, lari menjauh, dan transisi mendarat
+- [x] Batasi sapi dan domba yang makan maksimal empat sekaligus dengan antrean FIFO
+- [x] Tambahkan bebek dan angsa di area kolam dengan builder avian dan animasi bersama
+- [x] Tambahkan kuda, anjing penjaga, kucing lumbung, serta jalan keluar menuju kota dan hutan
 - [ ] Verifikasi build dan kontrol lintas ukuran layar
 - [ ] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi
 

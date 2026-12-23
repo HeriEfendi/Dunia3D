@@ -12,8 +12,14 @@ export interface AnimalLegLike {
   ankle?: THREE.Group
 }
 
+export interface AnimalWingLike {
+  pivot: THREE.Group
+  side: number
+}
+
 export interface AnimalRigLike {
   legs?: AnimalLegLike[]
+  wings?: AnimalWingLike[]
   head?: THREE.Group
   tail?: THREE.Group
 }
@@ -35,6 +41,7 @@ export interface AnimalClipController {
   readonly activeClip: string | null
   update(dt: number, moving: boolean, eating?: boolean, running?: boolean): boolean
   playClip(name: string, options?: { loop?: boolean; fade?: number; timeScale?: number }): boolean
+  resumeAutomatic(): void
   dispose(): void
 }
 
@@ -86,6 +93,14 @@ function quadrupedBindings(rig: AnimalRigLike, opts: {
 
 function avianBindings(rig: AnimalRigLike): RetargetBinding[] {
   const bindings: RetargetBinding[] = []
+  for (const wing of rig.wings ?? []) {
+    bindings.push({
+      sourceBone: wing.side > 0 ? 'LeftWing1' : 'RightWing1',
+      parentSourceBone: 'Chest',
+      target: wing.pivot,
+      weight: 0.9,
+    })
+  }
   if (rig.head) {
     bindings.push({
       sourceBone: 'Head',
@@ -141,10 +156,28 @@ export const ANIMAL_CLIP_PRESETS: Record<string, AnimalClipPreset> = {
     walkClip: 'Walk',
     runClip: 'Gallop',
     eatClip: 'Eating',
-    actionClips: ['Idle_2', 'Idle_Headlow', 'Attack_Headbutt'],
+    actionClips: ['Idle_2', 'Idle_Headlow', 'Idle_HitReact_Left', 'Gallop_Jump', 'Jump_toIdle', 'Attack_Headbutt', 'Attack_Kick', 'Death'],
     buildBindings: (rig) => quadrupedBindings(rig, { headWeight: 0.7, legWeight: 0.82, kneeWeight: 0.6 }),
   },
   chicken: {
+    url: '/animations/animals/bird.glb',
+    restClipName: 'idle-loop',
+    idleClip: 'idle-loop',
+    walkClip: 'walk-loop',
+    eatClip: 'peck',
+    actionClips: ['flap-loop', 'fly-loop', 'look-loop', 'peck'],
+    buildBindings: avianBindings,
+  },
+  duck: {
+    url: '/animations/animals/bird.glb',
+    restClipName: 'idle-loop',
+    idleClip: 'idle-loop',
+    walkClip: 'walk-loop',
+    eatClip: 'peck',
+    actionClips: ['flap-loop', 'fly-loop', 'look-loop', 'peck'],
+    buildBindings: avianBindings,
+  },
+  goose: {
     url: '/animations/animals/bird.glb',
     restClipName: 'idle-loop',
     idleClip: 'idle-loop',
@@ -263,6 +296,10 @@ export function createAnimalClipController(
         customTimer = loop ? 0 : 2.0
       }
       return ok
+    },
+    resumeAutomatic(): void {
+      customLooping = false
+      customTimer = 0
     },
     dispose(): void {
       disposed = true

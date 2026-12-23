@@ -7,6 +7,11 @@ import { createWindmill } from './buildings/Windmill'
 import { createCow } from './animals/Cow'
 import { createSheep } from './animals/Sheep'
 import { createChicken } from './animals/Chicken'
+import { createDuck } from './animals/Duck'
+import { createGoose } from './animals/Goose'
+import { createHorse } from './animals/Horse'
+import { createGuardDog } from './animals/GuardDog'
+import { createBarnCat } from './animals/BarnCat'
 import { createFarmer } from './characters/Farmer'
 import { createFemaleVillager } from './characters/female-villager'
 import { createTree } from './plants/Tree'
@@ -49,6 +54,37 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     chicken.userData.species = 'chicken'
     registerAnimal(chicken, [-12, -2, 4, 13], 1.5, true, i + 30); scene.add(chicken); animals.push(chicken)
   }
+  for (let i = 0; i < 3; i++) {
+    const duck = createDuck(i)
+    duck.position.set(11 + (i - 1) * 1.2, 0.05, -20 + (i % 2) * 1.1)
+    duck.userData.species = 'duck'
+    registerAnimal(duck, [8, 18, -25, -15], 0.65, false, i + 50)
+    scene.add(duck)
+    animals.push(duck)
+  }
+  for (let i = 0; i < 2; i++) {
+    const goose = createGoose(i)
+    goose.position.set(16 + i * 1.3, 0.05, -19 + i * 1.2)
+    goose.userData.species = 'goose'
+    registerAnimal(goose, [9, 20, -25, -15], 0.55, false, i + 60)
+    scene.add(goose)
+    animals.push(goose)
+  }
+  const horse = createHorse()
+  horse.position.set(-25, 0, -18)
+  horse.userData.species = 'horse'
+  registerAnimal(horse, [-32, -22, -24, -12], 0.72, false, 70)
+  scene.add(horse); animals.push(horse)
+  const dog = createGuardDog()
+  dog.position.set(-8, 0, 7)
+  dog.userData.species = 'dog'
+  registerAnimal(dog, [-12, 1, 3, 12], 1.15, false, 71)
+  scene.add(dog); animals.push(dog)
+  const cat = createBarnCat()
+  cat.position.set(-15, 0, -2)
+  cat.userData.species = 'cat'
+  registerAnimal(cat, [-19, -10, -7, 2], 0.55, false, 72)
+  scene.add(cat); animals.push(cat)
   scene.userData.animals = animals
   const villager = createFemaleVillager()
   villager.position.set(-7, 0, 13)

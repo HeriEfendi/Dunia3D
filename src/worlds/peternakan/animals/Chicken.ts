@@ -52,8 +52,9 @@ export function createChicken(variant = 0): THREE.Group {
   ]
   addShadowMesh(g, createSpineLoftGeometry(interpolateSpineRings(bodyKeys, 4), 28, true, true, 1, 1), feather)
 
+  const wings = [] as Array<{ pivot: THREE.Group; side: number }>
   for (const side of [-1, 1]) {
-    buildAvianWing(g, {
+    wings.push({ pivot: buildAvianWing(g, {
       side,
       position: [side * 0.152, 0.425, 0.02],
       keys: [
@@ -70,7 +71,7 @@ export function createChicken(variant = 0): THREE.Group {
         new THREE.Vector3(side * 0.022, -0.052, -0.05),
         new THREE.Vector3(side * 0.010, -0.032, -0.19),
       ],
-    })
+    }), side })
   }
 
   buildAvianTailFan(
@@ -169,7 +170,7 @@ export function createChicken(variant = 0): THREE.Group {
     }))
   }
 
-  g.userData.animation = { legs, head }
+  g.userData.animation = { legs, wings, head }
   g.userData.assetId = `animal.chicken.v${paletteIndex + 1}`
   return g
 }
