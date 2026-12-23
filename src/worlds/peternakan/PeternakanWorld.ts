@@ -37,6 +37,16 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   for (let i = 0; i < 46; i++) { const angle = i * 2.399, radius = 40 + (i % 7) * 8; place(createTree(0.9 + (i % 4) * 0.13, i), Math.cos(angle) * radius, Math.sin(angle) * radius) }
   for (const [idx, [x, z]] of ([[-28, -4], [-16, 16], [27, 17], [29, -15], [5, -18], [-30, -19], [-30, 18]] as const).entries()) place(createTree(1.2, idx + 1), x, z)
   const animals: THREE.Group[] = []
+  const assetTotal = 23
+  const reportAssetProgress = scene.userData.reportAssetProgress as ((progress: { loaded: number; total: number; label: string; failed?: number }) => void) | undefined
+  let assetsLoaded = 0
+  let assetsFailed = 0
+  const assetCompleted = (label: string, failed = false) => {
+    assetsLoaded++
+    if (failed) assetsFailed++
+    reportAssetProgress?.({ loaded: assetsLoaded, total: assetTotal, label, failed: assetsFailed })
+  }
+  reportAssetProgress?.({ loaded: 0, total: assetTotal, label: 'Menyiapkan aset hewan' })
   const addProceduralAnimal = (
     species: 'cat' | 'chicken' | 'cow' | 'goat' | 'sheep',
     seed: number,
@@ -59,7 +69,11 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
       registerAnimal(animal, region, speed, false, seed)
       scene.add(animal)
       animals.push(animal)
-    }).catch((error: unknown) => console.error(`Could not build procedural ${species}.`, error))
+      assetCompleted(`Memuat ${species}`)
+    }).catch((error: unknown) => {
+      console.error(`Could not build procedural ${species}.`, error)
+      assetCompleted(`Gagal memuat ${species}`, true)
+    })
   }
   const cowStarts: [number, number, number][] = [[7, 0, -2], [13, 0, 4], [18, 0, -5], [10, 0, 7]]
   for (let i = 0; i < 4; i++) {
@@ -98,7 +112,12 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     horse.userData.species = 'horse'
     registerAnimal(horse, [-4, 4, -8, -2], 0.72, false, horseSeed)
     scene.add(horse)
-  }).catch((error: unknown) => console.error('Could not build procedural horse.', error))
+    animals.push(horse)
+    assetCompleted('Memuat kuda')
+  }).catch((error: unknown) => {
+    console.error('Could not build procedural horse.', error)
+    assetCompleted('Gagal memuat kuda', true)
+  })
   void createGuardDog(71).then((dog) => {
     if (scene.userData.disposed) {
       (dog.userData.dispose as (() => void) | undefined)?.()
@@ -108,7 +127,12 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     dog.userData.species = 'dog'
     registerAnimal(dog, [-9, 0, 2, 10], 1.15, false, 71)
     scene.add(dog)
-  }).catch((error: unknown) => console.error('Could not build procedural Shepherd dog.', error))
+    animals.push(dog)
+    assetCompleted('Memuat anjing Shepherd')
+  }).catch((error: unknown) => {
+    console.error('Could not build procedural Shepherd dog.', error)
+    assetCompleted('Gagal memuat anjing', true)
+  })
   addProceduralAnimal('cat', 72, [-15, 0, -2], [-19, -10, -7, 2], 0.55)
   for (let i = 0; i < 3; i++) {
     addProceduralAnimal('goat', i + 80, [-33 + i * 1.8, 0, -4 + i * 4], [-39, -27, -9, 9], 0.9)

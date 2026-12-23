@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime } from './engine/WorldRuntime'
+import { WorldRuntime, type WorldAssetProgress } from './engine/WorldRuntime'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { loadProject, saveProject } from './data/database'
 import { starterProject, type WorldProject } from './domain/project'
@@ -14,6 +14,10 @@ const worldTime = ref(15)
 const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
 const joystickTransform = ref('translate(0px, 0px)')
+const loadingVisible = ref(true)
+const loadingPercent = ref(0)
+const loadingLabel = ref('Menyiapkan dunia')
+const loadingFailures = ref(0)
 let world: WorldRuntime | undefined
 
 onMounted(async () => {
@@ -22,7 +26,7 @@ onMounted(async () => {
     const saved = await loadProject(project.value.id)
     if (saved) project.value = saved
   } catch { saveState.value = 'Penyimpanan belum tersedia' }
-  world = new WorldRuntime(viewport.value, buildPeternakanWorld)
+  world = new WorldRuntime(viewport.value, buildPeternakanWorld, updateAssetProgress)
   world.teleport(activeLocation.value)
 })
 onBeforeUnmount(() => world?.dispose())
@@ -33,6 +37,21 @@ function travel(id: string): void {
   project.value.activeLocationId = id
   world?.teleport(location)
   showLocations.value = false
+}
+
+function updateAssetProgress(progress: WorldAssetProgress): void {
+  loadingPercent.value = progress.total > 0
+    ? Math.min(100, Math.floor((progress.loaded / progress.total) * 100))
+    : 100
+  loadingLabel.value = progress.label
+  loadingFailures.value = progress.failed ?? 0
+  if (progress.loaded >= progress.total) {
+    loadingPercent.value = 100
+    loadingLabel.value = loadingFailures.value > 0
+      ? `${loadingFailures.value} aset gagal; dunia siap`
+      : 'Semua aset siap'
+    window.setTimeout(() => { loadingVisible.value = false }, 350)
+  }
 }
 
 function setWorldTime(hour: number): void {
@@ -101,5 +120,16 @@ async function save(): Promise<void> {
         <footer class="world-footer"><span><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ project.locations.length }} lokasi <b>·</b> World v{{ project.version }}</span></footer>
       </section>
     </section>
+    <div v-if="loadingVisible" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-card">
+        <span class="loading-kicker">DUNIA3D · PETERNAKAN</span>
+        <strong class="loading-title">Menyiapkan dunia</strong>
+        <span class="loading-detail">{{ loadingLabel }}</span>
+        <div class="loading-track" role="progressbar" :aria-valuenow="loadingPercent" aria-valuemin="0" aria-valuemax="100">
+          <span :style="{ width: `${loadingPercent}%` }"></span>
+        </div>
+        <div class="loading-meta"><span>Aset procedural</span><strong>{{ loadingPercent }}%</strong></div>
+      </div>
+    </div>
   </main>
 </template>

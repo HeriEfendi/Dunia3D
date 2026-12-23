@@ -6,6 +6,13 @@ import { updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { resolveWorldCollision, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
 
+export interface WorldAssetProgress {
+  loaded: number
+  total: number
+  label: string
+  failed?: number
+}
+
 export class WorldRuntime {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1200)
@@ -31,7 +38,11 @@ export class WorldRuntime {
   private readonly onKeyUp = (event: KeyboardEvent) => this.keys.delete(event.key.toLowerCase())
   private readonly onResize = () => this.resize()
 
-  constructor(private readonly host: HTMLElement, buildWorld: (scene: THREE.Scene, player: THREE.Group) => void) {
+  constructor(
+    private readonly host: HTMLElement,
+    buildWorld: (scene: THREE.Scene, player: THREE.Group) => void,
+    onAssetProgress?: (progress: WorldAssetProgress) => void,
+  ) {
     this.scene.background = new THREE.Color('#b8d7d2')
     this.scene.fog = new THREE.Fog('#b8d7d2', 90, 360)
     this.camera.position.set(14, 12, 18)
@@ -46,6 +57,7 @@ export class WorldRuntime {
     this.controls.enableDamping = true
     this.controls.maxPolarAngle = Math.PI / 2.03
     this.controls.target.set(0, 1.5, 0)
+    this.scene.userData.reportAssetProgress = onAssetProgress
     buildWorld(this.scene, this.player)
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)

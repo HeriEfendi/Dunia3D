@@ -26,6 +26,7 @@
 - [x] Ganti anjing penjaga berbentuk domba dengan Shepherd procedural Three.js tanpa GLB
 - [x] Pakai generator Shepherd asli procedural-animals pada source project kualitas low, tanpa dependency vendor eksternal
 - [x] Migrasikan sapi, domba, ayam, kambing, dan kucing ke generator procedural-animals bersama
+- [x] Tampilkan loading screen progres sampai seluruh aset hewan awal selesai dibuat
 - [x] Ganti siluet kuda berbentuk sapi dengan generator horse procedural-animals kualitas low dan delapan coat acak
 - [ ] Verifikasi build dan kontrol lintas ukuran layar
 - [ ] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi
