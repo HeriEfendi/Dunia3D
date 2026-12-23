@@ -55,4 +55,6 @@
 ## Tahap 5 — Kreator dan distribusi
 - [ ] Kamera sinematik dan preset rasio video (termasuk template 9:16 YT Shorts, panel pose/ekspresi, VFX ringan & subtitle sesuai arah referensi Roblox-LEGO)
 - [ ] Rekam/ekspor, teks, audio, dan timeline
-- [ ] Integrasi Tauri 2 serta uji target desktop/mobile
+- [x] Fondasi Tauri 2 dan workflow rilis otomatis GitHub Actions untuk Linux, Windows, macOS, dan Android (rilis saat tag `v*`)
+- [x] Menu samping dapat ditampilkan/disembunyikan pada viewport kecil agar area dunia tetap leluasa
+- [ ] Uji artefak pada target desktop/mobile; signing Android dan notarization macOS untuk distribusi publik

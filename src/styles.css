@@ -213,6 +213,10 @@ body {
   overflow: auto;
 }
 
+.sidebar-toggle {
+  display: none;
+}
+
 .sidebar-head {
   display: flex;
   justify-content: space-between;
@@ -1194,12 +1198,48 @@ body {
     padding: 7px;
   }
   .workspace {
+    position: relative;
     gap: 9px;
     padding: 9px;
   }
   .sidebar {
-    width: 224px;
+    position: absolute;
+    z-index: 8;
+    left: 9px;
+    top: 9px;
+    width: min(260px, 78vw);
+    max-height: calc(100% - 18px);
     padding: 13px 11px 11px;
+    background: rgba(31, 41, 55, 0.96);
+    backdrop-filter: blur(12px);
+  }
+  .sidebar:not(.is-open) {
+    display: none;
+  }
+  .sidebar-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    background: var(--bg-panel);
+    cursor: pointer;
+  }
+  .viewport-top {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .scene-breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .scene-tools {
+    margin-left: auto;
   }
   .help-chip span:last-child,
   .help-chip em {
@@ -1208,19 +1248,6 @@ body {
 }
 
 @media (max-width: 560px) {
-  .workspace {
-    position: relative;
-  }
-  .sidebar {
-    position: absolute;
-    z-index: 5;
-    left: 16px;
-    top: 16px;
-    width: min(236px, 68vw);
-    max-height: 52%;
-    background: rgba(31, 41, 55, 0.92);
-    backdrop-filter: blur(12px);
-  }
   .time-controls {
     right: 9px;
     bottom: 52px;

@@ -43,6 +43,7 @@ const loadingVisible = ref(true)
 const loadingPercent = ref(0)
 const loadingLabel = ref('Menyiapkan dunia')
 const loadingFailures = ref(0)
+const sidebarOpen = ref(false)
 let world: WorldRuntime | undefined
 
 const selectedEntity = computed(() =>
@@ -346,7 +347,7 @@ async function save(): Promise<void> {
     </header>
 
     <section class="workspace">
-      <aside class="sidebar">
+      <aside id="world-sidebar" class="sidebar" :class="{ 'is-open': sidebarOpen }">
         <div class="sidebar-head"><div><span class="eyebrow accent">{{ mode === 'build' ? 'BANGUN DUNIA' : 'JELAJAHI' }}</span><h1>{{ mode === 'build' ? 'Builder Mode' : 'Dunia terbuka' }}</h1></div></div>
 
         <template v-if="mode === 'explore'">
@@ -426,6 +427,7 @@ async function save(): Promise<void> {
       <section class="world-panel">
         <div ref="viewport" class="viewport" :class="{ 'build-cursor': mode === 'build' && armedAsset }" aria-label="Viewport dunia 3D">
           <div class="viewport-top">
+            <button class="sidebar-toggle" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :aria-label="sidebarOpen ? 'Sembunyikan menu samping' : 'Tampilkan menu samping'" @click="sidebarOpen = !sidebarOpen">{{ sidebarOpen ? '☰ Tutup' : '☰ Menu' }}</button>
             <div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</strong></div>
             <div class="scene-tools">
               <button title="Atur ulang tampilan" @click="travel(activeLocation.id)">

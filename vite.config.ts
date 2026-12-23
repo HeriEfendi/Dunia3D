@@ -2,6 +2,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
+  clearScreen: false,
+  server: { strictPort: true },
   plugins: [vue()],
   worker: { format: 'es' },
   // The 500 kB default is a generic warning, not a project budget. This early

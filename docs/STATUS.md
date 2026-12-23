@@ -75,6 +75,7 @@ Terakhir diperbarui: 2026-12-22
 - Port efek/gerak master: siklus waktu yang bisa diatur, awan bergerak, kincir berputar, hewan berkeliaran dengan animasi bagian tubuh, animasi langkah petani, dan klik tanah untuk berjalan ke tujuan.
 - Joystick layar sentuh serta A* lokal untuk klik-ke-jalan yang menghindari collision box/circle.
 - Menu pindah lokasi dan penyimpanan proyek lokal melalui Dexie.
+- Menu samping responsif: toggle show/hide pada layar ≤780 px, dengan viewport dunia tetap menjadi area utama.
 - Dokumen agen, arsitektur, format proyek, roadmap, dan status.
 
 ## Verifikasi
@@ -98,5 +99,5 @@ Terakhir diperbarui: 2026-12-22
 - Impor aset realistis, rigging/animasi, kolisi dan navigasi.
 - CLI AI, validasi skema, serta generasi konten.
 - Rekam/ekspor video dan timeline kamera.
-- Adapter Tauri dan pipeline build Android/Linux/Windows/macOS.
+- Pengujian pipeline Tauri pada runner GitHub Actions dan distribusi bertanda tangan (Android/macOS).
 - Pengujian navigasi/collision di browser dan perangkat sentuh nyata.
