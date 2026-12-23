@@ -24,6 +24,8 @@
 - [x] Tambahkan bebek dan angsa di area kolam dengan builder avian dan animasi bersama
 - [x] Tambahkan kuda, anjing penjaga, kucing lumbung, serta jalan keluar menuju kota dan hutan
 - [x] Ganti anjing penjaga berbentuk domba dengan Shepherd procedural Three.js tanpa GLB
+- [x] Pakai generator Shepherd asli procedural-animals pada source project kualitas low, tanpa dependency vendor eksternal
+- [x] Ganti siluet kuda berbentuk sapi dengan generator horse procedural-animals kualitas low dan delapan coat acak
 - [ ] Verifikasi build dan kontrol lintas ukuran layar
 - [ ] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi
 

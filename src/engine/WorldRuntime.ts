@@ -106,6 +106,7 @@ export class WorldRuntime {
   }
 
   dispose(): void {
+    this.scene.userData.disposed = true
     cancelAnimationFrame(this.frame)
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)

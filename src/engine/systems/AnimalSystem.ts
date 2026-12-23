@@ -32,6 +32,15 @@ export interface AnimalRuntimeData {
   clipController?: AnimalClipController
 }
 
+interface ProceduralAnimalHandle {
+  readonly position: THREE.Vector3
+  readonly gears: Record<string, number>
+  move(options?: { speed?: number; heading?: number; gait?: string }): unknown
+  stop(): unknown
+  moveTo(point: THREE.Vector3 | null, options?: { speed?: number }): unknown
+  update(dt: number): unknown
+}
+
 const CHICKEN_STARTLE_RADIUS = 2.1
 const CHICKEN_STARTLE_COOLDOWN = 2.4
 const CHICKEN_JUMP_DURATION = 0.78
@@ -119,6 +128,23 @@ export function updateAnimals(animals: THREE.Group[], dt: number, time: number, 
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
     const animation = animal.userData.animation as { legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>; wings?: Array<{ pivot: THREE.Group; side: number }>; tail?: THREE.Group; head?: THREE.Group } | undefined
     if (!ai) continue
+    const proceduralAnimal = animal.userData.proceduralAnimal as ProceduralAnimalHandle | undefined
+    if (proceduralAnimal) {
+      if (ai.wait > 0) ai.wait = Math.max(0, ai.wait - dt)
+      const dx = ai.target.x - proceduralAnimal.position.x
+      const dz = ai.target.y - proceduralAnimal.position.z
+      if (Math.hypot(dx, dz) < 0.55) {
+        ai.wait = 2 + Math.abs(rand(time + animal.id)) * 4
+        ai.target.set(
+          ai.region[0] + Math.abs(rand(time + animal.id * 2)) * (ai.region[1] - ai.region[0]),
+          ai.region[2] + Math.abs(rand(time + animal.id * 3)) * (ai.region[3] - ai.region[2]),
+        )
+      }
+      if (ai.wait > 0) proceduralAnimal.stop()
+      else proceduralAnimal.moveTo(new THREE.Vector3(ai.target.x, 0, ai.target.y), { speed: proceduralAnimal.gears.walk ?? ai.speed })
+      proceduralAnimal.update(dt)
+      continue
+    }
     const isChicken = animal.userData.species === 'chicken'
     const isSheep = animal.userData.species === 'sheep'
     ai.startleCooldown = Math.max(0, ai.startleCooldown - dt)

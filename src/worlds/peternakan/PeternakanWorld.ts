@@ -10,7 +10,7 @@ import { createChicken } from './animals/Chicken'
 import { createDuck } from './animals/Duck'
 import { createGoose } from './animals/Goose'
 import { createHorse } from './animals/Horse'
-import { createGuardDog } from './animals/GuardDog'
+import { createGuardDog, createGuardDogPlaceholder } from './animals/GuardDog'
 import { createBarnCat } from './animals/BarnCat'
 import { createFarmer } from './characters/Farmer'
 import { createFemaleVillager } from './characters/female-villager'
@@ -70,16 +70,44 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     scene.add(goose)
     animals.push(goose)
   }
-  const horse = createHorse()
-  horse.position.set(-25, 0, -18)
-  horse.userData.species = 'horse'
-  registerAnimal(horse, [-32, -22, -24, -12], 0.72, false, 70)
-  scene.add(horse); animals.push(horse)
-  const dog = createGuardDog(71)
-  dog.position.set(-8, 0, 7)
-  dog.userData.species = 'dog'
-  registerAnimal(dog, [-12, 1, 3, 12], 1.15, false, 71)
-  scene.add(dog); animals.push(dog)
+  const horseSeed = Math.floor(Math.random() * 1_000_000)
+  void createHorse(horseSeed).then((horse) => {
+    if (scene.userData.disposed) {
+      (horse.userData.dispose as (() => void) | undefined)?.()
+      return
+    }
+    horse.position.set(27, 0, 0)
+    horse.userData.species = 'horse'
+    registerAnimal(horse, [25, 33, -6, 6], 0.72, false, horseSeed)
+    scene.add(horse)
+    animals.push(horse)
+  }).catch((error: unknown) => console.error('Could not build procedural horse.', error))
+  const dogPlaceholder = createGuardDogPlaceholder()
+  dogPlaceholder.position.set(-5, 0, 6)
+  dogPlaceholder.userData.species = 'dog'
+  registerAnimal(dogPlaceholder, [-9, 0, 2, 10], 1.15, false, 71)
+  scene.add(dogPlaceholder)
+  animals.push(dogPlaceholder)
+  void createGuardDog(71).then((dog) => {
+    if (scene.userData.disposed) {
+      (dog.userData.dispose as (() => void) | undefined)?.()
+      return
+    }
+    dog.position.copy(dogPlaceholder.position)
+    dog.userData.species = 'dog'
+    registerAnimal(dog, [-9, 0, 2, 10], 1.15, false, 71)
+    const placeholderIndex = animals.indexOf(dogPlaceholder)
+    if (placeholderIndex >= 0) animals[placeholderIndex] = dog
+    scene.remove(dogPlaceholder)
+    scene.add(dog)
+    dogPlaceholder.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose()
+        const materials = Array.isArray(object.material) ? object.material : [object.material]
+        materials.forEach((material) => material.dispose())
+      }
+    })
+  }).catch((error: unknown) => console.error('Could not build procedural Shepherd dog.', error))
   const cat = createBarnCat()
   cat.position.set(-15, 0, -2)
   cat.userData.species = 'cat'
