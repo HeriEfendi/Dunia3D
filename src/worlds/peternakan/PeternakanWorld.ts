@@ -75,7 +75,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   horse.userData.species = 'horse'
   registerAnimal(horse, [-32, -22, -24, -12], 0.72, false, 70)
   scene.add(horse); animals.push(horse)
-  const dog = createGuardDog()
+  const dog = createGuardDog(71)
   dog.position.set(-8, 0, 7)
   dog.userData.species = 'dog'
   registerAnimal(dog, [-12, 1, 3, 12], 1.15, false, 71)

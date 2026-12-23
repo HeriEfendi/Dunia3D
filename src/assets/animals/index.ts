@@ -2,6 +2,7 @@ export * from './common'
 export * from './coat'
 export * from './fleece'
 export * from './avian'
+export { createShepherdDog } from './dog'
 export {
   ANIMAL_CLIP_PRESETS,
   createAnimalClipController,

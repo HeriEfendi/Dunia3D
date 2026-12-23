@@ -1,5 +1,6 @@
 node_modules/
 dist/
+vendor/procedural-animals/
 .DS_Store
 *.log
 data master/

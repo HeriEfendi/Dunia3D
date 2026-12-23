@@ -23,6 +23,7 @@
 - [x] Batasi sapi dan domba yang makan maksimal empat sekaligus dengan antrean FIFO
 - [x] Tambahkan bebek dan angsa di area kolam dengan builder avian dan animasi bersama
 - [x] Tambahkan kuda, anjing penjaga, kucing lumbung, serta jalan keluar menuju kota dan hutan
+- [x] Ganti anjing penjaga berbentuk domba dengan Shepherd procedural Three.js tanpa GLB
 - [ ] Verifikasi build dan kontrol lintas ukuran layar
 - [ ] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi
 
