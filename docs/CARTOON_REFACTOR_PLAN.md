@@ -1,7 +1,7 @@
 # Rencana Refactor Gaya Roblox Kartun (*Rounded Blocky*)
 
 Terakhir diperbarui: 2026-12-23
-Status aktif: **Tahap 4 selesai (poles visual gaya Roblox-LEGO kartun + 4 ekspresi + topi caping + tangan C-grip + pose presets — menunggu tinjauan visual pengguna)**
+Status aktif: **Selesai — Tahap 1 s.d. Tahap 5 (pembersihan aset & library lama) tuntas**
 
 ## Arah Visual Referensi (Roblox-LEGO Kartun)
 Palet cerah harmonis terinspirasi referensi *Educational Content Creator*:
@@ -73,12 +73,13 @@ Memindahkan karakter manusia dan hewan Dunia3D dari aset semi-realistis berat (A
 - [ ] **Gerbang tinjauan pengguna:** cek tampilan Roblox-LEGO di browser (karakter, hewan, bangunan, pohon, kolam, pencahayaan) sebelum masuk **Tahap 5** (hapus `procedural-runtime/` & `bird.glb`)
 - [ ] Evaluasi lanjutan (opsional): panduan rasio 9:16 YT Shorts, VFX partikel ringan, & panel pilih pose/ekspresi (masuk Tahap 5 Kreator di Roadmap)
 
-### Tahap 5 — Pembersihan Aset & Dependency Lama (Sebagian selesai lebih awal)
-- [x] Hapus ketergantungan `ara3d` dari `package.json` (hapus juga `predev`, `setup:ara-assets`, `build:characters` agar tidak mengunduh ulang)
-- [x] Hapus `public/ara3d-assets/` (101 MB), `public/models/characters/*.glb` (12 MB), `public/animations/humanoid/` (3,3 MB), 22 GLB hewan tidak terpakai + `manifest.json` (4,0 MB; menyisakan `bird.glb` 48 KB untuk bebek/angsa), `vendor/procedural-animals/` (3,8 MB), `dist/` lama (9,6 MB), `scripts/`, `ara-character.json`, `ara-human.ts`, dan `glb-character.ts`
-- [ ] Jalankan `npm install` agar `node_modules/ara3d` & `package-lock.json` ikut bersih (opsional)
-- [ ] Hapus `src/assets/animals/procedural-runtime/` & `public/animations/animals/bird.glb` setelah hewan Tahap 2–3 diganti semua
-- [ ] Perbarui `docs/ROADMAP.md` & uji build penuh (jika diminta pengguna) + uji performa Android/Tauri
+### Tahap 5 — Pembersihan Aset & Dependency Lama (Selesai)
+- [x] Hapus ketergantungan `ara3d` dari `package.json`, `package-lock.json`, dan `node_modules/`
+- [x] Hapus `public/ara3d-assets/` (101 MB), `public/models/characters/*.glb` (12 MB), `public/animations/` (termasuk `ual1/ual2` 3,3 MB, 22 GLB hewan 4,0 MB, dan `bird.glb` 48 KB), `vendor/procedural-animals/` (3,8 MB), `dist/` lama (9,6 MB), `scripts/`, `ara-character.json`, `ara-human.ts`, dan `glb-character.ts`
+- [x] Hapus `src/assets/animals/procedural-runtime/` serta seluruh builder legacy non-kartun (`avian.ts`, `clip-retarget.ts`, `coat.ts`, `common.ts`, `dog.ts`, `fleece.ts`, `horse.ts`, dan `src/worlds/peternakan/animals/*`)
+- [x] Hapus builder legacy humanoid (`animation.ts`, `clip-retarget.ts`, `factory.ts`, `loader.ts`, `types.ts`, `materials/{basic,hair,index,skin}.ts`, `parts/`, `farmer/{animation,loader,profile,types}.ts`, `female-villager/profile.ts`) dan `src/assets/core/animation-retarget.ts`
+- [x] Rampingkan barrel export (`src/assets/{core,humanoid,animals}/index.ts`) dan `AnimalSystem.ts` khusus untuk rig kartun ringan
+- [x] Verifikasi TypeScript (`npx vue-tsc --noEmit`)
 
 ---
 

@@ -1,9 +1,7 @@
 import * as THREE from 'three'
 import { makeCanvasTexture, makeLinearCanvasTexture } from '../../core/canvas'
 import { seededNoise } from '../../core/noise'
-import type { FabricKind } from '../types'
-
-export type { FabricKind }
+export type FabricKind = 'plaid' | 'denim' | 'straw' | 'plain'
 type FabricMaps = { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture }
 const cache = new Map<string, FabricMaps>()
 
