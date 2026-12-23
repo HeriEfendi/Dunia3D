@@ -24,7 +24,8 @@ import { createFarmer } from './characters/Farmer'
 import { createFemaleVillager } from './characters/female-villager'
 import { createTree } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
-import { registerAnimal } from '../../engine/systems/AnimalSystem'
+import { registerAnimal, type AnimalRuntimeData } from '../../engine/systems/AnimalSystem'
+import { ChunkStreamer } from '../../engine/systems/ChunkSystem'
 import { PETERNAKAN_ENTITIES, PETERNAKAN_STATIC_OBSTACLES } from './manifest'
 
 const syncAssetBuilders: Record<string, (entity: WorldEntity) => THREE.Object3D> = {
@@ -49,6 +50,11 @@ const syncAssetBuilders: Record<string, (entity: WorldEntity) => THREE.Object3D>
   'animal.cartoon.rabbit': (e) => createCartoonRabbit(e.seed ?? 0),
 }
 
+interface EntityObstacleEntry {
+  boxes: Array<[number, number, number, number]>
+  circles: Array<[number, number, number]>
+}
+
 function applyTransform(object: THREE.Object3D, entity: WorldEntity): void {
   object.position.set(...entity.position)
   if (entity.rotationY !== undefined) object.rotation.y = entity.rotationY
@@ -57,9 +63,48 @@ function applyTransform(object: THREE.Object3D, entity: WorldEntity): void {
   if (entity.chunkId) object.userData.chunkId = entity.chunkId
 }
 
+function rebuildObstacles(scene: THREE.Scene, colliderMap: Map<string, EntityObstacleEntry>): void {
+  const boxes = [...PETERNAKAN_STATIC_OBSTACLES.boxes]
+  const circles = [...PETERNAKAN_STATIC_OBSTACLES.circles]
+  for (const entry of colliderMap.values()) {
+    boxes.push(...entry.boxes)
+    circles.push(...entry.circles)
+  }
+  scene.userData.obstacles = { boxes, circles }
+}
+
+function recordEntityCollider(entity: WorldEntity, colliderMap: Map<string, EntityObstacleEntry>): void {
+  const col = entity.data?.collider
+  if (!col) {
+    colliderMap.delete(entity.id)
+    return
+  }
+  if (col.kind === 'circle') {
+    colliderMap.set(entity.id, { boxes: [], circles: [[entity.position[0], entity.position[2], col.radius]] })
+  } else {
+    const { halfW, halfD } = col
+    colliderMap.set(entity.id, {
+      boxes: [[
+        entity.position[0] - halfW,
+        entity.position[2] - halfD,
+        entity.position[0] + halfW,
+        entity.position[2] + halfD,
+      ]],
+      circles: [],
+    })
+  }
+}
+
+export interface WorldEntityOps {
+  spawn: (entity: WorldEntity) => THREE.Object3D | null
+  updateTransform: (entity: WorldEntity) => boolean
+  remove: (entityId: string) => boolean
+  getObject: (entityId: string) => THREE.Object3D | undefined
+}
+
 /**
  * Builds the Peternakan scene strictly from serializable WorldEntity records.
- * Derived obstacles stay in sync with actual entity coordinates.
+ * Exposes `scene.userData.entityOps` so Builder Mode can add/move/rotate/remove live.
  */
 export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, project?: WorldProject): void {
   scene.background = new THREE.Color('#7ec8f8')
@@ -79,10 +124,102 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
 
   const entities = project?.entities.length ? project.entities : PETERNAKAN_ENTITIES
   const entityIndex = new Map<string, THREE.Object3D>()
+  const colliderMap = new Map<string, EntityObstacleEntry>()
   const animals: THREE.Group[] = []
   const npcs: THREE.Group[] = []
-  const boxes = [...PETERNAKAN_STATIC_OBSTACLES.boxes]
-  const circles = [...PETERNAKAN_STATIC_OBSTACLES.circles]
+
+  const spawn = (entity: WorldEntity): THREE.Object3D | null => {
+    if (entityIndex.has(entity.id)) return entityIndex.get(entity.id) ?? null
+    const builder = syncAssetBuilders[entity.asset]
+    if (!builder) return null
+    const object = builder(entity)
+    applyTransform(object, entity)
+    if (entity.asset === 'building.windmill' && object.userData.animation?.blades) {
+      scene.userData.windmillBlades = object.userData.animation.blades
+    }
+    recordEntityCollider(entity, colliderMap)
+    if (entity.type === 'animal' && object instanceof THREE.Group) {
+      if (entity.data?.waterArea) object.userData.waterArea = entity.data.waterArea
+      if (entity.data?.baseY !== undefined) object.userData.baseY = entity.data.baseY
+      const region = entity.data?.region ?? [
+        entity.position[0] - 6,
+        entity.position[0] + 6,
+        entity.position[2] - 6,
+        entity.position[2] + 6,
+      ]
+      registerAnimal(object, region, entity.data?.speed ?? 0.9, entity.data?.hop ?? false, entity.seed ?? 1)
+      animals.push(object)
+    }
+    scene.add(object)
+    entityIndex.set(entity.id, object)
+    rebuildObstacles(scene, colliderMap)
+    return object
+  }
+
+  const updateTransform = (entity: WorldEntity): boolean => {
+    const object = entityIndex.get(entity.id)
+    if (!object) return false
+    applyTransform(object, entity)
+    recordEntityCollider(entity, colliderMap)
+    if (entity.type === 'animal') {
+      const ai = object.userData.animalAI as AnimalRuntimeData | undefined
+      if (ai) {
+        if (entity.data?.region) ai.region = [...entity.data.region] as [number, number, number, number]
+        ai.target.set(entity.position[0], entity.position[2])
+      }
+      if (entity.data?.waterArea) object.userData.waterArea = entity.data.waterArea
+      else delete object.userData.waterArea
+    }
+    rebuildObstacles(scene, colliderMap)
+    return true
+  }
+
+  const remove = (entityId: string): boolean => {
+    const object = entityIndex.get(entityId)
+    if (!object) return false
+    if (object.userData.animation?.blades && scene.userData.windmillBlades === object.userData.animation.blades) {
+      delete scene.userData.windmillBlades
+    }
+    scene.remove(object)
+    entityIndex.delete(entityId)
+    colliderMap.delete(entityId)
+    const aIdx = animals.indexOf(object as THREE.Group)
+    if (aIdx >= 0) animals.splice(aIdx, 1)
+    const nIdx = npcs.indexOf(object as THREE.Group)
+    if (nIdx >= 0) npcs.splice(nIdx, 1)
+    ;(object.userData.dispose as (() => void) | undefined)?.()
+    rebuildObstacles(scene, colliderMap)
+    return true
+  }
+
+  const chunkStreamer = new ChunkStreamer(
+    entities.filter((e) => e.type !== 'npc'),
+    {
+      loadEntity: (entity) => { spawn(entity) },
+      unloadEntity: (entityId) => { remove(entityId) },
+    },
+    { loadRadius: 1, unloadRadius: 2 },
+  )
+
+  scene.userData.chunkStreamer = chunkStreamer
+  scene.userData.entityOps = {
+    spawn: (entity: WorldEntity) => {
+      const obj = spawn(entity)
+      if (obj) chunkStreamer.registerEntity(entity, true)
+      return obj
+    },
+    updateTransform: (entity: WorldEntity) => {
+      const ok = updateTransform(entity)
+      if (ok) chunkStreamer.moveEntity(entity)
+      return ok
+    },
+    remove: (entityId: string) => {
+      const ok = remove(entityId)
+      chunkStreamer.unregisterEntity(entityId)
+      return ok
+    },
+    getObject: (id: string) => entityIndex.get(id),
+  } satisfies WorldEntityOps
 
   const npcEntities = entities.filter((e) => e.type === 'npc')
   const assetTotal = npcEntities.length + 1
@@ -99,39 +236,9 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   reportAssetProgress?.({ loaded: 0, total: assetTotal, label: 'Menyiapkan karakter' })
   const humanProgress = (label: string) => reportAssetProgress?.({ loaded: assetsLoaded, total: assetTotal, label })
 
-  for (const entity of entities) {
-    if (entity.type === 'npc') continue
-    const builder = syncAssetBuilders[entity.asset]
-    if (!builder) continue
-    const object = builder(entity)
-    applyTransform(object, entity)
-
-    if (entity.asset === 'building.windmill' && object.userData.animation?.blades) {
-      scene.userData.windmillBlades = object.userData.animation.blades
-    }
-    if (entity.data?.collider?.kind === 'circle') {
-      circles.push([entity.position[0], entity.position[2], entity.data.collider.radius])
-    } else if (entity.data?.collider?.kind === 'box') {
-      const { halfW, halfD } = entity.data.collider
-      boxes.push([
-        entity.position[0] - halfW,
-        entity.position[2] - halfD,
-        entity.position[0] + halfW,
-        entity.position[2] + halfD,
-      ])
-    }
-
-    if (entity.type === 'animal' && object instanceof THREE.Group) {
-      if (entity.data?.waterArea) object.userData.waterArea = entity.data.waterArea
-      if (entity.data?.baseY !== undefined) object.userData.baseY = entity.data.baseY
-      const region = entity.data?.region ?? [-30, 30, -30, 30]
-      registerAnimal(object, region, entity.data?.speed ?? 0.9, entity.data?.hop ?? false, entity.seed ?? 1)
-      animals.push(object)
-    }
-
-    scene.add(object)
-    entityIndex.set(entity.id, object)
-  }
+  // Initial chunk streaming pass centered at the player spawn position.
+  chunkStreamer.update(player.position.x, player.position.z, true)
+  rebuildObstacles(scene, colliderMap)
 
   for (const npcEntity of npcEntities) {
     void createFemaleVillager((label) => humanProgress(`Warga: ${label}`)).then((villager) => {
@@ -171,7 +278,6 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   scene.userData.animals = animals
   scene.userData.npcs = npcs
   scene.userData.entities = entityIndex
-  scene.userData.obstacles = { boxes, circles }
   scene.userData.dayNight = { sun, hemisphere, lamp }
 
   const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })

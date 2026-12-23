@@ -35,16 +35,16 @@
 - [x] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi (`dunia3d-world` v2, manifest 98 entitas ber-ID stabil, migrasi v1→v2, chunk index 32 m, obstacle turunan)
 
 ## Tahap 2 — Dunia yang bisa dibangun
-- [ ] Pemilihan, penempatan, pemindahan, dan penghapusan objek
-- [ ] Karakter/hewan sebagai entitas bertipe dengan ID stabil
-- [ ] Simpan/muat perubahan dunia dan titik lokasi
-- [ ] Impor/ekspor proyek
+- [x] Pemilihan, penempatan, pemindahan, rotasi, dan penghapusan objek (Builder Mode + katalog 19 aset + ring seleksi + sinkron kolisi live)
+- [x] Karakter/hewan sebagai entitas bertipe dengan ID stabil (`dunia3d-world` v2, `createEntityId`, `scene.userData.entityOps`)
+- [x] Simpan/muat perubahan dunia dan titik lokasi (Dexie + tambah/hapus titik lokasi kustom)
+- [x] Impor/ekspor proyek JSON berversi (`serializeWorldProject` / `parseWorldProjectJson` dengan validasi & migrasi otomatis)
 
 ## Tahap 3 — Dunia ekspansif
-- [ ] Skema chunk dan indeks entitas
-- [ ] Streaming chunk sekitar pemain/lokasi
-- [ ] Persistensi perubahan chunk dan migrasi format
-- [ ] Pengujian performa pada perangkat target
+- [x] Skema chunk dan indeks entitas (`WorldChunk` berversi, `WORLD_CHUNK_SIZE = 32` m, `ChunkStreamer`)
+- [x] Streaming chunk sekitar pemain/lokasi (load radius `1`, unload radius `2` dengan hysteresis, `O(1)` saat tetap di chunk yang sama)
+- [x] Persistensi perubahan chunk dan migrasi format (Dexie v2 tabel `chunks` + increment `version` per chunk berubah + migrasi otomatis `v1 → v2`)
+- [ ] Pengujian performa pada perangkat target (HP Android via Tauri 2)
 
 ## Tahap 4 — Konten berbantuan AI
 - [ ] CLI untuk validasi, inspeksi, dan perubahan proyek

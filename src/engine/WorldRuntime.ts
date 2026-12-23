@@ -1,10 +1,26 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { WorldLocation, WorldProject } from '../domain/project'
+import type { WorldEntity, WorldLocation, WorldProject } from '../domain/project'
 import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { resolveWorldCollision, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
+import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
+
+export type RuntimeMode = 'explore' | 'build'
+
+export interface BuildCallbacks {
+  onSelect?: (entityId: string | null) => void
+  onPlace?: (point: [number, number, number]) => void
+  onMove?: (entityId: string, point: [number, number, number]) => void
+}
+
+interface EntityOpsLike {
+  spawn: (entity: WorldEntity) => THREE.Object3D | null
+  updateTransform: (entity: WorldEntity) => boolean
+  remove: (entityId: string) => boolean
+  getObject: (entityId: string) => THREE.Object3D | undefined
+}
 
 export interface WorldAssetProgress {
   loaded: number
@@ -26,6 +42,11 @@ export class WorldRuntime {
   private movePath: THREE.Vector3[] = []
   private currentTime = 15
   private characterRequest = 0
+  private mode: RuntimeMode = 'explore'
+  private armedAsset: string | null = null
+  private selectedEntityId: string | null = null
+  private buildCallbacks: BuildCallbacks = {}
+  private readonly selectionRing: THREE.Mesh
   activeCharacterId = 'farmer'
   private readonly touchInput = new THREE.Vector2()
   private pointerDown: [number, number, number] | null = null
@@ -39,6 +60,7 @@ export class WorldRuntime {
   private readonly oldPlayerPosition = new THREE.Vector3()
   private readonly targetGoal = new THREE.Vector3()
   private frameCounter = 0
+  private onChunkStats?: (stats: ChunkStreamStats) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
@@ -68,10 +90,19 @@ export class WorldRuntime {
     this.controls.maxPolarAngle = Math.PI / 2.03
     this.controls.target.set(0, 1.5, 0)
     this.scene.userData.reportAssetProgress = onAssetProgress
+    const ringGeo = new THREE.RingGeometry(0.9, 1.18, 28)
+    ringGeo.rotateX(-Math.PI / 2)
+    this.selectionRing = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshBasicMaterial({ color: 0xf1c40f, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
+    )
+    this.selectionRing.visible = false
+    this.selectionRing.position.y = 0.06
+    this.scene.add(this.selectionRing)
+    this.player.position.set(0, 0, 5)
     buildWorld(this.scene, this.player, project)
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)
-    this.player.position.set(0, 0, 5)
     this.scene.add(this.player)
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
@@ -84,10 +115,25 @@ export class WorldRuntime {
   teleport(location: WorldLocation): void {
     this.movePath = []
     this.player.position.set(location.position[0], 0, location.position[2] + 3)
+    const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
+    if (streamer?.update(this.player.position.x, this.player.position.z)) {
+      this.onChunkStats?.(streamer.getStats())
+    }
     this.target.set(location.position[0], 1.2, location.position[2])
     this.camera.position.set(location.position[0] + 14, 12, location.position[2] + 18)
     this.controls.target.copy(this.target)
     this.controls.update()
+  }
+
+  setChunkStatsCallback(cb: (stats: ChunkStreamStats) => void): void {
+    this.onChunkStats = cb
+    const stats = this.getChunkStats()
+    if (stats) cb(stats)
+  }
+
+  getChunkStats(): ChunkStreamStats | null {
+    const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
+    return streamer ? streamer.getStats() : null
   }
 
   setTime(hour: number): void {
@@ -98,6 +144,85 @@ export class WorldRuntime {
   }
 
   get timeOfDay(): number { return this.currentTime }
+
+  get timeOfDay(): number { return this.currentTime }
+
+  getPlayerPosition(): [number, number, number] {
+    return [
+      Number(this.player.position.x.toFixed(1)),
+      0,
+      Number(this.player.position.z.toFixed(1)),
+    ]
+  }
+
+  setMode(mode: RuntimeMode): void {
+    this.mode = mode
+    if (mode === 'explore') {
+      this.armedAsset = null
+      this.selectedEntityId = null
+      this.selectionRing.visible = false
+    } else {
+      this.movePath = []
+    }
+  }
+
+  setBuildCallbacks(callbacks: BuildCallbacks): void {
+    this.buildCallbacks = callbacks
+  }
+
+  setPlaceAsset(assetId: string | null): void {
+    this.armedAsset = assetId
+    if (assetId) {
+      this.selectedEntityId = null
+      this.selectionRing.visible = false
+    }
+  }
+
+  selectEntity(entityId: string | null): void {
+    this.selectedEntityId = entityId
+    this.syncSelectionRing()
+  }
+
+  spawnEntity(entity: WorldEntity): boolean {
+    const ops = this.scene.userData.entityOps as EntityOpsLike | undefined
+    return Boolean(ops?.spawn(entity))
+  }
+
+  updateEntityTransform(entity: WorldEntity): boolean {
+    const ops = this.scene.userData.entityOps as EntityOpsLike | undefined
+    const ok = Boolean(ops?.updateTransform(entity))
+    if (ok && entity.id === this.selectedEntityId) this.syncSelectionRing()
+    return ok
+  }
+
+  removeEntity(entityId: string): boolean {
+    const ops = this.scene.userData.entityOps as EntityOpsLike | undefined
+    const ok = Boolean(ops?.remove(entityId))
+    if (ok && entityId === this.selectedEntityId) {
+      this.selectedEntityId = null
+      this.selectionRing.visible = false
+    }
+    return ok
+  }
+
+  private syncSelectionRing(): void {
+    if (!this.selectedEntityId) {
+      this.selectionRing.visible = false
+      return
+    }
+    const ops = this.scene.userData.entityOps as EntityOpsLike | undefined
+    const obj = ops?.getObject(this.selectedEntityId)
+    if (!obj) {
+      this.selectionRing.visible = false
+      return
+    }
+    const radius = obj.userData.species
+      ? Math.max(0.75, getAnimalCollisionRadius(obj as THREE.Group) + 0.35)
+      : 1.5
+    this.selectionRing.visible = true
+    this.selectionRing.position.set(obj.position.x, Math.max(0.06, obj.position.y + 0.08), obj.position.z)
+    this.selectionRing.scale.setScalar(radius)
+  }
 
   setMoveInput(x: number, y: number): void { this.touchInput.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1)) }
 
@@ -204,6 +329,10 @@ export class WorldRuntime {
     }
     this.player.position.x = THREE.MathUtils.clamp(this.player.position.x, -290, 290)
     this.player.position.z = THREE.MathUtils.clamp(this.player.position.z, -290, 290)
+    const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
+    if (streamer && streamer.update(this.player.position.x, this.player.position.z)) {
+      this.onChunkStats?.(streamer.getStats())
+    }
     const farmer = this.player.children[0] as THREE.Group | undefined
     const animation = farmer?.userData.animation as {
       legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>
@@ -249,6 +378,7 @@ export class WorldRuntime {
       })
     }
     if (animals) updateAnimals(animals, dt, elapsed, this.scene.userData.obstacles as WorldObstacles | undefined, this.player.position)
+    if (this.selectionRing.visible) this.syncSelectionRing()
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (blades) blades.rotation.z += dt * 0.9
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
@@ -264,6 +394,53 @@ export class WorldRuntime {
     const rect = this.renderer.domElement.getBoundingClientRect()
     this.pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1)
     this.raycaster.setFromCamera(this.pointer, this.camera)
+
+    if (this.mode === 'build') {
+      if (this.armedAsset) {
+        const point = new THREE.Vector3()
+        if (this.raycaster.ray.intersectPlane(this.groundPlane, point)) {
+          this.buildCallbacks.onPlace?.([
+            Number(THREE.MathUtils.clamp(point.x, -120, 120).toFixed(2)),
+            0,
+            Number(THREE.MathUtils.clamp(point.z, -120, 120).toFixed(2)),
+          ])
+        }
+        return
+      }
+      const ops = this.scene.userData.entityOps as EntityOpsLike | undefined
+      const entitiesMap = this.scene.userData.entities as Map<string, THREE.Object3D> | undefined
+      if (entitiesMap && ops) {
+        const targets = [...entitiesMap.values()]
+        const hits = this.raycaster.intersectObjects(targets, true)
+        for (const hit of hits) {
+          let cursor: THREE.Object3D | null = hit.object
+          while (cursor) {
+            const id = cursor.userData?.entityId
+            if (typeof id === 'string' && entitiesMap.has(id)) {
+              this.selectEntity(id)
+              this.buildCallbacks.onSelect?.(id)
+              return
+            }
+            cursor = cursor.parent
+          }
+        }
+      }
+      if (this.selectedEntityId) {
+        const point = new THREE.Vector3()
+        if (this.raycaster.ray.intersectPlane(this.groundPlane, point)) {
+          this.buildCallbacks.onMove?.(this.selectedEntityId, [
+            Number(THREE.MathUtils.clamp(point.x, -120, 120).toFixed(2)),
+            0,
+            Number(THREE.MathUtils.clamp(point.z, -120, 120).toFixed(2)),
+          ])
+        }
+        return
+      }
+      this.selectEntity(null)
+      this.buildCallbacks.onSelect?.(null)
+      return
+    }
+
     const point = new THREE.Vector3()
     if (this.raycaster.ray.intersectPlane(this.groundPlane, point)) {
       point.x = THREE.MathUtils.clamp(point.x, -290, 290); point.z = THREE.MathUtils.clamp(point.z, -290, 290)

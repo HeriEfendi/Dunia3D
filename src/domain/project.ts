@@ -33,6 +33,8 @@ export interface WorldChunk {
   id: string
   coordinates: [number, number]
   entityIds: string[]
+  version?: number
+  updatedAt?: string
 }
 
 export interface WorldLocation {
@@ -66,20 +68,38 @@ export function getChunkId(cx: number, cz: number): string {
   return `chunk.${cx}.${cz}`
 }
 
-export function buildChunksFromEntities(entities: WorldEntity[], chunkSize = WORLD_CHUNK_SIZE): WorldChunk[] {
+export function buildChunksFromEntities(
+  entities: WorldEntity[],
+  chunkSize = WORLD_CHUNK_SIZE,
+  previousChunks: WorldChunk[] = [],
+): WorldChunk[] {
+  const prevById = new Map(previousChunks.map((chunk) => [chunk.id, chunk]))
   const map = new Map<string, WorldChunk>()
+  const now = new Date().toISOString()
   for (const entity of entities) {
     const [cx, cz] = getChunkCoordinates(entity.position[0], entity.position[2], chunkSize)
     const id = getChunkId(cx, cz)
     entity.chunkId = id
     let chunk = map.get(id)
     if (!chunk) {
-      chunk = { id, coordinates: [cx, cz], entityIds: [] }
+      const prev = prevById.get(id)
+      chunk = { id, coordinates: [cx, cz], entityIds: [], version: prev?.version ?? 1, updatedAt: prev?.updatedAt ?? now }
       map.set(id, chunk)
     }
     chunk.entityIds.push(entity.id)
   }
-  return [...map.values()].sort((a, b) => a.id.localeCompare(b.id))
+  const result = [...map.values()].sort((a, b) => a.id.localeCompare(b.id))
+  for (const chunk of result) {
+    const prev = prevById.get(chunk.id)
+    if (!prev) {
+      chunk.version = 1
+      chunk.updatedAt = now
+    } else if (prev.entityIds.join('|') !== chunk.entityIds.join('|')) {
+      chunk.version = (prev.version ?? 1) + 1
+      chunk.updatedAt = now
+    }
+  }
+  return result
 }
 
 export function validateWorldProject(project: WorldProject): string[] {
@@ -175,4 +195,39 @@ export function migrateWorldProject(raw: unknown, fallbackEntities: WorldEntity[
   }
 
   return undefined
+}
+
+export function createEntityId(prefix: string): string {
+  const short = prefix.split('.').pop() || 'obj'
+  const stamp = Date.now().toString(36).slice(-4)
+  const rand = Math.floor(Math.random() * 46656).toString(36).padStart(3, '0')
+  return `${short}.${stamp}${rand}`
+}
+
+export function serializeWorldProject(project: WorldProject): string {
+  const payload: WorldProject = {
+    ...project,
+    updatedAt: new Date().toISOString(),
+    chunks: buildChunksFromEntities(structuredClone(project.entities)),
+  }
+  return JSON.stringify(payload, null, 2)
+}
+
+export function parseWorldProjectJson(
+  text: string,
+  fallbackEntities: WorldEntity[] = [],
+): { project?: WorldProject; errors: string[] } {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return { errors: ['File JSON tidak valid atau rusak.'] }
+  }
+  const migrated = migrateWorldProject(raw, fallbackEntities)
+  if (!migrated) {
+    return { errors: ['Format proyek tidak dikenali (wajib dunia3d-world v1/v2).'] }
+  }
+  const errors = validateWorldProject(migrated)
+  if (errors.length) return { errors }
+  return { project: migrated, errors: [] }
 }

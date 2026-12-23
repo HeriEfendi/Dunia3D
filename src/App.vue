@@ -1,16 +1,35 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime, type WorldAssetProgress } from './engine/WorldRuntime'
+import { WorldRuntime, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
+import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
+import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
 import { loadProject, saveProject } from './data/database'
-import { createStarterProject, validateWorldProject, type WorldProject } from './domain/project'
+import {
+  buildChunksFromEntities,
+  createEntityId,
+  createStarterProject,
+  parseWorldProjectJson,
+  serializeWorldProject,
+  validateWorldProject,
+  type WorldEntity,
+  type WorldProject,
+} from './domain/project'
 
 const viewport = ref<HTMLElement>()
+const importInput = ref<HTMLInputElement>()
 const project = ref<WorldProject>(createStarterProject(PETERNAKAN_ENTITIES))
 const activeLocation = computed(() => project.value.locations.find((item) => item.id === project.value.activeLocationId) ?? project.value.locations[0]!)
 const saveState = ref('Lokal di perangkat')
 const showLocations = ref(false)
+const mode = ref<RuntimeMode>('explore')
+const armedAsset = ref<string | null>(null)
+const selectedEntityId = ref<string | null>(null)
+const catalogFilter = ref<'all' | 'animal' | 'plant' | 'building'>('all')
+const newLocationName = ref('')
+const buildMessage = ref('')
+const chunkStats = ref<ChunkStreamStats | null>(null)
 const worldTime = ref(15)
 const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
@@ -22,16 +41,212 @@ const loadingLabel = ref('Menyiapkan dunia')
 const loadingFailures = ref(0)
 let world: WorldRuntime | undefined
 
+const selectedEntity = computed(() =>
+  selectedEntityId.value ? project.value.entities.find((item) => item.id === selectedEntityId.value) ?? null : null,
+)
+const filteredCatalog = computed(() =>
+  catalogFilter.value === 'all'
+    ? PETERNAKAN_CATALOG
+    : PETERNAKAN_CATALOG.filter((item) => item.category === catalogFilter.value),
+)
+const armedAssetLabel = computed(() =>
+  armedAsset.value ? findCatalogAsset(armedAsset.value)?.label ?? armedAsset.value : '',
+)
+
+function mountWorld(): void {
+  if (!viewport.value) return
+  world?.dispose()
+  world = new WorldRuntime(viewport.value, buildPeternakanWorld, updateAssetProgress, project.value)
+  world.setBuildCallbacks({
+    onSelect: (id) => {
+      selectedEntityId.value = id
+      buildMessage.value = id ? `Terpilih: ${id}` : ''
+    },
+    onPlace: (point) => placeEntityAt(point),
+    onMove: (id, point) => moveEntityTo(id, point),
+  })
+  world.setMode(mode.value)
+  world.setPlaceAsset(armedAsset.value)
+  world.setChunkStatsCallback((stats) => { chunkStats.value = stats })
+  world.setTime(worldTime.value)
+  world.teleport(activeLocation.value)
+  chunkStats.value = world.getChunkStats()
+}
+
 onMounted(async () => {
   if (!viewport.value) return
   try {
     const saved = await loadProject(project.value.id, PETERNAKAN_ENTITIES)
     if (saved && validateWorldProject(saved).length === 0) project.value = saved
   } catch { saveState.value = 'Penyimpanan belum tersedia' }
-  world = new WorldRuntime(viewport.value, buildPeternakanWorld, updateAssetProgress, project.value)
-  world.teleport(activeLocation.value)
+  mountWorld()
 })
 onBeforeUnmount(() => world?.dispose())
+
+function markDirty(): void {
+  project.value.chunks = buildChunksFromEntities(project.value.entities, undefined, project.value.chunks)
+  saveState.value = 'Belum disimpan'
+  if (world) chunkStats.value = world.getChunkStats()
+}
+
+function setMode(next: RuntimeMode): void {
+  mode.value = next
+  if (next === 'explore') {
+    armedAsset.value = null
+    selectedEntityId.value = null
+    buildMessage.value = ''
+  }
+  world?.setMode(next)
+}
+
+function togglePlaceAsset(assetId: string): void {
+  const next = armedAsset.value === assetId ? null : assetId
+  armedAsset.value = next
+  selectedEntityId.value = null
+  world?.setPlaceAsset(next)
+  buildMessage.value = next ? `Klik tanah untuk menaruh ${findCatalogAsset(next)?.label ?? next}` : ''
+}
+
+function placeEntityAt(point: [number, number, number]): void {
+  if (!armedAsset.value || !world) return
+  const def = findCatalogAsset(armedAsset.value)
+  if (!def) return
+  const seed = Math.floor(Math.random() * 10_000)
+  const entity: WorldEntity = {
+    id: createEntityId(def.asset),
+    type: def.type,
+    asset: def.asset,
+    position: point,
+    scale: def.defaultScale,
+    variant: seed % 6,
+    seed,
+    data: def.defaultData
+      ? {
+          ...structuredClone(def.defaultData),
+          ...(def.type === 'animal' ? { region: [point[0] - 6, point[0] + 6, point[2] - 6, point[2] + 6] as [number, number, number, number] } : {}),
+        }
+      : undefined,
+  }
+  project.value.entities.push(entity)
+  markDirty()
+  world.spawnEntity(entity)
+  world.selectEntity(entity.id)
+  selectedEntityId.value = entity.id
+  armedAsset.value = null
+  world.setPlaceAsset(null)
+  buildMessage.value = `${def.label} ditambahkan (${entity.id})`
+}
+
+function moveEntityTo(id: string, point: [number, number, number]): void {
+  const entity = project.value.entities.find((item) => item.id === id)
+  if (!entity || !world) return
+  const baseY = entity.data?.baseY ?? 0
+  entity.position = [point[0], baseY, point[2]]
+  if (entity.type === 'animal') {
+    entity.data = {
+      ...entity.data,
+      region: [point[0] - 6, point[0] + 6, point[2] - 6, point[2] + 6],
+    }
+    if (entity.data.waterArea) {
+      const { x, z, radius } = entity.data.waterArea
+      if (Math.hypot(point[0] - x, point[2] - z) > radius) delete entity.data.waterArea
+    }
+  }
+  markDirty()
+  world.updateEntityTransform(entity)
+  buildMessage.value = `Dipindah ke ${point[0]}, ${point[2]}`
+}
+
+function rotateSelected(deltaDeg: number): void {
+  const entity = selectedEntity.value
+  if (!entity || !world) return
+  entity.rotationY = Number(((entity.rotationY ?? 0) + (deltaDeg * Math.PI) / 180).toFixed(4))
+  markDirty()
+  world.updateEntityTransform(entity)
+}
+
+function deleteSelected(): void {
+  const entity = selectedEntity.value
+  if (!entity || !world) return
+  const idx = project.value.entities.findIndex((item) => item.id === entity.id)
+  if (idx >= 0) project.value.entities.splice(idx, 1)
+  world.removeEntity(entity.id)
+  selectedEntityId.value = null
+  markDirty()
+  buildMessage.value = `Dihapus: ${entity.id}`
+}
+
+function clearSelection(): void {
+  selectedEntityId.value = null
+  armedAsset.value = null
+  world?.setPlaceAsset(null)
+  world?.selectEntity(null)
+  buildMessage.value = ''
+}
+
+function addLocationAtPlayer(): void {
+  if (!world) return
+  const name = newLocationName.value.trim() || `Lokasi ${project.value.locations.length + 1}`
+  const pos = world.getPlayerPosition()
+  const id = createEntityId('loc')
+  project.value.locations.push({
+    id,
+    name,
+    description: `Titik tersimpan (${pos[0]}, ${pos[2]})`,
+    position: pos,
+  })
+  project.value.activeLocationId = id
+  newLocationName.value = ''
+  saveState.value = 'Belum disimpan'
+  buildMessage.value = `Lokasi '${name}' ditambahkan`
+}
+
+function removeLocation(id: string): void {
+  if (project.value.locations.length <= 1) return
+  const idx = project.value.locations.findIndex((item) => item.id === id)
+  if (idx < 0) return
+  project.value.locations.splice(idx, 1)
+  if (project.value.activeLocationId === id) {
+    project.value.activeLocationId = project.value.locations[0]!.id
+  }
+  saveState.value = 'Belum disimpan'
+}
+
+function exportJson(): void {
+  const json = serializeWorldProject(project.value)
+  const blob = new Blob([json], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${project.value.id}.dunia3d.json`
+  link.click()
+  URL.revokeObjectURL(url)
+  buildMessage.value = 'Proyek diekspor ke JSON'
+}
+
+function triggerImport(): void {
+  importInput.value?.click()
+}
+
+async function onImportFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const text = await file.text()
+  const { project: parsed, errors } = parseWorldProjectJson(text, PETERNAKAN_ENTITIES)
+  if (!parsed) {
+    buildMessage.value = `Impor gagal: ${errors[0] ?? 'Format tidak valid'}`
+    return
+  }
+  project.value = parsed
+  selectedEntityId.value = null
+  armedAsset.value = null
+  loadingVisible.value = true
+  mountWorld()
+  await save()
+  buildMessage.value = `Impor OK: ${parsed.entities.length} entitas`
+}
 
 function travel(id: string): void {
   const location = project.value.locations.find((item) => item.id === id)
@@ -96,8 +311,11 @@ function releaseJoystick(): void { joystickTransform.value = 'translate(0px, 0px
 
 async function save(): Promise<void> {
   saveState.value = 'Menyimpan…'
-  try { await saveProject(project.value); saveState.value = 'Tersimpan di perangkat' }
-  catch { saveState.value = 'Gagal menyimpan' }
+  try {
+    project.value.chunks = buildChunksFromEntities(project.value.entities, undefined, project.value.chunks)
+    await saveProject(project.value)
+    saveState.value = 'Tersimpan di perangkat'
+  } catch { saveState.value = 'Gagal menyimpan' }
 }
 </script>
 
@@ -111,29 +329,88 @@ async function save(): Promise<void> {
 
     <section class="workspace">
       <aside class="sidebar">
-        <div class="sidebar-head"><div><span class="eyebrow">JELAJAHI</span><h1>Dunia terbuka</h1></div><button class="icon-button" aria-label="Opsi dunia">···</button></div>
-        <div class="location-card"><div class="location-preview"><span>✦</span><span>WORLD / 01</span></div><div class="location-info"><span class="eyebrow">LOKASI SEKARANG</span><h2>{{ activeLocation.name }}</h2><p>{{ activeLocation.description }}</p></div></div>
-        <button class="travel-trigger" @click="showLocations = !showLocations"><span class="pin-icon">⌖</span><span><strong>Pindah lokasi</strong><small>Pilih tempat di dunia</small></span><span class="chevron">{{ showLocations ? '⌃' : '⌄' }}</span></button>
-        <div v-if="showLocations" class="location-list"><button v-for="location in project.locations" :key="location.id" class="location-option" :class="{ selected: activeLocation.id === location.id }" @click="travel(location.id)"><span class="location-dot"></span><span><strong>{{ location.name }}</strong><small>{{ location.description }}</small></span><span v-if="activeLocation.id === location.id" class="check">✓</span></button></div>
+        <div class="sidebar-head"><div><span class="eyebrow">{{ mode === 'build' ? 'BANGUN DUNIA' : 'JELAJAHI' }}</span><h1>{{ mode === 'build' ? 'Builder Mode' : 'Dunia terbuka' }}</h1></div></div>
+
+        <template v-if="mode === 'explore'">
+          <div class="location-card"><div class="location-preview"><span>✦</span><span>WORLD / 01</span></div><div class="location-info"><span class="eyebrow">LOKASI SEKARANG</span><h2>{{ activeLocation.name }}</h2><p>{{ activeLocation.description }}</p></div></div>
+          <button class="travel-trigger" @click="showLocations = !showLocations"><span class="pin-icon">⌖</span><span><strong>Pindah lokasi</strong><small>Pilih tempat di dunia</small></span><span class="chevron">{{ showLocations ? '⌃' : '⌄' }}</span></button>
+          <div v-if="showLocations" class="location-list">
+            <div v-for="location in project.locations" :key="location.id" class="location-row">
+              <button class="location-option" :class="{ selected: activeLocation.id === location.id }" @click="travel(location.id)"><span class="location-dot"></span><span><strong>{{ location.name }}</strong><small>{{ location.description }}</small></span><span v-if="activeLocation.id === location.id" class="check">✓</span></button>
+              <button v-if="project.locations.length > 1" class="location-remove" title="Hapus lokasi" @click="removeLocation(location.id)">×</button>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="builder-panel">
+            <div class="builder-tabs">
+              <button :class="{ active: catalogFilter === 'all' }" @click="catalogFilter = 'all'">Semua</button>
+              <button :class="{ active: catalogFilter === 'animal' }" @click="catalogFilter = 'animal'">Hewan</button>
+              <button :class="{ active: catalogFilter === 'plant' }" @click="catalogFilter = 'plant'">Pohon</button>
+              <button :class="{ active: catalogFilter === 'building' }" @click="catalogFilter = 'building'">Bangun</button>
+            </div>
+            <div class="catalog-grid">
+              <button
+                v-for="item in filteredCatalog"
+                :key="item.asset"
+                class="catalog-item"
+                :class="{ armed: armedAsset === item.asset }"
+                @click="togglePlaceAsset(item.asset)"
+              >{{ item.label }}</button>
+            </div>
+
+            <div v-if="selectedEntity" class="inspector-card">
+              <div class="inspector-head"><span class="eyebrow">TERPILIH</span><strong>{{ selectedEntity.id }}</strong></div>
+              <small>{{ selectedEntity.asset }} · ({{ selectedEntity.position[0] }}, {{ selectedEntity.position[2] }})</small>
+              <div class="inspector-actions">
+                <button title="Putar kiri" @click="rotateSelected(-45)">↺ 45°</button>
+                <button title="Putar kanan" @click="rotateSelected(45)">↻ 45°</button>
+                <button @click="clearSelection">Batal</button>
+                <button class="danger" @click="deleteSelected">Hapus</button>
+              </div>
+            </div>
+
+            <div class="builder-section">
+              <span class="eyebrow">TITIK LOKASI</span>
+              <div class="inline-form">
+                <input v-model="newLocationName" type="text" placeholder="Nama lokasi baru" @keyup.enter="addLocationAtPlayer" />
+                <button @click="addLocationAtPlayer">＋</button>
+              </div>
+            </div>
+
+            <div class="builder-section">
+              <span class="eyebrow">PROYEK JSON</span>
+              <div class="io-actions">
+                <button @click="exportJson">Ekspor JSON</button>
+                <button @click="triggerImport">Impor JSON</button>
+                <input ref="importInput" type="file" accept=".json,application/json" hidden @change="onImportFile" />
+              </div>
+            </div>
+            <p v-if="buildMessage" class="build-msg">{{ buildMessage }}</p>
+          </div>
+        </template>
+
         <div class="sidebar-divider"></div>
         <div class="sidebar-head section-title"><div><span class="eyebrow">RUANG KERJA</span><h2>Mode</h2></div></div>
-        <button class="mode-item active"><span class="mode-icon">◉</span><span><strong>Jelajahi</strong><small>Berjalan di dunia</small></span><span class="mode-arrow">↗</span></button>
-        <button class="mode-item" disabled><span class="mode-icon">＋</span><span><strong>Bangun</strong><small>Segera hadir</small></span></button>
+        <button class="mode-item" :class="{ active: mode === 'explore' }" @click="setMode('explore')"><span class="mode-icon">◉</span><span><strong>Jelajahi</strong><small>Berjalan di dunia</small></span><span class="mode-arrow">↗</span></button>
+        <button class="mode-item" :class="{ active: mode === 'build' }" @click="setMode('build')"><span class="mode-icon">＋</span><span><strong>Bangun</strong><small>Tambah, geser, hapus</small></span><span class="mode-arrow">↗</span></button>
         <button class="mode-item" disabled><span class="mode-icon">◷</span><span><strong>Kreator</strong><small>Segera hadir</small></span></button>
-        <div class="sidebar-footer"><span class="status-pulse"></span><span>Semesta lokal</span><span class="version">ALPHA 0.1</span></div>
+        <div class="sidebar-footer"><span class="status-pulse"></span><span>Semesta lokal</span><span class="version">ALPHA 0.2</span></div>
       </aside>
 
       <section class="world-panel">
-        <div ref="viewport" class="viewport" aria-label="Viewport dunia 3D">
-          <div class="viewport-top"><div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ activeLocation.name }}</strong></div><div class="scene-tools"><button title="Atur ulang tampilan" @click="travel(activeLocation.id)">⌖</button><button title="Tampilan penuh" @click="toggleFullscreen">⛶</button></div></div>
-          <label class="character-picker"><span>Karakter</span><select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)"><option value="farmer">Petani</option><option value="villager">Warga perempuan</option></select></label>
-          <div class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
+        <div ref="viewport" class="viewport" :class="{ 'build-cursor': mode === 'build' && armedAsset }" aria-label="Viewport dunia 3D">
+          <div class="viewport-top"><div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</strong></div><div class="scene-tools"><button title="Atur ulang tampilan" @click="travel(activeLocation.id)">⌖</button><button title="Tampilan penuh" @click="toggleFullscreen">⛶</button></div></div>
+          <label v-if="mode === 'explore'" class="character-picker"><span>Karakter</span><select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)"><option value="farmer">Petani</option><option value="villager">Warga perempuan</option></select></label>
+          <div v-if="mode === 'build'" class="build-hint">{{ armedAsset ? `Klik tanah untuk menaruh ${armedAssetLabel}` : selectedEntity ? `Klik tanah untuk memindahkan ${selectedEntity.id}` : 'Klik objek untuk memilih / pilih aset di panel' }}</div>
+          <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
-          <div class="viewport-bottom"><div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>Geser untuk memutar kamera</span></div><div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div></div>
-          <div class="crosshair">＋</div>
+          <div class="viewport-bottom"><div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div><div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div></div>
+          <div v-if="mode === 'explore'" class="crosshair">＋</div>
         </div>
-        <footer class="world-footer"><span><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ project.entities.length }} entitas <b>·</b> {{ project.chunks.length }} chunk <b>·</b> World v{{ project.version }}</span></footer>
+        <footer class="world-footer"><span><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities} entitas` : `${project.entities.length} entitas` }} <b>·</b> {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks} chunk` : `${project.chunks.length} chunk` }} <b>·</b> World v{{ project.version }}</span></footer>
       </section>
     </section>
     <div v-if="loadingVisible" class="loading-screen" role="status" aria-live="polite">
