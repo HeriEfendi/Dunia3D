@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { WorldProject } from '../domain/project'
+import { migrateWorldProject, type WorldEntity, type WorldProject } from '../domain/project'
 
 class DuniaDatabase extends Dexie {
   projects!: EntityTable<WorldProject, 'id'>
@@ -16,6 +16,8 @@ export async function saveProject(project: WorldProject): Promise<void> {
   await database.projects.put({ ...project, updatedAt: new Date().toISOString() })
 }
 
-export async function loadProject(id: string): Promise<WorldProject | undefined> {
-  return database.projects.get(id)
+export async function loadProject(id: string, fallbackEntities: WorldEntity[] = []): Promise<WorldProject | undefined> {
+  const raw = await database.projects.get(id)
+  if (!raw) return undefined
+  return migrateWorldProject(raw, fallbackEntities)
 }

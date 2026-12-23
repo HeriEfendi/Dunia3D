@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { WorldLocation } from '../domain/project'
+import type { WorldLocation, WorldProject } from '../domain/project'
 import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { resolveWorldCollision, type WorldObstacles } from './systems/CollisionSystem'
@@ -47,8 +47,9 @@ export class WorldRuntime {
 
   constructor(
     private readonly host: HTMLElement,
-    buildWorld: (scene: THREE.Scene, player: THREE.Group) => void,
+    buildWorld: (scene: THREE.Scene, player: THREE.Group, project?: WorldProject) => void,
     onAssetProgress?: (progress: WorldAssetProgress) => void,
+    project?: WorldProject,
   ) {
     this.scene.background = new THREE.Color('#b8d7d2')
     this.scene.fog = new THREE.Fog('#b8d7d2', 90, 360)
@@ -62,10 +63,12 @@ export class WorldRuntime {
     host.appendChild(this.renderer.domElement)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
+    this.controls.minDistance = 4
+    this.controls.maxDistance = 60
     this.controls.maxPolarAngle = Math.PI / 2.03
     this.controls.target.set(0, 1.5, 0)
     this.scene.userData.reportAssetProgress = onAssetProgress
-    buildWorld(this.scene, this.player)
+    buildWorld(this.scene, this.player, project)
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)
     this.player.position.set(0, 0, 5)
@@ -97,6 +100,14 @@ export class WorldRuntime {
   get timeOfDay(): number { return this.currentTime }
 
   setMoveInput(x: number, y: number): void { this.touchInput.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1)) }
+
+  zoom(factor: number): void {
+    const offset = this.camera.position.clone().sub(this.controls.target)
+    const nextLength = THREE.MathUtils.clamp(offset.length() * factor, this.controls.minDistance, this.controls.maxDistance)
+    offset.setLength(nextLength)
+    this.camera.position.copy(this.controls.target).add(offset)
+    this.controls.update()
+  }
 
   async setPlayerCharacter(id: string): Promise<boolean> {
     const factories = this.scene.userData.characterFactories as Record<string, (() => THREE.Object3D | Promise<THREE.Object3D>)> | undefined

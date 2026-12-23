@@ -1,3 +1,40 @@
+export type EntityKind = 'building' | 'plant' | 'animal' | 'npc'
+
+export interface WaterArea {
+  x: number
+  z: number
+  radius: number
+}
+
+export interface WorldEntityData {
+  species?: string
+  region?: [number, number, number, number]
+  waterArea?: WaterArea
+  speed?: number
+  hop?: boolean
+  baseY?: number
+  collider?: { kind: 'circle'; radius: number } | { kind: 'box'; halfW: number; halfD: number }
+}
+
+export interface WorldEntity {
+  id: string
+  type: EntityKind
+  asset: string
+  position: [number, number, number]
+  rotationY?: number
+  scale?: number
+  variant?: number
+  seed?: number
+  chunkId?: string
+  data?: WorldEntityData
+}
+
+export interface WorldChunk {
+  id: string
+  coordinates: [number, number]
+  entityIds: string[]
+}
+
 export interface WorldLocation {
   id: string
   name: string
@@ -7,28 +44,135 @@ export interface WorldLocation {
 
 export interface WorldProject {
   format: 'dunia3d-world'
-  version: 1
+  version: 2
   id: string
   name: string
   updatedAt: string
   activeLocationId: string
   locations: WorldLocation[]
-  chunks: Array<{ id: string; coordinates: [number, number]; entityIds: string[] }>
-  entities: Array<{ id: string; type: string; asset: string; position: [number, number, number] }>
+  chunks: WorldChunk[]
+  entities: WorldEntity[]
 }
 
+export const WORLD_FORMAT = 'dunia3d-world' as const
+export const WORLD_SCHEMA_VERSION = 2 as const
+export const WORLD_CHUNK_SIZE = 32
+
+export function getChunkCoordinates(x: number, z: number, chunkSize = WORLD_CHUNK_SIZE): [number, number] {
+  return [Math.floor(x / chunkSize), Math.floor(z / chunkSize)]
+}
+
+export function getChunkId(cx: number, cz: number): string {
+  return `chunk.${cx}.${cz}`
+}
+
+export function buildChunksFromEntities(entities: WorldEntity[], chunkSize = WORLD_CHUNK_SIZE): WorldChunk[] {
+  const map = new Map<string, WorldChunk>()
+  for (const entity of entities) {
+    const [cx, cz] = getChunkCoordinates(entity.position[0], entity.position[2], chunkSize)
+    const id = getChunkId(cx, cz)
+    entity.chunkId = id
+    let chunk = map.get(id)
+    if (!chunk) {
+      chunk = { id, coordinates: [cx, cz], entityIds: [] }
+      map.set(id, chunk)
+    }
+    chunk.entityIds.push(entity.id)
+  }
+  return [...map.values()].sort((a, b) => a.id.localeCompare(b.id))
+}
+
+export function validateWorldProject(project: WorldProject): string[] {
+  const errors: string[] = []
+  if (project.format !== WORLD_FORMAT) errors.push(`Format tidak dikenal: ${String(project.format)}`)
+  if (project.version !== WORLD_SCHEMA_VERSION) errors.push(`Versi skema tidak sesuai: ${String(project.version)}`)
+  if (!project.id) errors.push('Project id kosong')
+  if (!project.locations.some((loc) => loc.id === project.activeLocationId)) {
+    errors.push(`activeLocationId '${project.activeLocationId}' tidak ada di locations`)
+  }
+  const seen = new Set<string>()
+  for (const entity of project.entities) {
+    if (!entity.id) errors.push('Ditemukan entity tanpa id')
+    else if (seen.has(entity.id)) errors.push(`Duplikat entity id: ${entity.id}`)
+    else seen.add(entity.id)
+    if (!entity.position.every(Number.isFinite)) {
+      errors.push(`Koordinat tidak valid pada entity '${entity.id}'`)
+    }
+  }
+  return errors
+}
+
+export const STARTER_LOCATIONS: WorldLocation[] = [
+  { id: 'farmstead', name: 'Peternakan', description: 'Rumah, lumbung, dan padang rumput.', position: [0, 0, 2] },
+  { id: 'pond', name: 'Tepi Kolam', description: 'Area tenang dengan bebek & angsa di air.', position: [13, 0, -15] },
+  { id: 'windmill', name: 'Kincir Angin', description: 'Menara kincir di sisi utara peternakan.', position: [-3, 0, -20] },
+]
+
 export const starterProject: WorldProject = {
-  format: 'dunia3d-world',
-  version: 1,
+  format: WORLD_FORMAT,
+  version: WORLD_SCHEMA_VERSION,
   id: 'starter-farm',
   name: 'Peternakan Dunia',
   updatedAt: new Date().toISOString(),
   activeLocationId: 'farmstead',
-  locations: [
-    { id: 'farmstead', name: 'Peternakan', description: 'Rumah, lumbung, dan padang rumput.', position: [0, 0, 0] },
-    { id: 'pond', name: 'Tepi Kolam', description: 'Area tenang di tepi air.', position: [42, 0, -34] },
-    { id: 'windmill', name: 'Kincir Angin', description: 'Bukit terbuka dengan pemandangan luas.', position: [-34, 0, -40] },
-  ],
+  locations: STARTER_LOCATIONS,
   chunks: [],
   entities: [],
+}
+
+export function createStarterProject(entities: WorldEntity[]): WorldProject {
+  const cloned = structuredClone(entities)
+  const chunks = buildChunksFromEntities(cloned)
+  return {
+    ...structuredClone(starterProject),
+    updatedAt: new Date().toISOString(),
+    chunks,
+    entities: cloned,
+  }
+}
+
+/** Migrate persisted project records from v1 to the v2 typed-entity schema. */
+export function migrateWorldProject(raw: unknown, fallbackEntities: WorldEntity[] = []): WorldProject | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const record = raw as Record<string, unknown>
+  if (record.format !== WORLD_FORMAT || typeof record.id !== 'string') return undefined
+
+  const version = Number(record.version ?? 1)
+  if (version === 1) {
+    const rawEntities = Array.isArray(record.entities) && record.entities.length > 0
+      ? (record.entities as WorldEntity[])
+      : structuredClone(fallbackEntities)
+    const entities = rawEntities.map((item) => ({
+      ...item,
+      type: (item.type || 'prop') as EntityKind,
+    }))
+    const locations = Array.isArray(record.locations) && record.locations.length > 0
+      ? (record.locations as WorldLocation[])
+      : structuredClone(STARTER_LOCATIONS)
+    const activeLocationId = typeof record.activeLocationId === 'string' && locations.some((l) => l.id === record.activeLocationId)
+      ? record.activeLocationId
+      : locations[0]!.id
+    return {
+      format: WORLD_FORMAT,
+      version: WORLD_SCHEMA_VERSION,
+      id: record.id,
+      name: typeof record.name === 'string' ? record.name : 'Peternakan Dunia',
+      updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),
+      activeLocationId,
+      locations,
+      chunks: buildChunksFromEntities(entities),
+      entities,
+    }
+  }
+
+  if (version === WORLD_SCHEMA_VERSION) {
+    const project = record as unknown as WorldProject
+    if (!project.entities.length && fallbackEntities.length) {
+      const cloned = structuredClone(fallbackEntities)
+      return { ...project, chunks: buildChunksFromEntities(cloned), entities: cloned }
+    }
+    return project
+  }
+
+  return undefined
 }

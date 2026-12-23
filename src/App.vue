@@ -2,17 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { WorldRuntime, type WorldAssetProgress } from './engine/WorldRuntime'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
+import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { loadProject, saveProject } from './data/database'
-import { starterProject, type WorldProject } from './domain/project'
+import { createStarterProject, validateWorldProject, type WorldProject } from './domain/project'
 
 const viewport = ref<HTMLElement>()
-const project = ref<WorldProject>(structuredClone(starterProject))
+const project = ref<WorldProject>(createStarterProject(PETERNAKAN_ENTITIES))
 const activeLocation = computed(() => project.value.locations.find((item) => item.id === project.value.activeLocationId) ?? project.value.locations[0]!)
 const saveState = ref('Lokal di perangkat')
 const showLocations = ref(false)
 const worldTime = ref(15)
 const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
+const zoomPercent = ref(100)
 const joystickTransform = ref('translate(0px, 0px)')
 const loadingVisible = ref(true)
 const loadingPercent = ref(0)
@@ -23,10 +25,10 @@ let world: WorldRuntime | undefined
 onMounted(async () => {
   if (!viewport.value) return
   try {
-    const saved = await loadProject(project.value.id)
-    if (saved) project.value = saved
+    const saved = await loadProject(project.value.id, PETERNAKAN_ENTITIES)
+    if (saved && validateWorldProject(saved).length === 0) project.value = saved
   } catch { saveState.value = 'Penyimpanan belum tersedia' }
-  world = new WorldRuntime(viewport.value, buildPeternakanWorld, updateAssetProgress)
+  world = new WorldRuntime(viewport.value, buildPeternakanWorld, updateAssetProgress, project.value)
   world.teleport(activeLocation.value)
 })
 onBeforeUnmount(() => world?.dispose())
@@ -57,6 +59,20 @@ function updateAssetProgress(progress: WorldAssetProgress): void {
 function setWorldTime(hour: number): void {
   worldTime.value = hour
   world?.setTime(hour)
+}
+
+function zoomView(direction: 'in' | 'out'): void {
+  if (!world) return
+  const next = direction === 'in' ? Math.min(180, zoomPercent.value + 20) : Math.max(60, zoomPercent.value - 20)
+  if (next === zoomPercent.value) return
+  zoomPercent.value = next
+  world.zoom(direction === 'in' ? 0.85 : 1.18)
+}
+
+async function toggleFullscreen(): Promise<void> {
+  if (!viewport.value) return
+  if (document.fullscreenElement) await document.exitFullscreen()
+  else await viewport.value.requestFullscreen?.()
 }
 
 async function switchCharacter(id: string): Promise<void> {
@@ -109,15 +125,15 @@ async function save(): Promise<void> {
 
       <section class="world-panel">
         <div ref="viewport" class="viewport" aria-label="Viewport dunia 3D">
-          <div class="viewport-top"><div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ activeLocation.name }}</strong></div><div class="scene-tools"><button title="Atur ulang tampilan" @click="travel(activeLocation.id)">⌖</button><button title="Tampilan penuh">⛶</button></div></div>
+          <div class="viewport-top"><div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ activeLocation.name }}</strong></div><div class="scene-tools"><button title="Atur ulang tampilan" @click="travel(activeLocation.id)">⌖</button><button title="Tampilan penuh" @click="toggleFullscreen">⛶</button></div></div>
           <label class="character-picker"><span>Karakter</span><select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)"><option value="farmer">Petani</option><option value="villager">Warga perempuan</option></select></label>
           <div class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
-          <div class="viewport-bottom"><div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>Geser untuk memutar kamera</span></div><div class="zoom-tools"><button>−</button><span>100%</span><button>＋</button></div></div>
+          <div class="viewport-bottom"><div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>Geser untuk memutar kamera</span></div><div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div></div>
           <div class="crosshair">＋</div>
         </div>
-        <footer class="world-footer"><span><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ project.locations.length }} lokasi <b>·</b> World v{{ project.version }}</span></footer>
+        <footer class="world-footer"><span><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ project.entities.length }} entitas <b>·</b> {{ project.chunks.length }} chunk <b>·</b> World v{{ project.version }}</span></footer>
       </section>
     </section>
     <div v-if="loadingVisible" class="loading-screen" role="status" aria-live="polite">
