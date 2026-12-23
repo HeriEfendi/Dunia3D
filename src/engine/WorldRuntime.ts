@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { WorldLocation } from '../domain/project'
-import { updateAnimals } from './systems/AnimalSystem'
+import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { resolveWorldCollision, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
@@ -175,7 +175,16 @@ export class WorldRuntime {
       this.player.position.addScaledVector(direction, dt * (this.keys.has('shift') ? 4 : 2.6))
       const obstacles = this.scene.userData.obstacles as WorldObstacles | undefined
       if (obstacles) {
-        const dynamic: WorldObstacles = { boxes: obstacles.boxes, circles: [...obstacles.circles, ...(animals ?? []).map((animal) => [animal.position.x, animal.position.z, 0.5] as [number, number, number])] }
+        const dynamic: WorldObstacles = {
+          boxes: obstacles.boxes,
+          circles: [
+            ...obstacles.circles,
+            ...(animals ?? []).map((animal) => {
+              const pos = getAnimalWorldPosition(animal)
+              return [pos.x, pos.z, getAnimalCollisionRadius(animal)] as [number, number, number]
+            }),
+          ],
+        }
         resolveWorldCollision(this.player.position, 0.45, dynamic)
       }
       const playerMoved = this.player.position.distanceTo(this.oldPlayerPosition) > 0.002

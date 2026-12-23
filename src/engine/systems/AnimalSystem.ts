@@ -54,6 +54,76 @@ const ANIMAL_THROTTLE_MID_DIST_SQ = 28 * 28
 const ANIMAL_THROTTLE_FAR_DIST_SQ = 45 * 45
 const scratchTarget = new THREE.Vector3()
 const scratchAway = new THREE.Vector2()
+const scratchBefore = new THREE.Vector3()
+
+export function getAnimalWorldPosition(animal: THREE.Group): THREE.Vector3 {
+  const procedural = animal.userData.proceduralAnimal as ProceduralAnimalHandle | undefined
+  return procedural ? procedural.position : animal.position
+}
+
+export function getAnimalCollisionRadius(animal: THREE.Group): number {
+  switch (animal.userData.species) {
+    case 'cow':
+    case 'horse':
+      return 0.85
+    case 'sheep':
+      return 0.5
+    case 'goat':
+      return 0.48
+    case 'dog':
+      return 0.42
+    case 'goose':
+      return 0.34
+    case 'cat':
+      return 0.32
+    default:
+      return 0.3
+  }
+}
+
+function clampToRegion(pos: THREE.Vector3, region: [number, number, number, number], pad: number): boolean {
+  const minX = Math.min(region[0] + pad, (region[0] + region[1]) * 0.5)
+  const maxX = Math.max(region[1] - pad, (region[0] + region[1]) * 0.5)
+  const minZ = Math.min(region[2] + pad, (region[2] + region[3]) * 0.5)
+  const maxZ = Math.max(region[3] - pad, (region[2] + region[3]) * 0.5)
+  const nx = THREE.MathUtils.clamp(pos.x, minX, maxX)
+  const nz = THREE.MathUtils.clamp(pos.z, minZ, maxZ)
+  if (nx !== pos.x || nz !== pos.z) {
+    pos.x = nx
+    pos.z = nz
+    return true
+  }
+  return false
+}
+
+function pickRegionTarget(ai: AnimalRuntimeData, pad: number, seed: number): void {
+  const minX = Math.min(ai.region[0] + pad, (ai.region[0] + ai.region[1]) * 0.5)
+  const maxX = Math.max(ai.region[1] - pad, (ai.region[0] + ai.region[1]) * 0.5)
+  const minZ = Math.min(ai.region[2] + pad, (ai.region[2] + ai.region[3]) * 0.5)
+  const maxZ = Math.max(ai.region[3] - pad, (ai.region[2] + ai.region[3]) * 0.5)
+  ai.target.set(
+    minX + Math.abs(rand(seed)) * (maxX - minX),
+    minZ + Math.abs(rand(seed * 1.37)) * (maxZ - minZ),
+  )
+}
+
+function buildDynamicObstacles(
+  animals: THREE.Group[],
+  self: THREE.Group,
+  obstacles?: WorldObstacles,
+  playerPosition?: THREE.Vector3,
+): WorldObstacles {
+  const circles: Array<[number, number, number]> = obstacles ? [...obstacles.circles] : []
+  for (const other of animals) {
+    if (other === self) continue
+    const pos = getAnimalWorldPosition(other)
+    circles.push([pos.x, pos.z, getAnimalCollisionRadius(other)])
+  }
+  if (playerPosition) {
+    circles.push([playerPosition.x, playerPosition.z, 0.5])
+  }
+  return { boxes: obstacles ? obstacles.boxes : [], circles }
+}
 
 const CHICKEN_STARTLE_RADIUS = 2.1
 const CHICKEN_STARTLE_COOLDOWN = 2.4
@@ -76,8 +146,9 @@ export function registerAnimal(animal: THREE.Group, region: [number, number, num
   const species = typeof animal.userData.species === 'string' ? animal.userData.species : undefined
   const rig = animal.userData.animation as AnimalRigLike | undefined
   const clipController = species && rig ? createAnimalClipController(rig, species) : undefined
+  const pos = getAnimalWorldPosition(animal)
   animal.userData.animalAI = {
-    region, speed, hop, target: new THREE.Vector2(animal.position.x, animal.position.z),
+    region, speed, hop, target: new THREE.Vector2(pos.x, pos.z),
     wait: (seed * 0.73) % 3, phase: (seed * 1.91) % 6,
     playerWasNear: false, startleCooldown: 0, startleTimer: 0, flapPending: false, flapActive: false,
     lookTimer: 0, lookCooldown: 2 + Math.abs(rand(seed * 13)) * 7, looking: false,
@@ -152,6 +223,7 @@ export function updateAnimals(
     if (!ai) continue
     const proceduralAnimal = animal.userData.proceduralAnimal as ProceduralAnimalHandle | undefined
     if (proceduralAnimal) {
+      const radius = getAnimalCollisionRadius(animal)
       const isRuminant = animal.userData.species === 'cow' || animal.userData.species === 'sheep'
       if (isRuminant && ai.externalEating !== ai.isEating) {
         ai.externalEating = ai.isEating
@@ -163,10 +235,7 @@ export function updateAnimals(
       const dz = ai.target.y - proceduralAnimal.position.z
       if (Math.hypot(dx, dz) < 0.55) {
         ai.wait = 2 + Math.abs(rand(time + animal.id)) * 4
-        ai.target.set(
-          ai.region[0] + Math.abs(rand(time + animal.id * 2)) * (ai.region[1] - ai.region[0]),
-          ai.region[2] + Math.abs(rand(time + animal.id * 3)) * (ai.region[3] - ai.region[2]),
-        )
+        pickRegionTarget(ai, radius, time + animal.id * 2)
       }
       if (ai.wait > 0 || ai.isEating) proceduralAnimal.stop()
       else {
@@ -190,6 +259,20 @@ export function updateAnimals(
       if (ai.frameTick % stepStride === 0) {
         proceduralAnimal.update(ai.pendingDt)
         ai.pendingDt = 0
+      }
+      // Enforce pen boundaries and solid obstacle/entity collision every frame.
+      scratchBefore.copy(proceduralAnimal.position)
+      const clamped = clampToRegion(proceduralAnimal.position, ai.region, radius)
+      const dynamic = buildDynamicObstacles(animals, animal, obstacles, playerPosition)
+      resolveWorldCollision(proceduralAnimal.position, radius, dynamic)
+      const collided = Math.hypot(
+        proceduralAnimal.position.x - scratchBefore.x,
+        proceduralAnimal.position.z - scratchBefore.z,
+      ) > 0.02
+      if ((clamped || collided) && ai.wait <= 0) {
+        pickRegionTarget(ai, radius, time * 1.7 + animal.id * 5)
+        ai.wait = 0.8 + Math.abs(rand(time + animal.id * 3)) * 1.4
+        proceduralAnimal.stop()
       }
       continue
     }
@@ -245,8 +328,8 @@ export function updateAnimals(
           const speed = ai.speed * (isSheep && ai.sheepFleeTimer > 0 ? 2.1 : 1)
           animal.position.x += Math.sin(animal.rotation.y) * speed * dt; animal.position.z += Math.cos(animal.rotation.y) * speed * dt
           if (obstacles) {
-            const dynamic: WorldObstacles = { boxes: obstacles.boxes, circles: [...obstacles.circles, ...animals.filter((other) => other !== animal).map((other) => [other.position.x, other.position.z, 0.45] as [number, number, number]), ...(playerPosition ? [[playerPosition.x, playerPosition.z, 0.55] as [number, number, number]] : [])] }
-            resolveWorldCollision(animal.position, 0.35, dynamic)
+            const dynamic = buildDynamicObstacles(animals, animal, obstacles, playerPosition)
+            resolveWorldCollision(animal.position, getAnimalCollisionRadius(animal), dynamic)
           }
           moving = animal.position.distanceTo(previous) > 0.001
         }

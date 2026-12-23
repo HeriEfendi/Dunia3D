@@ -59,6 +59,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
       seed,
       quality: species === 'chicken' ? 'crowd' : 'low',
       receiveShadow: species !== 'chicken' && species !== 'cat',
+      position: new THREE.Vector3(...position),
     }).then((instance) => {
       const animal = instance.object as THREE.Group
       if (scene.userData.disposed) {
@@ -66,7 +67,6 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
         return
       }
       animal.name = `${species}_${seed}`
-      animal.position.set(...position)
       animal.userData.species = species
       animal.userData.assetId = `animal.${species}.procedural.${seed}`
       animal.userData.proceduralAnimal = instance
@@ -110,14 +110,13 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     animals.push(goose)
   }
   const horseSeed = Math.floor(Math.random() * 1_000_000)
-  void createHorse(horseSeed).then((horse) => {
+  void createHorse(horseSeed, new THREE.Vector3(0, 0, -5)).then((horse) => {
     if (scene.userData.disposed) {
       (horse.userData.dispose as (() => void) | undefined)?.()
       return
     }
-    horse.position.set(0, 0, -5)
     horse.userData.species = 'horse'
-    registerAnimal(horse, [-4, 4, -8, -2], 0.72, false, horseSeed)
+    registerAnimal(horse, [-4, 1.8, -8, -2], 0.72, false, horseSeed)
     scene.add(horse)
     animals.push(horse)
     assetCompleted('Memuat kuda')
@@ -125,12 +124,11 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     console.error('Could not build procedural horse.', error)
     assetCompleted('Gagal memuat kuda', true)
   })
-  void createGuardDog(71).then((dog) => {
+  void createGuardDog(71, new THREE.Vector3(-5, 0, 6)).then((dog) => {
     if (scene.userData.disposed) {
       (dog.userData.dispose as (() => void) | undefined)?.()
       return
     }
-    dog.position.set(-5, 0, 6)
     dog.userData.species = 'dog'
     registerAnimal(dog, [-9, 0, 2, 10], 1.15, false, 71)
     scene.add(dog)
