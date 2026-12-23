@@ -1,6 +1,7 @@
 node_modules/
 dist/
 vendor/procedural-animals/
+public/ara3d-assets/
 .DS_Store
 *.log
 data master/

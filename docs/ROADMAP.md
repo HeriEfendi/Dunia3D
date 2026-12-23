@@ -27,6 +27,8 @@
 - [x] Pakai generator Shepherd asli procedural-animals pada source project kualitas low, tanpa dependency vendor eksternal
 - [x] Migrasikan sapi, domba, ayam, kambing, dan kucing ke generator procedural-animals bersama
 - [x] Tampilkan loading screen progres sampai seluruh aset hewan awal selesai dibuat
+- [x] Gunakan Ara3D untuk farmer/warga dengan 15 animasi umum pada detail low dan fallback humanoid lokal
+- [x] Self-host data Ara3D secara lokal via skrip unduh (`public/ara3d-assets/` di-ignore dari Git) agar repo ramping namun tetap offline-ready
 - [x] Ganti siluet kuda berbentuk sapi dengan generator horse procedural-animals kualitas low dan delapan coat acak
 - [ ] Verifikasi build dan kontrol lintas ukuran layar
 - [ ] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi

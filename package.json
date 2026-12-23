@@ -4,11 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "setup:ara-assets": "node scripts/setup-ara-assets.mjs",
+    "predev": "node scripts/setup-ara-assets.mjs --soft",
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "ara3d": "^0.34.0",
     "dexie": "^4.0.11",
     "three": "^0.186.1",
     "vue": "^3.5.13"

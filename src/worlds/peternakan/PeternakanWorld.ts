@@ -37,7 +37,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
   for (let i = 0; i < 46; i++) { const angle = i * 2.399, radius = 40 + (i % 7) * 8; place(createTree(0.9 + (i % 4) * 0.13, i), Math.cos(angle) * radius, Math.sin(angle) * radius) }
   for (const [idx, [x, z]] of ([[-28, -4], [-16, 16], [27, 17], [29, -15], [5, -18], [-30, -19], [-30, 18]] as const).entries()) place(createTree(1.2, idx + 1), x, z)
   const animals: THREE.Group[] = []
-  const assetTotal = 23
+  const assetTotal = 25
   const reportAssetProgress = scene.userData.reportAssetProgress as ((progress: { loaded: number; total: number; label: string; failed?: number }) => void) | undefined
   let assetsLoaded = 0
   let assetsFailed = 0
@@ -47,6 +47,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     reportAssetProgress?.({ loaded: assetsLoaded, total: assetTotal, label, failed: assetsFailed })
   }
   reportAssetProgress?.({ loaded: 0, total: assetTotal, label: 'Menyiapkan aset hewan' })
+  const humanProgress = (label: string) => reportAssetProgress?.({ loaded: assetsLoaded, total: assetTotal, label })
   const addProceduralAnimal = (
     species: 'cat' | 'chicken' | 'cow' | 'goat' | 'sheep',
     seed: number,
@@ -138,16 +139,37 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     addProceduralAnimal('goat', i + 80, [-33 + i * 1.8, 0, -4 + i * 4], [-39, -27, -9, 9], 0.9)
   }
   scene.userData.animals = animals
-  const villager = createFemaleVillager()
-  villager.position.set(-7, 0, 13)
-  villager.rotation.y = Math.PI
-  scene.add(villager)
-  scene.userData.npcs = [villager]
+  scene.userData.npcs = []
+  void createFemaleVillager((label) => humanProgress(`Warga: ${label}`)).then((villager) => {
+    if (scene.userData.disposed) {
+      (villager.userData.dispose as (() => void) | undefined)?.()
+      return
+    }
+    villager.position.set(-7, 0, 13)
+    villager.rotation.y = Math.PI
+    scene.add(villager)
+    scene.userData.npcs = [villager]
+    assetCompleted('Memuat warga perempuan')
+  }).catch((error: unknown) => {
+    console.error('Could not build Ara villager.', error)
+    assetCompleted('Gagal memuat warga perempuan', true)
+  })
   scene.userData.characterFactories = {
     farmer: () => createFarmer(),
     villager: () => createFemaleVillager(),
   }
-  if (player.children[0]) player.children[0].name = 'farmer'
+  void createFarmer((label) => humanProgress(`Petani: ${label}`)).then((farmer) => {
+    if (scene.userData.disposed) {
+      (farmer.userData.dispose as (() => void) | undefined)?.()
+      return
+    }
+    farmer.name = 'farmer'
+    player.add(farmer)
+    assetCompleted('Memuat petani')
+  }).catch((error: unknown) => {
+    console.error('Could not build Ara farmer.', error)
+    assetCompleted('Gagal memuat petani', true)
+  })
   scene.userData.obstacles = {
     boxes: [[-16, -14, -8, -4], [-25, 2.5, -19, 9.5], [-13.9, 8.8, -12.1, 11.2], [-7.1, -6.1, -5.9, -3.3], [18.5, -7.4, 21.5, -6.6], [3, -10.15, 23, -9.85], [3, 9.85, 23, 10.15], [22.85, -10, 23.15, 10], [2.85, -10, 3.15, 0], [2.85, 2, 3.15, 10]],
     circles: [[-19, -13, 1.9], [-3, -22, 1.5], [13, -20, 5.5], ...Array.from({ length: 53 }, (_, i) => {
@@ -164,5 +186,4 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group): v
     cloud.position.set(-90 + i * 23, 32 + (i * 7 % 12), -70 + (i * 19 % 140)); scene.add(cloud); clouds.push(cloud)
   }
   scene.userData.clouds = clouds; scene.userData.cloudMaterial = cloudMaterial
-  player.add(createFarmer())
 }

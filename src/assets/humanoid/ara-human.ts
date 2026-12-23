@@ -1,0 +1,98 @@
+import * as THREE from 'three'
+import { createCharacter, type CharacterInput } from 'ara3d'
+
+export const ARA_HUMAN_ANIMATIONS = [
+  'idle', 'walk', 'run', 'jump', 'wave', 'talk_gestures', 'look_around', 'pick_up',
+  'carry_idle', 'carry_walk', 'sweep', 'clap', 'sit_down', 'sit_idle', 'stand_up',
+] as const
+
+const ARA_ASSETS_URL = new URL('ara3d-assets/', document.baseURI).href
+
+export interface AraHumanProfile {
+  name: string
+  seed: number
+  gender: 'male' | 'female'
+  height: number
+  muscle: number
+  weight: number
+  hair: string
+  hairColor: string
+  facialHair?: string
+  beardColor?: string
+  shirt: string
+  shirtColor: string
+  pants: string
+  pantsColor: string
+  shoes: string
+  hat?: string
+}
+
+/** Creates a low-detail rigged Three.js human with the selected shared Ara movement pack. */
+export async function createAraHuman(
+  profile: AraHumanProfile,
+  onProgress?: (label: string, fraction: number) => void,
+): Promise<THREE.Group> {
+  const input: CharacterInput = {
+    kind: 'ara-character',
+    version: 1,
+    params: {
+      name: profile.name,
+      seed: profile.seed,
+      gender: profile.gender === 'male' ? 1 : 0,
+      ageYears: profile.gender === 'male' ? 38 : 32,
+      height: profile.height,
+      muscle: profile.muscle,
+      weight: profile.weight,
+      proportions: 0.5,
+      hair: profile.hair,
+      hairColor: profile.hairColor,
+      facialHair: profile.facialHair ?? 'none',
+      beardColor: profile.beardColor ?? profile.hairColor,
+      outfit: 'none',
+      top: profile.shirt,
+      bottom: profile.pants,
+      shoes: profile.shoes,
+      hat: profile.hat ?? 'none',
+      accessories: profile.gender === 'male' ? ['belt'] : [],
+      garmentStyles: {
+        [profile.shirt]: { pattern: 'solid', color: profile.shirtColor },
+        [profile.pants]: { pattern: 'solid', color: profile.pantsColor },
+      },
+      rig: 'game_lite',
+    },
+  }
+
+  const character = await createCharacter(input, {
+    detail: 'low',
+    animations: [...ARA_HUMAN_ANIMATIONS],
+    assetsUrl: ARA_ASSETS_URL,
+    onProgress,
+  })
+  const mixer = new THREE.AnimationMixer(character.scene)
+  const locomotion = character.locomotion(mixer)
+  character.scene.name = profile.name
+  character.scene.userData.assetId = `character.ara.${profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.v1`
+  character.scene.userData.araCharacter = character
+  character.scene.userData.animation = {
+    animator: { hasClipDriver: true },
+    update: (delta: number, moving = false, running = false) => {
+      locomotion.speed = moving ? (running ? Math.max(3.8, locomotion.runSpeed) : locomotion.walkSpeed) : 0
+      mixer.update(delta)
+      character.update(delta)
+    },
+    playAction: (clipName: string, loop = false): boolean => {
+      const clip = character.clip(clipName)
+      if (!clip) return false
+      const action = mixer.clipAction(clip)
+      action.reset()
+      action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1)
+      action.clampWhenFinished = !loop
+      action.fadeIn(0.2).play()
+      return true
+    },
+  }
+  character.scene.userData.playAction = (clipName: string, loop = false) =>
+    (character.scene.userData.animation as { playAction: (name: string, loop?: boolean) => boolean }).playAction(clipName, loop)
+  character.scene.userData.dispose = () => character.dispose()
+  return character.scene
+}

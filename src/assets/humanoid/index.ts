@@ -1,4 +1,5 @@
 export { createHumanoid } from './factory'
+export { createAraHuman, ARA_HUMAN_ANIMATIONS, type AraHumanProfile } from './ara-human'
 export { loadHumanoid, loadHumanoidGLB } from './loader'
 export type { LoadedHumanoid, LoadHumanoidOptions } from './loader'
 export { createHumanoidAnimator, HumanoidAnimator } from './animation'
