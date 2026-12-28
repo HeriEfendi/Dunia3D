@@ -879,6 +879,17 @@ export class WorldRuntime {
       })
     }
     resolveActorInteractions(activeBodies, dt)
+    // Re-clamp player against world obstacles so NPC/animal bumps can never push player through walls
+    if (!this.activeInterior) {
+      const baseObs = this.scene.userData.obstacles as WorldObstacles | undefined
+      if (baseObs) {
+        const satObs = zoneManager?.getAllSatelliteObstacles()
+        const wallObs: WorldObstacles = inFarmstead
+          ? baseObs
+          : { boxes: [...(satObs?.boxes ?? [])], circles: [...(satObs?.circles ?? [])] }
+        resolveWorldCollision(this.player.position, 0.45, wallObs)
+      }
+    }
     this.updateNearbyTarget(activeBodies, 3.4)
 
     // Swingable pasture gates: push open naturally as player, NPC, or animal passes through

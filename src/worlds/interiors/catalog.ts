@@ -160,14 +160,14 @@ export const BUILDING_INTERIORS: BuildingInteriorDef[] = [
     ],
   },
 
-  // --- SAWAH TERASERING (terraces: center [0, -78]) ---
+  // --- SAWAH TERASERING (terraces: center [-72, -52]) ---
   {
     id: 'gubuk',
     label: 'Saung Sawah',
     zoneId: 'terraces',
-    doorPos: [-10.0, -82.0],
-    exitPos: [-8.2, -80.2],
-    doorRadius: 3.6,
+    doorPos: [-82.0, -56.2],
+    exitPos: [-82.0, -54.5],
+    doorRadius: 3.8,
     width: 7.2,
     depth: 6.2,
     height: 3.5,
@@ -188,13 +188,13 @@ export const BUILDING_INTERIORS: BuildingInteriorDef[] = [
     ],
   },
 
-  // --- KEBUN SAYUR & BUAH (orchard: center [72, -32]) ---
+  // --- KEBUN SAYUR & BUAH (orchard: center [72, 0]) ---
   {
     id: 'greenhouse',
     label: 'Rumah Kaca',
     zoneId: 'orchard',
-    doorPos: [78.0, -33.6],
-    exitPos: [78.0, -31.8],
+    doorPos: [78.0, -1.6],
+    exitPos: [78.0, 0.2],
     doorRadius: 3.8,
     width: 9.4,
     depth: 7.2,
@@ -220,8 +220,8 @@ export const BUILDING_INTERIORS: BuildingInteriorDef[] = [
     id: 'garden_shed',
     label: 'Gudang Kebun',
     zoneId: 'orchard',
-    doorPos: [63.5, -36.2],
-    exitPos: [63.5, -34.6],
+    doorPos: [63.5, -4.2],
+    exitPos: [63.5, -2.6],
     doorRadius: 3.4,
     width: 6.8,
     depth: 5.8,
@@ -242,13 +242,13 @@ export const BUILDING_INTERIORS: BuildingInteriorDef[] = [
     ],
   },
 
-  // --- GUDANG & PENGGILINGAN (mill: center [-72, -32]) ---
+  // --- GUDANG & PENGGILINGAN (mill: center [0, -76]) ---
   {
     id: 'mill_barn',
     label: 'Gudang Penggilingan',
     zoneId: 'mill',
-    doorPos: [-77.5, -32.2],
-    exitPos: [-77.5, -30.4],
+    doorPos: [-5.5, -76.2],
+    exitPos: [-5.5, -74.4],
     doorRadius: 3.8,
     width: 9.8,
     depth: 7.8,
@@ -271,13 +271,13 @@ export const BUILDING_INTERIORS: BuildingInteriorDef[] = [
     ],
   },
 
-  // --- PASAR TANI (market: center [72, 34]) ---
+  // --- PASAR TANI (market: center [72, 62]) ---
   {
     id: 'market_hall',
     label: 'Kios Utama Pasar',
     zoneId: 'market',
-    doorPos: [72.5, 28.0],
-    exitPos: [72.5, 30.2],
+    doorPos: [72.5, 56.0],
+    exitPos: [72.5, 58.2],
     doorRadius: 3.8,
     width: 9.2,
     depth: 6.8,
@@ -300,13 +300,13 @@ export const BUILDING_INTERIORS: BuildingInteriorDef[] = [
     ],
   },
 
-  // --- AREA IRIGASI & SUNGAI (irrigation: center [-72, 34]) ---
+  // --- AREA IRIGASI & SUNGAI (irrigation: center [-72, 48]) ---
   {
     id: 'pump_house',
     label: 'Rumah Pompa',
     zoneId: 'irrigation',
-    doorPos: [-66.5, 29.5],
-    exitPos: [-66.5, 31.2],
+    doorPos: [-66.5, 43.5],
+    exitPos: [-66.5, 45.2],
     doorRadius: 3.5,
     width: 7.4,
     depth: 6.2,

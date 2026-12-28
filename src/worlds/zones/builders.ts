@@ -537,8 +537,20 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
     detail,
     silhouette,
     obstacles: offsetObstacles(def.center, {
-      boxes: [[-12, -8.5, -8, -4.5]],
-      circles: [[6.5, 9.2, 1.1], [-7.2, 9.8, 1.1]],
+      boxes: [
+        [-12.0, -8.5, -8.0, -4.5], // Gubuk platform & pillars
+        [-9.5, -9.6, 9.5, -3.4],   // Upper rice terrace (i=0, w=19, z=-6.5, d=6.2)
+        [-8.75, -3.1, 8.75, 3.1],  // Middle rice terrace (i=1, w=17.5, z=0, d=6.2)
+        [-8.0, 3.4, 8.0, 9.6],     // Lower rice terrace (i=2, w=16, z=6.5, d=6.2)
+      ],
+      circles: [
+        [6.5, 9.2, 1.1],
+        [-7.2, 9.8, 1.1],
+        [-11.5, 5.5, 0.55],        // Palm tree
+        [11.2, -7.2, 0.55],        // Palm tree
+        [11.5, 4.8, 0.55],         // Palm tree
+        [-6.5, -5.0, 0.35],        // Lantern post
+      ],
     }),
     actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
