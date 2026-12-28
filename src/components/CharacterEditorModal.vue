@@ -7,7 +7,6 @@ import {
   createCartoonHuman,
   listExpressionsByCategory,
   type CartoonHairStyle,
-  type CartoonHumanProfile,
   type CartoonPose,
   type ExpressionCategory,
   type FabricKind,
