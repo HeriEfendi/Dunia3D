@@ -718,9 +718,6 @@ async function save(): Promise<void> {
               </button>
               <button class="compact-icon-btn" :title="audioEnabled ? 'Matikan suara alam & efek' : 'Aktifkan suara alam & efek'" @click="toggleAudio">{{ audioEnabled ? '🔊' : '🔇' }}</button>
               <button class="compact-icon-btn" title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode">📷</button>
-              <button class="compact-icon-btn" title="Tampilan penuh" @click="toggleFullscreen">
-                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-              </button>
             </div>
           </div>
           <div class="viewport-top">
@@ -731,9 +728,6 @@ async function save(): Promise<void> {
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </button>
               <button title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode">📷</button>
-              <button title="Tampilan penuh" @click="toggleFullscreen">
-                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-              </button>
             </div>
           </div>
           <div v-if="mode === 'explore'" class="character-picker">
@@ -859,26 +853,6 @@ async function save(): Promise<void> {
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
           <div class="viewport-bottom">
             <div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div>
-            <div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div>
-            <div class="compact-bottom-right">
-              <span class="compact-pill compact-stats-chip">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities}` : project.entities.length }} ent · {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks}` : project.chunks.length }} chk</span>
-              <button class="compact-btn" :title="'Atur waktu dunia'" @click="showTimePopover = !showTimePopover">◷ {{ formattedTime }} · {{ dayPeriodLabel }}</button>
-              <div class="compact-zoom-pill">
-                <button title="Perkecil" @click="zoomView('out')">−</button>
-                <span>{{ zoomPercent }}%</span>
-                <button title="Perbesar" @click="zoomView('in')">＋</button>
-              </div>
-              <div v-if="showTimePopover" class="compact-time-popover">
-                <div class="compact-time-head"><span>Waktu dunia</span><strong>{{ formattedTime }}</strong></div>
-                <input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)" />
-                <div class="compact-time-presets">
-                  <button title="Pagi" @click="setWorldTime(7)">☼ Pagi</button>
-                  <button title="Siang" @click="setWorldTime(12)">◉ Siang</button>
-                  <button title="Sore" @click="setWorldTime(17.5)">◷ Sore</button>
-                  <button title="Malam" @click="setWorldTime(21.5)">☾ Malam</button>
-                </div>
-              </div>
-            </div>
           </div>
           <div v-if="mode === 'explore'" class="crosshair">＋</div>
         </div>

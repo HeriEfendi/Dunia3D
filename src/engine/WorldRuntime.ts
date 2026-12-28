@@ -395,6 +395,7 @@ export class WorldRuntime {
     this.activeInterior = built
     this.nearbyDoor = null
     this.player.position.set(built.spawnPos[0], 0, built.spawnPos[1])
+    this.oldPlayerPosition.copy(this.player.position)
     this.player.rotation.y = Math.PI
     if (this.companionObject) {
       this.companionObject.position.set(built.spawnPos[0] + 1.1, 0, built.spawnPos[1] - 0.5)
@@ -419,6 +420,7 @@ export class WorldRuntime {
     this.scene.fog = this.savedOutdoorFog
     this.activeInterior = null
     this.player.position.set(def.exitPos[0], 0, def.exitPos[1])
+    this.oldPlayerPosition.copy(this.player.position)
     this.player.rotation.y = 0
     if (this.companionObject) {
       this.companionObject.position.set(def.exitPos[0] + 1.2, 0, def.exitPos[1] + 0.8)
@@ -766,9 +768,12 @@ export class WorldRuntime {
       resolveActorInteractions(interiorBodies, dt)
       this.updateNearbyTarget(interiorBodies, 3.0)
       resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
-      const deltaPos = this.player.position.clone().sub(this.oldPlayerPosition)
-      this.controls.target.add(deltaPos)
-      this.camera.position.add(deltaPos)
+      if (moving) {
+        const deltaPos = this.player.position.clone().sub(this.oldPlayerPosition)
+        this.controls.target.add(deltaPos)
+        this.camera.position.add(deltaPos)
+        this.oldPlayerPosition.copy(this.player.position)
+      }
       this.controls.update()
       this.renderer.render(this.scene, this.camera)
       return

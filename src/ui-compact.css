@@ -831,6 +831,9 @@
   .touch-action-pad {
     display: block;
   }
+  .app-shell[data-ui='compact'] .door-prompt {
+    display: none;
+  }
   .app-shell[data-ui='compact'] .touch-joystick {
     display: grid;
     left: max(22px, env(safe-area-inset-left));
