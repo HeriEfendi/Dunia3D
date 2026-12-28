@@ -381,13 +381,18 @@ export class WorldRuntime {
     const inFarmstead = !zoneManager || zoneManager.getActiveZoneId() === 'farmstead'
     this.frameCounter = (this.frameCounter + 1) & 3
     if (inFarmstead) npcs?.forEach((npc) => {
+      const routine = npc.userData.routineUpdate as ((delta: number) => void) | undefined
       const anim = npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined
-      if (!anim?.update) return
+      if (!routine && !anim?.update) return
+      const runNpc = (delta: number) => {
+        if (routine) routine(delta)
+        else anim?.update?.(delta, false)
+      }
       const distSq = npc.position.distanceToSquared(this.camera.position)
       if (distSq > 784) {
         const pending = ((npc.userData.pendingAnimDt as number | undefined) ?? 0) + dt
         if (this.frameCounter === 0) {
-          anim.update(pending, false)
+          runNpc(pending)
           npc.userData.pendingAnimDt = 0
         } else {
           npc.userData.pendingAnimDt = pending
@@ -395,7 +400,7 @@ export class WorldRuntime {
       } else {
         const pending = (npc.userData.pendingAnimDt as number | undefined) ?? 0
         npc.userData.pendingAnimDt = 0
-        anim.update(dt + pending, false)
+        runNpc(dt + pending)
       }
     })
     if (!animation?.animator?.hasClipDriver) {

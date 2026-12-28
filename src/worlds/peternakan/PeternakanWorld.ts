@@ -273,6 +273,52 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
         return
       }
       applyTransform(villager, npcEntity)
+      // Give the farmstead female farmer a lively daily farm routine
+      const waypoints: Array<[number, number, 'working' | 'greet' | 'explain' | 'laugh' | 'idle']> = [
+        [npcEntity.position[0], npcEntity.position[2], 'working'],
+        [-2.8, 9.2, 'greet'],
+        [1.2, 6.2, 'working'],
+        [-4.2, 4.4, 'explain'],
+        [-9.8, 8.2, 'laugh'],
+      ]
+      let wpIndex = 0
+      let waitTimer = 1.6
+      let routinePhase = 0
+      const baseY = npcEntity.position[1]
+      const playAction = villager.userData.playAction as ((pose: string) => boolean) | undefined
+      const baseAnim = villager.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined
+      villager.userData.routineUpdate = (delta: number) => {
+        const dt = Math.min(delta, 0.05)
+        routinePhase += dt
+        let isMoving = false
+        if (waitTimer > 0) {
+          waitTimer -= dt
+          if (waitTimer <= 0) {
+            wpIndex = (wpIndex + 1) % waypoints.length
+          }
+        } else {
+          const [tx, tz, stopPose] = waypoints[wpIndex]!
+          const dx = tx - villager.position.x
+          const dz = tz - villager.position.z
+          const dist = Math.hypot(dx, dz)
+          if (dist < 0.2) {
+            waitTimer = 2.6 + Math.abs(Math.sin(routinePhase * 1.4)) * 2.8
+            playAction?.(stopPose)
+          } else {
+            isMoving = true
+            const step = Math.min(dist, 1.35 * dt)
+            villager.position.x += (dx / dist) * step
+            villager.position.z += (dz / dist) * step
+            villager.position.y = baseY
+            const targetYaw = Math.atan2(dx, dz)
+            let diff = targetYaw - villager.rotation.y
+            while (diff > Math.PI) diff -= Math.PI * 2
+            while (diff < -Math.PI) diff += Math.PI * 2
+            villager.rotation.y += diff * Math.min(1, dt * 6)
+          }
+        }
+        baseAnim?.update?.(dt, isMoving)
+      }
       farmsteadDetail.add(villager)
       npcs.push(villager)
       entityIndex.set(npcEntity.id, villager)
