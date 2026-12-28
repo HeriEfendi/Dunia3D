@@ -412,19 +412,26 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
   body.scale.setScalar(scale)
   root.add(body)
 
-  // --- LEGS (hip pivot at y = 0.66, foot bottom lands at y = 0) ---
+  // --- LEGS (hip pivot at y = 0.66, knee pivot at y = -0.25, foot bottom lands at y = 0) ---
   const hipY = 0.66
   const legW = 0.22 * buildScale * shape.legW
+  const legD = 0.23 * (isFemale ? 0.94 : 1.0)
   const legX = 0.125 * buildScale * shape.legX
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee: THREE.Group }> = []
   for (const side of [-1, 1]) {
     const pivot = new THREE.Group()
     pivot.position.set(side * legX, hipY, 0)
     body.add(pivot)
-    // Upper/lower leg merged into one crisp rounded R15-style block + shoe cap
-    addBox(pivot, legW, 0.50, 0.23 * (isFemale ? 0.94 : 1.0), 1, 0.045, pants, 0, -0.25, 0)
-    addBox(pivot, legW + shape.shoeExtraW, 0.16, shape.shoeD, 1, 0.045, shoes, 0, -0.58, 0.028)
-    legs.push({ pivot, side })
+    // Upper thigh (slight overlap at knee joint hides seam when bent 90°)
+    addBox(pivot, legW, 0.28, legD, 1, 0.045, pants, 0, -0.14, 0)
+    // Knee joint pivot
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.25, 0)
+    pivot.add(knee)
+    // Lower calf + shoe cap (bottom lands at -0.25 - 0.33 - 0.08 = -0.66 -> y = 0)
+    addBox(knee, legW * 0.96, 0.27, legD * 0.96, 1, 0.045, pants, 0, -0.125, 0)
+    addBox(knee, legW + shape.shoeExtraW, 0.16, shape.shoeD, 1, 0.045, shoes, 0, -0.33, 0.028)
+    legs.push({ pivot, side, knee })
   }
 
   // --- UPPER BODY (waist pivot for lively bounce & tilt) ---
@@ -685,10 +692,14 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
       blend += (targetBlend - blend) * Math.min(1, delta * 10)
       if (moving) walkPhase += delta * (running ? 12.5 : 8.5)
 
-      // Legs swing
-      for (const { pivot, side } of legs) {
+      // Legs swing + natural knee bend on walk/run backswing
+      for (const { pivot, side, knee } of legs) {
         const swing = Math.sin(walkPhase) * side * (0.68 * blend)
         pivot.rotation.x = swing
+        const targetKnee = moving
+          ? Math.max(0, Math.cos(walkPhase) * side) * (running ? 0.85 : 0.52) * blend
+          : 0
+        knee.rotation.x += (targetKnee - knee.rotation.x) * Math.min(1, delta * 12)
       }
       // Arms swing opposite + lively pose presets
       for (const { pivot, side } of arms) {
