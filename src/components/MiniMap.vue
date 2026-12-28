@@ -29,9 +29,9 @@ export default defineComponent({
   },
   methods: {
     toMap(wx: number, wz: number): { x: number; y: number } {
-      // World spans roughly x: [-105, 105], z: [-105, 70]
-      const x = 60 + wx * 0.52
-      const y = 66 + wz * 0.52
+      // World spans roughly x: [-105, 255], z: [-105, 95] (includes Kota Dunia3D at [180, 0])
+      const x = 42 + wx * 0.27
+      const y = 62 + wz * 0.27
       return {
         x: Math.max(10, Math.min(110, x)),
         y: Math.max(10, Math.min(110, y)),

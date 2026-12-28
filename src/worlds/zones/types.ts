@@ -8,6 +8,7 @@ export type WorldZoneId =
   | 'mill'
   | 'market'
   | 'irrigation'
+  | 'city'
 
 export interface WorldZoneDef {
   id: WorldZoneId

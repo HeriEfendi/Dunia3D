@@ -159,7 +159,7 @@ export class WorldRuntime {
     }
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     if (zoneManager) {
-      if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation'].includes(location.id)) {
+      if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city'].includes(location.id)) {
         zoneManager.setActiveZone(location.id as WorldZoneId)
       } else if (location.id === 'pond' || location.id === 'windmill') {
         zoneManager.setActiveZone('farmstead')

@@ -18,6 +18,7 @@ import { createDirtTexture, createGrassTextures } from '../../assets/environment
 import { makeFabricMaterial } from '../../assets/humanoid'
 import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
 import { createZoneSilhouette } from './silhouette'
+import { createCityZone } from './city'
 import type { WorldZoneDef, ZoneRuntimeEntry } from './types'
 
 type ZonePose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh'
@@ -231,24 +232,186 @@ function makeActorUpdater(actors: ZoneActor[], extra?: (delta: number) => void):
   }
 }
 
-function addPad(parent: THREE.Object3D, w: number, d: number, color: string, kind: 'grass' | 'dirt' = 'grass'): void {
+let cachedOuterGrassMat: THREE.MeshStandardMaterial | null = null
+
+function getOuterGrassMat(): THREE.MeshStandardMaterial {
+  if (!cachedOuterGrassMat) {
+    const pair = createGrassTextures(9, 9)
+    cachedOuterGrassMat = new THREE.MeshStandardMaterial({
+      color: '#8ee09a',
+      map: pair.map,
+      bumpMap: pair.bumpMap,
+      bumpScale: 0.02,
+      roughness: 0.9,
+    })
+  }
+  return cachedOuterGrassMat
+}
+
+function createOrganicShapeGeo(radiusX: number, radiusZ: number, seed: number, depth = 0.08): THREE.BufferGeometry {
+  const shape = new THREE.Shape()
+  const points = 24
+  for (let i = 0; i <= points; i++) {
+    const a = (i / points) * Math.PI * 2
+    // Asymmetrical multi-lobe natural silhouette (never a rectangle/circle)
+    const wobble =
+      1 +
+      0.16 * Math.sin(a * 2 + seed * 1.7) +
+      0.12 * Math.cos(a * 3 - seed * 2.1) +
+      0.07 * Math.sin(a * 5 + seed * 0.9)
+    const x = Math.cos(a) * radiusX * wobble
+    const y = Math.sin(a) * radiusZ * wobble
+    if (i === 0) shape.moveTo(x, y)
+    else shape.lineTo(x, y)
+  }
+  shape.closePath()
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+  geo.rotateX(-Math.PI / 2)
+  // Normalize UVs to world-meter scale so grass/dirt textures tile evenly
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  const uv = geo.attributes.uv as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, pos.getX(i) * 0.09, pos.getZ(i) * 0.09)
+  }
+  uv.needsUpdate = true
+  return geo
+}
+
+function addPad(parent: THREE.Object3D, _w: number, _d: number, color: string, kind: 'grass' | 'dirt' = 'grass', seed = 1): void {
+  // Organic asymmetrical outer meadow matching farmstead exploration scale
+  const outer = new THREE.Mesh(createOrganicShapeGeo(30, 27, seed, 0.07), getOuterGrassMat())
+  outer.position.set(0, 0, 0)
+  outer.receiveShadow = true
+  parent.add(outer)
+
+  // Asymmetrical inner ground clearing tailored per zone
   const mat = kind === 'grass'
     ? new THREE.MeshStandardMaterial({
         color,
-        map: createGrassTextures(4, 4).map,
-        bumpMap: createGrassTextures(4, 4).bumpMap,
+        map: createGrassTextures(2, 2).map,
+        bumpMap: createGrassTextures(2, 2).bumpMap,
         bumpScale: 0.025,
         roughness: 0.88,
       })
     : new THREE.MeshStandardMaterial({
         color,
-        map: createDirtTexture(4, 4),
+        map: createDirtTexture(2, 2),
         roughness: 0.9,
       })
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), mat)
-  pad.position.set(0, 0.07, 0)
+  const pad = new THREE.Mesh(createOrganicShapeGeo(17.5, 15.8, seed + 4.3, 0.09), mat)
+  pad.position.set(0, 0.03, 0)
   pad.receiveShadow = true
   parent.add(pad)
+}
+
+function addWoodenCart(parent: THREE.Object3D, x: number, z: number, rotY = 0, cargoColor = '#f1c40f'): void {
+  const g = new THREE.Group()
+  g.position.set(x, 0, z)
+  g.rotation.y = rotY
+  parent.add(g)
+  const wood = solidMat('#9c6b3d', 0.72)
+  const darkWood = solidMat('#5d3a1f', 0.76)
+  const wheelMat = solidMat('#3a2c22', 0.74)
+  addCartoonBox(g, 1.5, 0.14, 2.2, 1, 0.03, wood, 0, 0.56, 0)
+  for (const sx of [-0.72, 0.72]) {
+    addCartoonBox(g, 0.1, 0.42, 2.2, 1, 0.02, wood, sx, 0.8, 0)
+  }
+  addCartoonBox(g, 1.5, 0.42, 0.1, 1, 0.02, wood, 0, 0.8, -1.06)
+  addCartoonBox(g, 1.15, 0.42, 1.45, 1, 0.1, solidMat(cargoColor, 0.68), 0, 0.86, -0.1)
+  // Front pull handles
+  for (const sx of [-0.48, 0.48]) {
+    addCartoonBox(g, 0.08, 0.08, 1.1, 1, 0.02, darkWood, sx, 0.58, 1.55)
+  }
+  for (const sx of [-0.82, 0.82]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12), wheelMat)
+    w.rotation.z = Math.PI / 2
+    w.position.set(sx, 0.42, 0.15)
+    w.castShadow = true
+    g.add(w)
+  }
+}
+
+function addWoodenBench(parent: THREE.Object3D, x: number, z: number, rotY = 0): void {
+  const g = new THREE.Group()
+  g.position.set(x, 0, z)
+  g.rotation.y = rotY
+  parent.add(g)
+  const wood = solidMat('#a97343', 0.7)
+  const darkWood = solidMat('#694526', 0.76)
+  addCartoonBox(g, 1.9, 0.1, 0.58, 1, 0.02, wood, 0, 0.48, 0)
+  addCartoonBox(g, 1.9, 0.46, 0.08, 1, 0.02, wood, 0, 0.78, -0.25)
+  for (const lx of [-0.75, 0.75]) {
+    addCartoonBox(g, 0.12, 0.48, 0.48, 1, 0.02, darkWood, lx, 0.24, 0)
+  }
+}
+
+function addBarrelCluster(parent: THREE.Object3D, x: number, z: number): void {
+  const wood = solidMat('#8f5d32', 0.72)
+  const hoop = solidMat('#3e464d', 0.45, 0.45)
+  for (const [ox, oz] of [[0, 0], [0.72, 0.22], [0.22, -0.68]] as const) {
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.88, 10), wood)
+    barrel.position.set(x + ox, 0.44, z + oz)
+    barrel.castShadow = true
+    parent.add(barrel)
+    for (const hy of [0.2, 0.68]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 5, 10), hoop)
+      band.rotation.x = Math.PI / 2
+      band.position.set(x + ox, hy, z + oz)
+      parent.add(band)
+    }
+  }
+}
+
+function addWoodenBoat(parent: THREE.Object3D, x: number, y: number, z: number, rotY = 0): void {
+  const g = new THREE.Group()
+  g.position.set(x, y, z)
+  g.rotation.y = rotY
+  parent.add(g)
+  const hull = solidMat('#8d5524', 0.7)
+  const seat = solidMat('#c48a4f', 0.74)
+  addCartoonBox(g, 1.35, 0.38, 3.2, 1, 0.12, hull, 0, 0.18, 0)
+  for (const sx of [-0.62, 0.62]) {
+    addCartoonBox(g, 0.12, 0.48, 3.1, 1, 0.04, hull, sx, 0.36, 0)
+  }
+  addCartoonBox(g, 1.24, 0.1, 0.34, 1, 0.02, seat, 0, 0.42, 0)
+  addCartoonBox(g, 1.24, 0.1, 0.34, 1, 0.02, seat, 0, 0.42, -0.95)
+}
+
+function addOuterPerimeterDecor(
+  parent: THREE.Object3D,
+  style: 'palm' | 'fruit' | 'broadleaf',
+  seed: number,
+): Array<[number, number, number]> {
+  const treeColliders: Array<[number, number, number]> = []
+  // Trees placed STRICTLY along the outer rim following the organic boundary
+  const count = 14
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + seed * 0.25
+    const wobble =
+      1 +
+      0.16 * Math.sin(a * 2 + seed * 1.7) +
+      0.12 * Math.cos(a * 3 - seed * 2.1) +
+      0.07 * Math.sin(a * 5 + seed * 0.9)
+    const jx = Math.cos(a) * 26.8 * wobble
+    const jz = Math.sin(a) * 24.0 * wobble
+    if (style === 'palm' && i % 2 === 0) {
+      addPalmTree(parent, jx, jz, 4.9 + (i % 3) * 0.6)
+    } else if (style === 'fruit') {
+      const fruitCol = i % 3 === 0 ? '#e74c3c' : i % 3 === 1 ? '#f39c12' : '#f1c40f'
+      addBroadleafTree(parent, jx, jz, 0.94 + (i % 3) * 0.14, fruitCol)
+    } else {
+      addBroadleafTree(parent, jx, jz, 0.96 + (i % 3) * 0.16)
+    }
+    treeColliders.push([jx, jz, 0.58])
+
+    if (i % 2 === 1) {
+      addBushCluster(parent, jx * 0.92, jz * 0.92, 0.95 + (i % 2) * 0.18)
+    }
+    if (i % 3 === 0) {
+      addRockCluster(parent, jx * 0.94, jz * 0.94 + 1.1, 0.85 + (i % 3) * 0.16)
+    }
+  }
+  return treeColliders
 }
 
 function addFenceRun(parent: THREE.Object3D, x0: number, z0: number, x1: number, z1: number, posts = 4, color = '#8d623b'): void {
@@ -362,7 +525,7 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
   detail.name = 'Zone_Terraces'
   detail.position.set(def.center[0], 0, def.center[1])
 
-  addPad(detail, 28, 28, '#95e29e', 'grass')
+  addPad(detail, 28, 28, '#95e29e', 'grass', 1)
 
   const waterMat = solidMat('#3db2ea', 0.16, 0.2)
   const bundMat = solidMat('#82c85b', 0.68)
@@ -532,6 +695,29 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ])
   silhouette.position.set(def.center[0], 0, def.center[1])
 
+  // Expanded side rice plots, hay bales, wooden cart & resting bench around the terraces
+  for (const [px, pz, pw, pd, tuftColor] of [
+    [15.8, -4.5, 8.2, 6.2, '#2ecc71'],
+    [16.2, 3.4, 7.6, 5.6, '#f1c40f'],
+    [-16.4, 1.8, 7.2, 7.0, '#27ae60'],
+  ] as const) {
+    addCartoonBox(detail, pw, 0.42, pd, 1, 0.1, bundMat, px, 0.21, pz, false, true)
+    const sideWater = new THREE.Mesh(new THREE.BoxGeometry(pw - 1.1, 0.08, pd - 1.1), waterMat)
+    sideWater.position.set(px, 0.44, pz)
+    detail.add(sideWater)
+    const tMat = solidMat(tuftColor, 0.58)
+    for (let sx = -pw / 2 + 1.4; sx < pw / 2 - 1.1; sx += 1.9) {
+      for (let sz = -pd / 2 + 1.4; sz < pd / 2 - 1.1; sz += 1.8) {
+        addCartoonBox(detail, 0.44, 0.55, 0.44, 1, 0.1, tMat, px + sx, 0.72, pz + sz, false, false)
+      }
+    }
+  }
+  addWoodenCart(detail, -14.2, -10.5, 0.5, '#f1c40f')
+  addWoodenBench(detail, -6.2, -11.4, 0)
+  addCartoonBox(detail, 1.5, 0.8, 0.95, 1, 0.14, solidMat('#e6be4c', 0.84), -14.6, 0.42, -5.6)
+  addCartoonBox(detail, 1.4, 0.75, 0.88, 1, 0.14, solidMat('#e6be4c', 0.84), -14.4, 1.14, -5.4)
+
+  const outerCircles = addOuterPerimeterDecor(detail, 'palm', 1)
   return {
     id: def.id,
     detail,
@@ -542,6 +728,9 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
         [-9.5, -9.6, 9.5, -3.4],   // Upper rice terrace (i=0, w=19, z=-6.5, d=6.2)
         [-8.75, -3.1, 8.75, 3.1],  // Middle rice terrace (i=1, w=17.5, z=0, d=6.2)
         [-8.0, 3.4, 8.0, 9.6],     // Lower rice terrace (i=2, w=16, z=6.5, d=6.2)
+        [11.7, -7.6, 19.9, -1.4],  // East upper side rice plot
+        [12.4, 0.6, 20.0, 6.2],    // East lower side rice plot
+        [-20.0, -1.7, -12.8, 5.3], // West side rice plot
       ],
       circles: [
         [6.5, 9.2, 1.1],
@@ -550,6 +739,7 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
         [11.2, -7.2, 0.55],        // Palm tree
         [11.5, 4.8, 0.55],         // Palm tree
         [-6.5, -5.0, 0.35],        // Lantern post
+        ...outerCircles,
       ],
     }),
     actors: toActorBodies(def, actors),
@@ -563,7 +753,7 @@ export function createOrchardZone(def: WorldZoneDef): ZoneRuntimeEntry {
   detail.name = 'Zone_Orchard'
   detail.position.set(def.center[0], 0, def.center[1])
 
-  addPad(detail, 28, 28, '#95e29e', 'grass')
+  addPad(detail, 28, 28, '#95e29e', 'grass', 2)
 
   // Glass greenhouse
   const gh = new THREE.Group()
@@ -724,13 +914,36 @@ export function createOrchardZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ])
   silhouette.position.set(def.center[0], 0, def.center[1])
 
+  // Expanded orchard plots (extra veggie beds, beehives, harvest cart, crates & bench)
+  for (const [bx, bz, cColor] of [
+    [-15.2, -1.2, '#e74c3c'], // tomatoes
+    [-15.2, 4.4, '#27ae60'],  // lettuce
+    [15.4, -2.5, '#f1c40f'],  // sunflowers
+    [15.4, 3.8, '#e84393'],   // strawberries
+  ] as const) {
+    addCartoonBox(detail, 5.2, 0.5, 3.4, 1, 0.08, bedWood, bx, 0.25, bz)
+    addCartoonBox(detail, 4.7, 0.2, 2.9, 1, 0.04, soilMat, bx, 0.46, bz, false, true)
+    const cMat = solidMat(cColor, 0.55)
+    for (const cx of [-1.4, 0, 1.4]) {
+      for (const cz of [-0.7, 0.7]) {
+        addCartoonBox(detail, 0.46, 0.52, 0.46, 2, 0.14, cMat, bx + cx, 0.74, bz + cz)
+      }
+    }
+  }
+  addWoodenCart(detail, -12.6, -11.2, 0.8, '#e67e22')
+  addBarrelCluster(detail, 13.8, 9.6)
+  addWoodenBench(detail, 1.8, -11.8, 0)
+  addCartoonBox(detail, 1.4, 1.5, 1.2, 1, 0.08, hiveMat, 12.2, 0.9, 4.5)
+  addCartoonBox(detail, 1.58, 0.22, 1.38, 1, 0.05, solidMat('#b9770e', 0.56), 12.2, 1.72, 4.5)
+
+  const outerCircles = addOuterPerimeterDecor(detail, 'fruit', 2)
   return {
     id: def.id,
     detail,
     silhouette,
     obstacles: offsetObstacles(def.center, {
       boxes: [[1.9, -8.1, 10.1, -1.9], [-11, -8.6, -6, -4.4]],
-      circles: [[-10.5, 1.5, 0.6], [10.5, 0, 0.6], [9.5, 9.5, 0.6]],
+      circles: [[-10.5, 1.5, 0.6], [10.5, 0, 0.6], [9.5, 9.5, 0.6], ...outerCircles],
     }),
     actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
@@ -743,7 +956,7 @@ export function createMillZone(def: WorldZoneDef): ZoneRuntimeEntry {
   detail.name = 'Zone_Mill'
   detail.position.set(def.center[0], 0, def.center[1])
 
-  addPad(detail, 28, 28, '#e3cfa6', 'dirt')
+  addPad(detail, 28, 28, '#e3cfa6', 'dirt', 3)
 
   // Red warehouse / rice mill barn with wood siding, gable wall, metal roof & barn windows
   const mill = new THREE.Group()
@@ -880,13 +1093,24 @@ export function createMillZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ])
   silhouette.position.set(def.center[0], 0, def.center[1])
 
+  // Expanded mill yard: extra rice drying mats, cargo cart, stacked barrels & grain sacks
+  for (const [mx, mz] of [[-15.2, 4.2], [-15.2, 9.2], [14.8, -2.5]] as const) {
+    addCartoonBox(detail, 4.4, 0.16, 3.4, 1, 0.04, matFrame, mx, 0.16, mz, false, true)
+    addCartoonBox(detail, 3.9, 0.14, 2.9, 1, 0.04, grainMat, mx, 0.24, mz, false, true)
+  }
+  addWoodenCart(detail, 13.2, 6.4, -0.6, '#d7be8f')
+  addBarrelCluster(detail, -12.6, -5.8)
+  addWoodenBench(detail, 1.8, 11.4, Math.PI)
+  addToyTruck(detail, 13.8, -8.2, Math.PI * 0.48, '#2e86c1', '#f1c40f')
+
+  const outerCircles = addOuterPerimeterDecor(detail, 'broadleaf', 3)
   return {
     id: def.id,
     detail,
     silhouette,
     obstacles: offsetObstacles(def.center, {
       boxes: [[-10.3, -8.3, -0.7, -0.7], [6.5, 3.2, 9.5, 7.8]],
-      circles: [[2.5, -5.5, 2.1], [7.2, -5.5, 2.1]],
+      circles: [[2.5, -5.5, 2.1], [7.2, -5.5, 2.1], ...outerCircles],
     }),
     actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
@@ -899,7 +1123,7 @@ export function createMarketZone(def: WorldZoneDef): ZoneRuntimeEntry {
   detail.name = 'Zone_Market'
   detail.position.set(def.center[0], 0, def.center[1])
 
-  addPad(detail, 28, 28, '#ddd0bc', 'dirt')
+  addPad(detail, 28, 28, '#ddd0bc', 'dirt', 4)
 
   const addStall = (x: number, z: number, rotY: number, awningColor: string, goodsColor: string) => {
     const g = new THREE.Group()
@@ -1016,13 +1240,22 @@ export function createMarketZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ])
   silhouette.position.set(def.center[0], 0, def.center[1])
 
+  // Expanded market plaza: extra wing stalls, outdoor café tables, benches & produce carts
+  addStall(-14.2, -1.5, Math.PI * 0.5, '#9b59b6', '#f1c40f')
+  addStall(14.5, -5.0, -Math.PI * 0.5, '#1abc9c', '#e74c3c')
+  addWoodenBench(detail, -10.8, 9.2, 0.2)
+  addWoodenBench(detail, 10.6, 8.8, -0.25)
+  addWoodenCart(detail, -14.0, 6.4, 0.4, '#2ecc71')
+  addBarrelCluster(detail, 13.8, 3.2)
+
+  const outerCircles = addOuterPerimeterDecor(detail, 'broadleaf', 4)
   return {
     id: def.id,
     detail,
     silhouette,
     obstacles: offsetObstacles(def.center, {
       boxes: [[-9.2, -8, -3.8, -5], [-2.2, -9.2, 3.2, -6.4], [4.8, -7.5, 10.2, -4.5], [6.2, -0.2, 9.4, 5.2]],
-      circles: [[-11, 0, 0.55], [11.5, -10.5, 0.55]],
+      circles: [[-11, 0, 0.55], [11.5, -10.5, 0.55], ...outerCircles],
     }),
     actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
@@ -1035,7 +1268,7 @@ export function createIrrigationZone(def: WorldZoneDef): ZoneRuntimeEntry {
   detail.name = 'Zone_Irrigation'
   detail.position.set(def.center[0], 0, def.center[1])
 
-  addPad(detail, 28, 28, '#95e29e', 'grass')
+  addPad(detail, 28, 28, '#95e29e', 'grass', 5)
 
   const waterMat = solidMat('#3498db', 0.14, 0.24)
   const wood = solidMat('#8f5d32', 0.62)
@@ -1210,13 +1443,27 @@ export function createIrrigationZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ])
   silhouette.position.set(def.center[0], 0, def.center[1])
 
+  // Expanded irrigation area: west wooden dock, moored rowboat, extra rice plot & water barrels
+  addCartoonBox(detail, 3.2, 0.24, 4.2, 1, 0.05, wood, -13.2, 0.42, 4.8)
+  addWoodenBoat(detail, -10.2, 0.14, 3.2, 0.28)
+  addWoodenBench(detail, 3.2, 8.8, Math.PI * 0.9)
+  addBarrelCluster(detail, 11.8, -5.6)
+  addWoodenCart(detail, -12.6, -6.2, 0.45, '#2ecc71')
+  addCartoonBox(detail, 6.2, 0.28, 4.2, 1, 0.06, solidMat('#7a5130', 0.72), 14.2, 0.2, 7.6, false, true)
+  for (let rx = 12.2; rx <= 16.2; rx += 2.0) {
+    for (let rz = 6.4; rz <= 8.8; rz += 1.6) {
+      addCartoonBox(detail, 0.45, 0.72, 0.45, 1, 0.1, solidMat('#2ecc71', 0.58), rx, 0.62, rz, false, false)
+    }
+  }
+
+  const outerCircles = addOuterPerimeterDecor(detail, 'palm', 5)
   return {
     id: def.id,
     detail,
     silhouette,
     obstacles: offsetObstacles(def.center, {
       boxes: [[3.2, -9.3, 11, -5.0]],
-      circles: [[-7.5, 1.8, 2.0], [-4.8, 9.2, 1.1]],
+      circles: [[-7.5, 1.8, 2.0], [-4.8, 9.2, 1.1], ...outerCircles],
     }),
     actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors, (delta) => {
@@ -1232,6 +1479,7 @@ export function createSatelliteZoneEntry(def: WorldZoneDef): ZoneRuntimeEntry | 
     case 'mill': return createMillZone(def)
     case 'market': return createMarketZone(def)
     case 'irrigation': return createIrrigationZone(def)
+    case 'city': return createCityZone(def)
     default: return null
   }
 }

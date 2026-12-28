@@ -62,6 +62,15 @@ export const WORLD_ZONES: WorldZoneDef[] = [
     accentColor: '#3498db',
     silhouetteColor: 0x6c9cb8,
   },
+  {
+    id: 'city',
+    name: 'Kota Dunia3D',
+    description: 'Kota besar berisi 14 bangunan: RS, laboratorium, sekolah, museum, pabrik, pusat antariksa & lainnya.',
+    center: [180, 0],
+    spawnOffset: [0, 12],
+    accentColor: '#9b59b6',
+    silhouetteColor: 0x6c7a96,
+  },
 ]
 
 export const WORLD_ZONE_MAP: Record<WorldZoneId, WorldZoneDef> = Object.fromEntries(
@@ -80,6 +89,8 @@ export const WORLD_ROAD_SEGMENTS: Array<Array<[number, number]>> = [
   [[-10, 12], [-34, 24], [-58, 40]],
   // Farmstead <-> Market (south-east)
   [[14, 12], [38, 32], [60, 50]],
+  // Orchard <-> City (main eastern highway)
+  [[88, 0], [116, 0], [140, 0]],
   // Outer ring roads connecting neighboring zones
   [[-58, -56], [-32, -68], [-12, -74]], // Terraces <-> Mill
   [[14, -72], [44, -46], [66, -16]],    // Mill <-> Orchard

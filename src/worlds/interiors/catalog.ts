@@ -1,4 +1,5 @@
 import type { WorldZoneId } from '../zones/types'
+import { CITY_BUILDINGS } from '../zones/city'
 import type { CartoonPose } from '../../assets/humanoid'
 
 export type InteriorPropKind =
@@ -327,6 +328,139 @@ export const BUILDING_INTERIORS: BuildingInteriorDef[] = [
     ],
   },
 ]
+
+// Automatically generate all 14 enterable City interiors anchored to CITY_BUILDINGS so door coords always match
+const CITY_CENTER: [number, number] = [180, 0]
+const CITY_INTERIOR_TEMPLATES: Record<string, Omit<BuildingInteriorDef, 'id' | 'label' | 'zoneId' | 'doorPos' | 'exitPos' | 'doorRadius'>> = {
+  space_center: {
+    width: 11.4, depth: 8.6, height: 4.4, wallColor: '#e2eaf2', floorColor: '#334155', trimColor: '#1e293b', accentColor: '#e74c3c',
+    props: [
+      { kind: 'pump_panel', x: -3.2, z: -2.6 }, { kind: 'pump_panel', x: 0, z: -2.6 }, { kind: 'desk', x: 3.4, z: -2.2, rotY: -Math.PI / 2 },
+      { kind: 'desk', x: -2.8, z: 1.2 }, { kind: 'desk', x: 2.8, z: 1.2 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'engineer', x: -0.6, z: -0.6, rotY: 0.2, pose: 'explain' }, { kind: 'npc', id: 'buyer', x: 1.8, z: 0.4, rotY: -0.8, pose: 'greet' }],
+  },
+  lab: {
+    width: 10.2, depth: 8.0, height: 4.0, wallColor: '#eaf6fb', floorColor: '#cbd5e1', trimColor: '#3b6e8c', accentColor: '#1abc9c',
+    props: [
+      { kind: 'workbench', x: -2.8, z: -2.2 }, { kind: 'workbench', x: 2.8, z: -2.2 }, { kind: 'pump_panel', x: 0, z: -2.6 },
+      { kind: 'bookshelf', x: -4.2, z: 0.8, rotY: Math.PI / 2 }, { kind: 'desk', x: 2.6, z: 1.4, rotY: -Math.PI / 2 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'engineer', x: -0.4, z: -0.4, rotY: 0.4, pose: 'working' }],
+  },
+  hospital: {
+    width: 10.8, depth: 8.2, height: 4.1, wallColor: '#f8fbfd', floorColor: '#d9e6ee', trimColor: '#64748b', accentColor: '#e53935',
+    props: [
+      { kind: 'bed', x: -3.2, z: -2.1, rotY: 0, color: '#63b3ed' }, { kind: 'bed', x: 3.2, z: -2.1, rotY: 0, color: '#63b3ed' },
+      { kind: 'desk', x: 0, z: -2.2 }, { kind: 'sofa', x: -2.8, z: 1.6, rotY: Math.PI / 2, color: '#2ecc71' }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'villager', x: 0.2, z: -0.4, rotY: 0.1, pose: 'greet' }],
+  },
+  office: {
+    width: 10.4, depth: 8.0, height: 4.2, wallColor: '#e2e8f0', floorColor: '#94a3b8', trimColor: '#334155', accentColor: '#2563eb',
+    props: [
+      { kind: 'desk', x: -2.8, z: -1.8 }, { kind: 'desk', x: 2.8, z: -1.8 }, { kind: 'table', x: 0, z: 0.6, color: '#475569' },
+      { kind: 'bookshelf', x: -4.2, z: -0.6, rotY: Math.PI / 2 }, { kind: 'sofa', x: 3.2, z: 1.6, rotY: -Math.PI / 2, color: '#2563eb' }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'buyer', x: -0.6, z: -0.2, rotY: 0.4, pose: 'explain' }],
+  },
+  museum: {
+    width: 11.0, depth: 8.4, height: 4.4, wallColor: '#f5efe2', floorColor: '#d6cbb5', trimColor: '#8d6e3f', accentColor: '#d4af37',
+    props: [
+      { kind: 'rug', x: 0, z: 0.2, color: '#8e2424', scale: 1.25 }, { kind: 'bookshelf', x: -4.2, z: -1.8, rotY: Math.PI / 2 },
+      { kind: 'bookshelf', x: 4.2, z: -1.8, rotY: -Math.PI / 2 }, { kind: 'market_counter', x: 0, z: -2.2, color: '#d4af37' }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'vendor', x: 0.4, z: -0.6, rotY: -0.3, pose: 'explain' }],
+  },
+  school: {
+    width: 10.8, depth: 8.0, height: 4.0, wallColor: '#fef3d8', floorColor: '#b89468', trimColor: '#7a4b26', accentColor: '#2980b9',
+    props: [
+      { kind: 'desk', x: 0, z: -2.3 }, { kind: 'desk', x: -2.6, z: 0.2 }, { kind: 'desk', x: 2.6, z: 0.2 },
+      { kind: 'desk', x: -2.6, z: 2.0 }, { kind: 'desk', x: 2.6, z: 2.0 }, { kind: 'bookshelf', x: -4.4, z: -1.6, rotY: Math.PI / 2 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'villager', x: 0, z: -1.1, rotY: 0.1, pose: 'explain' }],
+  },
+  souvenir: {
+    width: 8.4, depth: 6.8, height: 3.6, wallColor: '#fce4ec', floorColor: '#c9a67d', trimColor: '#ad1457', accentColor: '#f1c40f',
+    props: [
+      { kind: 'market_counter', x: 0, z: -1.5, color: '#e91e63' }, { kind: 'bookshelf', x: -3.1, z: -0.6, rotY: Math.PI / 2 },
+      { kind: 'crate', x: 2.8, z: -1.2 }, { kind: 'rug', x: 0, z: 0.8, color: '#f1c40f', scale: 0.9 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'vendor', x: -0.2, z: -2.2, rotY: 0.2, pose: 'greet' }],
+  },
+  artisan: {
+    width: 8.8, depth: 7.0, height: 3.6, wallColor: '#f7e5c6', floorColor: '#a67a50', trimColor: '#6f4321', accentColor: '#e67e22',
+    props: [
+      { kind: 'workbench', x: -2.2, z: -1.8 }, { kind: 'bookshelf', x: 3.2, z: -1.2, rotY: -Math.PI / 2 },
+      { kind: 'crate', x: 2.6, z: 1.0 }, { kind: 'sacks', x: -2.8, z: 1.0 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'gardener', x: -0.4, z: -0.4, rotY: 0.4, pose: 'working' }],
+  },
+  cafe: {
+    width: 8.8, depth: 7.0, height: 3.6, wallColor: '#f5e6d3', floorColor: '#8d623b', trimColor: '#4e342e', accentColor: '#27ae60',
+    props: [
+      { kind: 'market_counter', x: 0, z: -1.8, color: '#6d4c41' }, { kind: 'table', x: -2.4, z: 0.9, color: '#a97343', scale: 0.85 },
+      { kind: 'table', x: 2.4, z: 0.9, color: '#a97343', scale: 0.85 }, { kind: 'sofa', x: 2.8, z: 2.1, rotY: Math.PI, color: '#27ae60' }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'vendor', x: -0.2, z: -2.4, rotY: 0.1, pose: 'greet' }, { kind: 'animal', id: 'cat', x: -2.8, z: 2.0, rotY: 0.6 }],
+  },
+  carpentry: {
+    width: 9.2, depth: 7.2, height: 3.8, wallColor: '#d9a773', floorColor: '#9c7246', trimColor: '#5d3a1f', accentColor: '#f39c12',
+    props: [
+      { kind: 'workbench', x: -2.2, z: -1.8 }, { kind: 'workbench', x: 2.2, z: -1.8 }, { kind: 'crate', x: -3.4, z: 1.2 },
+      { kind: 'sacks', x: 3.0, z: 1.1 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'miller', x: 0, z: -0.2, rotY: 0.4, pose: 'working' }],
+  },
+  factory: {
+    width: 11.4, depth: 8.6, height: 4.5, wallColor: '#94a3b8', floorColor: '#64748b', trimColor: '#334155', accentColor: '#f97316',
+    props: [
+      { kind: 'mill_machine', x: -3.2, z: -2.0 }, { kind: 'mill_machine', x: 0.8, z: -2.0 }, { kind: 'pump_panel', x: 4.2, z: -1.8 },
+      { kind: 'crate', x: -3.8, z: 1.6 }, { kind: 'sacks', x: 3.2, z: 1.5 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'driver', x: -0.4, z: 0.2, rotY: -0.3, pose: 'working' }],
+  },
+  warehouse: {
+    width: 10.8, depth: 8.2, height: 4.3, wallColor: '#cbd5e1', floorColor: '#8d99a6', trimColor: '#475569', accentColor: '#3498db',
+    props: [
+      { kind: 'sacks', x: -3.2, z: -2.0 }, { kind: 'sacks', x: 0, z: -2.2 }, { kind: 'sacks', x: 3.2, z: -2.0 },
+      { kind: 'crate', x: -3.6, z: 1.2 }, { kind: 'crate', x: 3.4, z: 1.2 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'miller', x: 0.2, z: 0.2, rotY: 0.3, pose: 'working' }, { kind: 'animal', id: 'cat', x: -2.0, z: 1.4, rotY: 0.9 }],
+  },
+  garage: {
+    width: 9.8, depth: 7.6, height: 4.0, wallColor: '#dbe4ea', floorColor: '#64748b', trimColor: '#1e293b', accentColor: '#e74c3c',
+    props: [
+      { kind: 'workbench', x: -2.8, z: -2.2 }, { kind: 'pipe', x: 3.2, z: -1.8 }, { kind: 'crate', x: -3.2, z: 1.4 },
+      { kind: 'pump_panel', x: 0.4, z: -2.4 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'driver', x: -0.4, z: -0.2, rotY: 0.3, pose: 'working' }],
+  },
+  construction: {
+    width: 10.0, depth: 7.8, height: 4.0, wallColor: '#e0b88a', floorColor: '#9ca3af', trimColor: '#d97706', accentColor: '#f97316',
+    props: [
+      { kind: 'crate', x: -3.0, z: -1.8 }, { kind: 'sacks', x: 2.8, z: -1.8 }, { kind: 'workbench', x: 0, z: -2.2 },
+      { kind: 'crate', x: -3.0, z: 1.4 }, { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [{ kind: 'npc', id: 'farmer', x: 0, z: -0.2, rotY: 0.2, pose: 'working' }],
+  },
+}
+
+for (const spec of CITY_BUILDINGS) {
+  const tpl = CITY_INTERIOR_TEMPLATES[spec.kind]
+  if (!tpl) continue
+  const wx = CITY_CENTER[0] + spec.x
+  const wz = CITY_CENTER[1] + spec.z + spec.d * 0.5 + 0.6
+  BUILDING_INTERIORS.push({
+    id: spec.id,
+    label: spec.label,
+    zoneId: 'city',
+    doorPos: [wx, wz],
+    exitPos: [wx, wz + 2.2],
+    doorRadius: 4.2,
+    ...tpl,
+  })
+}
 
 const INTERIOR_MAP = new Map(BUILDING_INTERIORS.map((item) => [item.id, item]))
 
