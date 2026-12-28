@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { makeCanvasTexture } from '../../core/canvas'
 import { makeFabricMaterial } from '../materials/fabric'
 import type { FabricKind } from '../materials/fabric'
 import {
@@ -50,7 +51,7 @@ export interface CartoonHumanProfile {
   shoesColor?: string
   beltColor?: string
   gloveColor?: string
-  handStyle?: 'block' | 'lego-c'
+  handStyle?: 'mitten' | 'block' | 'lego-c'
   overalls?: boolean
   overallsColor?: string
   scarf?: boolean
@@ -85,14 +86,97 @@ function solidMat(color: string, roughness = 0.56, metalness = 0): THREE.MeshSta
   return mat
 }
 
-function getLegoHandGeo(): THREE.BufferGeometry {
-  const key = 'lego-c-hand'
-  let geo = geoCache.get(key)
-  if (!geo) {
-    geo = new THREE.TorusGeometry(0.068, 0.025, 6, 12, Math.PI * 1.48)
-    geoCache.set(key, geo)
+let fingerLinesMat: THREE.MeshStandardMaterial | undefined
+
+function getFingerLinesMaterial(): THREE.MeshStandardMaterial {
+  if (fingerLinesMat) return fingerLinesMat
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas 2D context is unavailable')
+  ctx.clearRect(0, 0, size, size)
+  ctx.strokeStyle = 'rgba(35, 25, 20, 0.88)'
+  ctx.lineWidth = 7
+  ctx.lineCap = 'round'
+  for (const x of [size * 0.25, size * 0.5, size * 0.75]) {
+    ctx.beginPath()
+    ctx.moveTo(x, size * 0.14)
+    ctx.lineTo(x, size * 0.88)
+    ctx.stroke()
   }
-  return geo
+  fingerLinesMat = new THREE.MeshStandardMaterial({
+    map: makeCanvasTexture(canvas, 1, 1),
+    transparent: true,
+    alphaTest: 0.02,
+    depthWrite: false,
+    roughness: 0.7,
+    metalness: 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  })
+  return fingerLinesMat
+}
+
+function addMittenHand(
+  pivot: THREE.Object3D,
+  armW: number,
+  side: number,
+  isFemale: boolean,
+  handMat: THREE.MeshStandardMaterial,
+): void {
+  const s = isFemale ? 0.90 : 1.0
+  const handGroup = new THREE.Group()
+  handGroup.position.set(0, -0.39, 0.0)
+  pivot.add(handGroup)
+
+  const palmW = armW * 0.80
+  const palmH = 0.145 * s
+  const palmD = 0.145 * s
+
+  // Rounded wrist + palm + joined 4-finger block
+  addBox(handGroup, palmW, 0.055 * s, palmD * 0.96, 1, 0.02 * s, handMat, 0, -0.015 * s, 0)
+  addBox(handGroup, palmW * 1.04, palmH, palmD, 2, 0.042 * s, handMat, 0, -0.078 * s, 0.005)
+
+  // Mirrored thumb tucked slightly inward & forward
+  const thumb = addBox(
+    handGroup,
+    0.052 * s,
+    0.088 * s,
+    0.062 * s,
+    1,
+    0.022 * s,
+    handMat,
+    -side * (palmW * 0.56),
+    -0.065 * s,
+    0.032 * s,
+  )
+  thumb.rotation.z = -side * 0.36
+  thumb.rotation.x = -0.25
+
+  // Flat transparent sticker decal for the 3 finger separator lines (tucked inside flat face)
+  const decalMat = getFingerLinesMaterial()
+  const decalW = palmW * 0.66
+  const decalH = palmH * 0.36
+  const decalY = -0.082 * s
+  const decalGeoKey = `fline:${decalW}:${decalH}`
+  let decalGeo = geoCache.get(decalGeoKey)
+  if (!decalGeo) {
+    decalGeo = new THREE.PlaneGeometry(decalW, decalH)
+    geoCache.set(decalGeoKey, decalGeo)
+  }
+
+  const frontDecal = new THREE.Mesh(decalGeo, decalMat)
+  frontDecal.position.set(0, decalY, 0.005 + palmD * 0.5 + 0.0005)
+  frontDecal.receiveShadow = true
+  handGroup.add(frontDecal)
+
+  const backDecal = new THREE.Mesh(decalGeo, decalMat)
+  backDecal.position.set(0, decalY, 0.005 - palmD * 0.5 - 0.0005)
+  backDecal.rotation.y = Math.PI
+  backDecal.receiveShadow = true
+  handGroup.add(backDecal)
 }
 
 function getCapingGeo(kind: 'outer' | 'rim' | 'cap'): THREE.BufferGeometry {
@@ -396,20 +480,13 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     const pivot = new THREE.Group()
     pivot.position.set(side * shoulderX, 0.50, 0)
     torsoPivot.add(pivot)
-    // Short sleeve + bare forearm + optional LEGO C-grip hand/work glove
+    // Short sleeve + bare forearm + rounded mitten hand (thumb + joined fingers with dark lines)
     addBox(pivot, armW, 0.22, 0.19 * (isFemale ? 0.90 : 1.0), 1, 0.045, shirt, 0, -0.07, 0)
     addBox(pivot, armW * 0.90, 0.24, 0.175 * (isFemale ? 0.90 : 1.0), 1, 0.045, skin, 0, -0.27, 0)
-    if (profile.handStyle === 'lego-c') {
-      // Rounded wrist cuff + iconic C-grip toy hand
-      addBox(pivot, armW * 0.78, 0.07, 0.15 * (isFemale ? 0.92 : 1.0), 1, 0.025, handMat, 0, -0.39, 0.0)
-      const cHand = new THREE.Mesh(getLegoHandGeo(), handMat)
-      cHand.position.set(0, -0.45, 0.02)
-      cHand.rotation.set(0, Math.PI / 2, -Math.PI * 0.25)
-      if (isFemale) cHand.scale.setScalar(0.90)
-      cHand.castShadow = true
-      pivot.add(cHand)
-    } else {
+    if (profile.handStyle === 'block') {
       addBox(pivot, armW * 0.86, 0.12, 0.16 * (isFemale ? 0.90 : 1.0), 1, 0.045, handMat, 0, -0.44, 0.01)
+    } else {
+      addMittenHand(pivot, armW, side, isFemale, handMat)
     }
     arms.push({ pivot, side })
   }

@@ -18,3 +18,9 @@ export {
   type MouthStyle,
   type TalkSequenceStyle,
 } from './expressions'
+export {
+  PROFESSION_OUTFITS,
+  applyOutfitPreset,
+  type OutfitCategory,
+  type ProfessionOutfitPreset,
+} from './outfits'

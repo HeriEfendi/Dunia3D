@@ -313,9 +313,117 @@ export const CHARACTER_ROSTER: CharacterRosterEntry[] = [
 ]
 
 const ROSTER_MAP = new Map(CHARACTER_ROSTER.map((entry) => [entry.id, entry]))
+const STORAGE_KEY = 'dunia3d.characters.v1'
+
+interface StoredCharacterState {
+  overrides: Record<string, CharacterRosterEntry>
+  custom: CharacterRosterEntry[]
+}
+
+function loadStoredState(): StoredCharacterState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { overrides: {}, custom: [] }
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return { overrides: {}, custom: [] }
+    const parsed = JSON.parse(raw) as Partial<StoredCharacterState>
+    return {
+      overrides: parsed.overrides && typeof parsed.overrides === 'object' ? parsed.overrides : {},
+      custom: Array.isArray(parsed.custom) ? parsed.custom : [],
+    }
+  } catch {
+    return { overrides: {}, custom: [] }
+  }
+}
+
+const storedState: StoredCharacterState = loadStoredState()
+
+function persistState(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(storedState))
+  } catch {
+    // Ignore storage quota errors in restricted webviews.
+  }
+}
+
+function cloneEntry(entry: CharacterRosterEntry): CharacterRosterEntry {
+  return {
+    ...entry,
+    profile: { ...entry.profile },
+  }
+}
+
+export function getAllCharacters(): CharacterRosterEntry[] {
+  const builtins = CHARACTER_ROSTER.map((base) => cloneEntry(storedState.overrides[base.id] ?? base))
+  const customs = storedState.custom.map((entry) => cloneEntry(entry))
+  return [...builtins, ...customs]
+}
+
+export function getCharacterEntry(id: string): CharacterRosterEntry {
+  const override = storedState.overrides[id]
+  if (override) return cloneEntry(override)
+  const custom = storedState.custom.find((item) => item.id === id)
+  if (custom) return cloneEntry(custom)
+  return cloneEntry(ROSTER_MAP.get(id) ?? CHARACTER_ROSTER[0]!)
+}
+
+export function isCustomCharacter(id: string): boolean {
+  return !ROSTER_MAP.has(id)
+}
+
+export function hasCharacterOverride(id: string): boolean {
+  return Boolean(storedState.overrides[id])
+}
+
+export function saveCharacterEntry(entry: CharacterRosterEntry): CharacterRosterEntry {
+  const clean = cloneEntry(entry)
+  clean.profile.name = clean.label
+  if (ROSTER_MAP.has(clean.id)) {
+    storedState.overrides[clean.id] = clean
+  } else {
+    const idx = storedState.custom.findIndex((item) => item.id === clean.id)
+    if (idx >= 0) storedState.custom[idx] = clean
+    else storedState.custom.push(clean)
+  }
+  persistState()
+  return cloneEntry(clean)
+}
+
+export function deleteCustomCharacter(id: string): boolean {
+  if (!isCustomCharacter(id)) return false
+  const idx = storedState.custom.findIndex((item) => item.id === id)
+  if (idx < 0) return false
+  storedState.custom.splice(idx, 1)
+  persistState()
+  return true
+}
+
+export function resetCharacterOverride(id: string): CharacterRosterEntry | null {
+  if (!ROSTER_MAP.has(id)) return null
+  delete storedState.overrides[id]
+  persistState()
+  return cloneEntry(ROSTER_MAP.get(id)!)
+}
+
+export function createCharacterId(label: string): string {
+  const slug = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 20) || 'karakter'
+  let candidate = `custom_${slug}`
+  let counter = 2
+  const used = new Set(getAllCharacters().map((c) => c.id))
+  while (used.has(candidate)) {
+    candidate = `custom_${slug}_${counter++}`
+  }
+  return candidate
+}
 
 export function createRosterCharacter(id: string): THREE.Group {
-  const entry = ROSTER_MAP.get(id) ?? CHARACTER_ROSTER[0]!
+  const entry = getCharacterEntry(id)
   const character = createCartoonHuman(entry.profile)
   character.userData.role = entry.role
   if (entry.defaultPose) {
@@ -326,6 +434,6 @@ export function createRosterCharacter(id: string): THREE.Group {
 
 export function buildCharacterFactories(): Record<string, () => THREE.Group> {
   return Object.fromEntries(
-    CHARACTER_ROSTER.map((entry) => [entry.id, () => createRosterCharacter(entry.id)]),
+    getAllCharacters().map((entry) => [entry.id, () => createRosterCharacter(entry.id)]),
   )
 }

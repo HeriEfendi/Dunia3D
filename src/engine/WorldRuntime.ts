@@ -256,6 +256,11 @@ export class WorldRuntime {
     this.controls.update()
   }
 
+  registerCharacterFactory(id: string, factory: () => THREE.Object3D | Promise<THREE.Object3D>): void {
+    const factories = (this.scene.userData.characterFactories ??= {}) as Record<string, () => THREE.Object3D | Promise<THREE.Object3D>>
+    factories[id] = factory
+  }
+
   async setPlayerCharacter(id: string): Promise<boolean> {
     const factories = this.scene.userData.characterFactories as Record<string, (() => THREE.Object3D | Promise<THREE.Object3D>)> | undefined
     const factory = factories?.[id]

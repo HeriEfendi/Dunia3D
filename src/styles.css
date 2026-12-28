@@ -863,6 +863,12 @@ body {
   font-weight: 600;
 }
 
+.character-picker-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .character-picker select {
   max-width: 145px;
   border: 1px solid var(--border);
@@ -872,6 +878,21 @@ body {
   color: #f1f6fc;
   font: 600 10.5px 'DM Sans', sans-serif;
   outline: none;
+}
+
+.character-edit-btn {
+  border: 1px solid rgba(46, 204, 113, 0.45);
+  background: rgba(46, 204, 113, 0.16);
+  color: #8df0b4;
+  border-radius: 7px;
+  padding: 4px 9px;
+  font: 700 10.5px 'DM Sans', sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.character-edit-btn:hover {
+  background: rgba(46, 204, 113, 0.28);
 }
 
 .location-toast {

@@ -6,7 +6,8 @@ import type { WorldZoneId } from './worlds/zones'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
-import { CHARACTER_ROSTER } from './worlds/characters/roster'
+import { createRosterCharacter, getAllCharacters, type CharacterRosterEntry } from './worlds/characters/roster'
+import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import { loadProject, saveProject } from './data/database'
 import {
   buildChunksFromEntities,
@@ -35,8 +36,10 @@ const chunkStats = ref<ChunkStreamStats | null>(null)
 const activeZoneId = ref<WorldZoneId>('farmstead')
 const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation'])
 const worldTime = ref(15)
+const characterList = ref<CharacterRosterEntry[]>(getAllCharacters())
 const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
+const showCharacterEditor = ref(false)
 const zoomPercent = ref(100)
 const joystickTransform = ref('translate(0px, 0px)')
 const loadingVisible = ref(true)
@@ -44,7 +47,30 @@ const loadingPercent = ref(0)
 const loadingLabel = ref('Menyiapkan dunia')
 const loadingFailures = ref(0)
 const sidebarOpen = ref(false)
+const showTimePopover = ref(false)
+const uiMode = ref<'compact' | 'classic'>(
+  typeof window !== 'undefined' && window.localStorage?.getItem('dunia3d.uiMode') === 'classic'
+    ? 'classic'
+    : 'compact',
+)
+const formattedTime = computed(() =>
+  `${String(Math.floor(worldTime.value) % 24).padStart(2, '0')}:${String(Math.round((worldTime.value % 1) * 60)).padStart(2, '0')}`,
+)
 let world: WorldRuntime | undefined
+
+function toggleUiMode(): void {
+  uiMode.value = uiMode.value === 'compact' ? 'classic' : 'compact'
+  try {
+    window.localStorage?.setItem('dunia3d.uiMode', uiMode.value)
+  } catch { /* ignore */ }
+}
+
+function openLocationsDrawer(): void {
+  mode.value = 'explore'
+  world?.setMode('explore')
+  showLocations.value = true
+  sidebarOpen.value = true
+}
 
 const selectedEntity = computed(() =>
   selectedEntityId.value ? project.value.entities.find((item) => item.id === selectedEntityId.value) ?? null : null,
@@ -304,9 +330,30 @@ async function toggleFullscreen(): Promise<void> {
 async function switchCharacter(id: string): Promise<void> {
   if (!world || id === activeCharacter.value) return
   characterLoading.value = true
+  world.registerCharacterFactory(id, () => createRosterCharacter(id))
   const changed = await world.setPlayerCharacter(id)
   if (changed) activeCharacter.value = id
   characterLoading.value = false
+}
+
+async function onCharacterSaved(entry: CharacterRosterEntry): Promise<void> {
+  characterList.value = getAllCharacters()
+  if (world) {
+    world.registerCharacterFactory(entry.id, () => createRosterCharacter(entry.id))
+    characterLoading.value = true
+    const changed = await world.setPlayerCharacter(entry.id)
+    if (changed) activeCharacter.value = entry.id
+    characterLoading.value = false
+  }
+  showCharacterEditor.value = false
+}
+
+async function onCharacterDeleted(deletedId: string): Promise<void> {
+  characterList.value = getAllCharacters()
+  if (activeCharacter.value === deletedId) {
+    const fallback = characterList.value[0]?.id ?? 'farmer'
+    await switchCharacter(fallback)
+  }
 }
 
 function moveJoystick(event: PointerEvent): void {
@@ -331,7 +378,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <main class="app-shell">
+  <main class="app-shell" :data-ui="uiMode">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Dunia 3D beranda"><span class="brand-mark">D</span><span>Dunia<span class="brand-light">3D</span></span></a>
       <span class="topbar-divider" aria-hidden="true"></span>
@@ -421,11 +468,43 @@ async function save(): Promise<void> {
         <button class="mode-item" :class="{ active: mode === 'explore' }" @click="setMode('explore')"><span class="mode-icon">◉</span><span><strong>Jelajahi</strong><small>Berjalan di dunia</small></span><span class="mode-arrow">↗</span></button>
         <button class="mode-item" :class="{ active: mode === 'build' }" @click="setMode('build')"><span class="mode-icon">＋</span><span><strong>Bangun</strong><small>Tambah, geser, hapus</small></span><span class="mode-arrow">↗</span></button>
         <button class="mode-item" disabled><span class="mode-icon">◷</span><span><strong>Kreator</strong><small>Segera hadir</small></span></button>
+        <div class="ui-switch-row">
+          <span>Tampilan: <strong>{{ uiMode === 'compact' ? 'Ringkas' : 'Klasik' }}</strong></span>
+          <button @click="toggleUiMode">{{ uiMode === 'compact' ? 'Pakai Klasik' : 'Pakai Ringkas' }}</button>
+        </div>
         <div class="sidebar-footer"><span class="status-pulse"></span><span>Semesta lokal</span><span class="version">ALPHA 0.2</span></div>
       </aside>
+      <div v-if="sidebarOpen" class="compact-drawer-backdrop" @click="sidebarOpen = false"></div>
 
       <section class="world-panel">
         <div ref="viewport" class="viewport" :class="{ 'build-cursor': mode === 'build' && armedAsset }" aria-label="Viewport dunia 3D">
+          <div class="compact-hud-top">
+            <div class="compact-cluster">
+              <button class="compact-icon-btn" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :title="sidebarOpen ? 'Tutup menu' : 'Buka menu'" @click="sidebarOpen = !sidebarOpen">☰</button>
+              <button class="compact-btn compact-location-btn" :title="activeLocation.description" @click="openLocationsDrawer">
+                <span class="compact-brand-mark">D</span>
+                <span class="compact-location-text">{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</span>
+              </button>
+            </div>
+            <div class="compact-cluster">
+              <div v-if="mode === 'explore'" class="compact-pill compact-char-pill">
+                <select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)">
+                  <option v-for="char in characterList" :key="char.id" :value="char.id">{{ char.label }}</option>
+                </select>
+                <button class="compact-char-edit" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true">✎</button>
+              </div>
+              <button class="compact-btn accent" :class="{ dirty: saveState === 'Belum disimpan' }" :title="saveState" @click="save">
+                <i class="compact-dot"></i>
+                <span class="compact-save-text">Simpan</span>
+              </button>
+              <button class="compact-icon-btn compact-reset-btn" title="Atur ulang tampilan" @click="travel(activeLocation.id)">
+                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+              </button>
+              <button class="compact-icon-btn" title="Tampilan penuh" @click="toggleFullscreen">
+                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              </button>
+            </div>
+          </div>
           <div class="viewport-top">
             <button class="sidebar-toggle" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :aria-label="sidebarOpen ? 'Sembunyikan menu samping' : 'Tampilkan menu samping'" @click="sidebarOpen = !sidebarOpen">{{ sidebarOpen ? '☰ Tutup' : '☰ Menu' }}</button>
             <div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</strong></div>
@@ -438,12 +517,42 @@ async function save(): Promise<void> {
               </button>
             </div>
           </div>
-          <label v-if="mode === 'explore'" class="character-picker"><span>Karakter</span><select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)"><option v-for="char in CHARACTER_ROSTER" :key="char.id" :value="char.id">{{ char.label }} · {{ char.role }}</option></select></label>
+          <div v-if="mode === 'explore'" class="character-picker">
+            <label class="character-picker-label">
+              <span>Karakter</span>
+              <select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)">
+                <option v-for="char in characterList" :key="char.id" :value="char.id">{{ char.label }} · {{ char.role }}</option>
+              </select>
+            </label>
+            <button class="character-edit-btn" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true">✎ Kustom</button>
+          </div>
           <div v-if="mode === 'build'" class="build-hint">{{ armedAsset ? `Klik tanah untuk menaruh ${armedAssetLabel}` : selectedEntity ? `Klik tanah untuk memindahkan ${selectedEntity.id}` : 'Klik objek untuk memilih / pilih aset di panel' }}</div>
           <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
-          <div class="viewport-bottom"><div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div><div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div></div>
+          <div class="viewport-bottom">
+            <div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div>
+            <div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div>
+            <div class="compact-bottom-right">
+              <span class="compact-pill compact-stats-chip">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities}` : project.entities.length }} ent · {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks}` : project.chunks.length }} chk</span>
+              <button class="compact-btn" :title="'Atur waktu dunia'" @click="showTimePopover = !showTimePopover">◷ {{ formattedTime }}</button>
+              <div class="compact-zoom-pill">
+                <button title="Perkecil" @click="zoomView('out')">−</button>
+                <span>{{ zoomPercent }}%</span>
+                <button title="Perbesar" @click="zoomView('in')">＋</button>
+              </div>
+              <div v-if="showTimePopover" class="compact-time-popover">
+                <div class="compact-time-head"><span>Waktu dunia</span><strong>{{ formattedTime }}</strong></div>
+                <input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)" />
+                <div class="compact-time-presets">
+                  <button title="Pagi" @click="setWorldTime(7)">☼ Pagi</button>
+                  <button title="Siang" @click="setWorldTime(12)">◉ Siang</button>
+                  <button title="Sore" @click="setWorldTime(17.5)">◷ Sore</button>
+                  <button title="Malam" @click="setWorldTime(21.5)">☾ Malam</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div v-if="mode === 'explore'" class="crosshair">＋</div>
         </div>
         <footer class="world-footer"><span class="status-chip"><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities} entitas` : `${project.entities.length} entitas` }} <b>·</b> {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks} chunk` : `${project.chunks.length} chunk` }} <b>·</b> World v{{ project.version }}</span></footer>
@@ -460,5 +569,12 @@ async function save(): Promise<void> {
         <div class="loading-meta"><span>Aset procedural</span><strong>{{ loadingPercent }}%</strong></div>
       </div>
     </div>
+    <CharacterEditorModal
+      :open="showCharacterEditor"
+      :initial-id="activeCharacter"
+      @close="showCharacterEditor = false"
+      @saved="onCharacterSaved"
+      @deleted="onCharacterDeleted"
+    />
   </main>
 </template>

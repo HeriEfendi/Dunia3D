@@ -2,7 +2,9 @@ export {
   ALL_FACE_EXPRESSION_IDS,
   FACE_EXPRESSION_DATASET,
   GENDER_FACE_STYLES,
+  PROFESSION_OUTFITS,
   TALK_SEQUENCES,
+  applyOutfitPreset,
   createCartoonHuman,
   getCartoonFaceTextures,
   getExpressionSpec,
@@ -22,6 +24,8 @@ export {
   type FaceGender,
   type GenderFaceStyle,
   type MouthStyle,
+  type OutfitCategory,
+  type ProfessionOutfitPreset,
   type TalkSequenceStyle,
 } from './cartoon'
 export { makeFabricMaterial, makeFabricMaps, type FabricKind } from './materials/fabric'
