@@ -16,7 +16,7 @@ import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSiding
 import { addCanopyClusters, createFlaredTrunk } from '../../assets/plants'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
 import { makeFabricMaterial } from '../../assets/humanoid'
-import type { WorldObstacles } from '../../engine/systems/CollisionSystem'
+import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
 import { createZoneSilhouette } from './silhouette'
 import type { WorldZoneDef, ZoneRuntimeEntry } from './types'
 
@@ -148,6 +148,25 @@ function lerpAngle(current: number, target: number, alpha: number): number {
   return current + diff * alpha
 }
 
+function toActorBodies(def: WorldZoneDef, actors: ZoneActor[]): ActorBody[] {
+  const [ox, oz] = def.center
+  return actors.map((actor) => {
+    const isNpc = Boolean(actor.object.userData?.face)
+    const isWater = actor.bobAmp > 0
+    const isHeavy = /buffalo|cow|horse/i.test(actor.object.name)
+    return {
+      object: actor.object,
+      offsetX: ox,
+      offsetZ: oz,
+      kind: isNpc ? 'npc' : 'animal',
+      radius: isNpc ? 0.45 : isHeavy ? 0.92 : isWater ? 0.36 : 0.42,
+      mass: isNpc ? 1.2 : isHeavy ? 3.5 : isWater ? 0.5 : 0.65,
+      canHop: !isWater,
+      baseY: actor.baseY,
+    }
+  })
+}
+
 function makeActorUpdater(actors: ZoneActor[], extra?: (delta: number) => void): (delta: number) => void {
   return (delta: number) => {
     const dt = Math.min(delta, 0.05)
@@ -202,7 +221,8 @@ function makeActorUpdater(actors: ZoneActor[], extra?: (delta: number) => void):
       if (actor.bobAmp > 0) {
         actor.object.position.y = actor.baseY + Math.sin(actor.phase * actor.bobSpeed) * actor.bobAmp
       } else {
-        actor.object.position.y = actor.baseY
+        const bump = actor.object.userData.__bumpState as { hopOffset?: number } | undefined
+        actor.object.position.y = actor.baseY + (bump?.hopOffset ?? 0)
       }
 
       const activeGrazing = !moving && actor.grazingWhenPaused
@@ -564,6 +584,7 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[-12, -8.5, -8, -4.5]],
       circles: [[6.5, 9.2, 1.1], [-7.2, 9.8, 1.1]],
     }),
+    actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
   }
 }
@@ -743,6 +764,7 @@ export function createOrchardZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[1.9, -8.1, 10.1, -1.9], [-11, -8.6, -6, -4.4]],
       circles: [[-10.5, 1.5, 0.6], [10.5, 0, 0.6], [9.5, 9.5, 0.6]],
     }),
+    actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
   }
 }
@@ -898,6 +920,7 @@ export function createMillZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[-10.3, -8.3, -0.7, -0.7], [6.5, 3.2, 9.5, 7.8]],
       circles: [[2.5, -5.5, 2.1], [7.2, -5.5, 2.1]],
     }),
+    actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
   }
 }
@@ -1033,6 +1056,7 @@ export function createMarketZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[-9.2, -8, -3.8, -5], [-2.2, -9.2, 3.2, -6.4], [4.8, -7.5, 10.2, -4.5], [6.2, -0.2, 9.4, 5.2]],
       circles: [[-11, 0, 0.55], [11.5, -10.5, 0.55]],
     }),
+    actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors),
   }
 }
@@ -1226,6 +1250,7 @@ export function createIrrigationZone(def: WorldZoneDef): ZoneRuntimeEntry {
       boxes: [[3.2, -9.3, 11, -5.0]],
       circles: [[-7.5, 1.8, 2.0], [-4.8, 9.2, 1.1]],
     }),
+    actors: toActorBodies(def, actors),
     update: makeActorUpdater(actors, (delta) => {
       wheel.rotation.x += delta * 1.15
     }),

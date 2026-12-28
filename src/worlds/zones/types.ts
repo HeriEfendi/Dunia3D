@@ -1,5 +1,5 @@
 import type * as THREE from 'three'
-import type { WorldObstacles } from '../../engine/systems/CollisionSystem'
+import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
 
 export type WorldZoneId =
   | 'farmstead'
@@ -26,6 +26,7 @@ export interface ZoneRuntimeEntry {
   detail: THREE.Object3D
   silhouette: THREE.Object3D
   obstacles?: WorldObstacles
+  actors?: ActorBody[]
   update?: (delta: number) => void
   onActiveChange?: (active: boolean) => void
 }

@@ -46,6 +46,10 @@ export class ZoneManager {
     return this.entries.get(this.activeId)?.obstacles
   }
 
+  getActiveActors() {
+    return this.entries.get(this.activeId)?.actors ?? []
+  }
+
   getAllSatelliteObstacles() {
     const boxes: Array<[number, number, number, number]> = []
     const circles: Array<[number, number, number]> = []

@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { WorldEntity, WorldLocation, WorldProject } from '../domain/project'
 import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { updateDayNight, type DayNightState } from './systems/DayNightCycle'
-import { resolveWorldCollision, type WorldObstacles } from './systems/CollisionSystem'
+import { resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
@@ -403,6 +403,49 @@ export class WorldRuntime {
         runNpc(dt + pending)
       }
     })
+
+    // Resolve actor-to-actor collisions & reactions (player, NPCs, animals, stationary actors)
+    const activeBodies: ActorBody[] = [
+      {
+        object: this.player,
+        kind: 'player',
+        radius: 0.5,
+        mass: 1.6,
+        canHop: false,
+        baseY: 0,
+      },
+    ]
+    if (inFarmstead) {
+      npcs?.forEach((npc) => {
+        activeBodies.push({
+          object: npc,
+          kind: 'npc',
+          radius: 0.45,
+          mass: 1.2,
+          canHop: true,
+          baseY: npc.userData.baseY as number | undefined ?? 0,
+        })
+      })
+      animals?.forEach((animal) => {
+        const r = getAnimalCollisionRadius(animal)
+        const isHeavy = r >= 0.85
+        const isSmall = r <= 0.42
+        activeBodies.push({
+          object: animal,
+          kind: 'animal',
+          radius: Math.max(0.32, r * 0.78),
+          mass: isHeavy ? 3.5 : isSmall ? 0.5 : 1.0,
+          canHop: !isHeavy && !animal.userData.waterArea,
+          baseY: animal.userData.baseY as number | undefined ?? animal.position.y,
+        })
+      })
+    } else if (zoneManager) {
+      const zoneBodies = zoneManager.getActiveActors()
+      for (let i = 0; i < zoneBodies.length; i++) {
+        activeBodies.push(zoneBodies[i]!)
+      }
+    }
+    resolveActorInteractions(activeBodies, dt)
     if (!animation?.animator?.hasClipDriver) {
       const phase = elapsed * 8
       animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
