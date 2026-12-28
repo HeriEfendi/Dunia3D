@@ -409,7 +409,8 @@ export class WorldRuntime {
     }
     this.movePath = []
     this.controls.target.set(0, 1.3, -0.4)
-    this.camera.position.set(0, 5.4, built.def.depth * 0.5 + 5.6)
+    const camSpan = Math.max(built.def.width * 0.62, built.def.depth * 0.85)
+    this.camera.position.set(0, Math.max(5.8, camSpan * 0.72), built.def.depth * 0.5 + Math.max(5.6, camSpan * 0.65))
     this.controls.update()
     this.onInteriorChange?.({ active: def, nearby: null })
     return true

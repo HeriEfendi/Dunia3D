@@ -163,8 +163,262 @@ function addProp(parent: THREE.Object3D, prop: InteriorPropDef, accentColor: str
         emissiveIntensity: 0.9,
         roughness: 0.25,
       })
-      addCartoonBox(g, 0.08, 0.75, 0.08, 1, 0.02, darkWood, 0, 3.3, 0, false, false)
-      addCartoonBox(g, 0.42, 0.34, 0.42, 2, 0.14, glow, 0, 2.88, 0, false, false)
+      addCartoonBox(g, 0.08, 0.75, 0.08, 1, 0.02, darkWood, 0, 3.65, 0, false, false)
+      addCartoonBox(g, 0.42, 0.34, 0.42, 2, 0.14, glow, 0, 3.22, 0, false, false)
+      break
+    }
+    case 'chair':
+      addCartoonBox(g, 0.56, 0.09, 0.56, 1, 0.02, wood, 0, 0.48, 0)
+      addCartoonBox(g, 0.56, 0.52, 0.08, 1, 0.02, wood, 0, 0.76, -0.24)
+      for (const [lx, lz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]] as const) {
+        addCartoonBox(g, 0.08, 0.46, 0.08, 1, 0.015, darkWood, lx, 0.23, lz)
+      }
+      break
+    case 'stove':
+      addCartoonBox(g, 2.2, 0.92, 1.0, 1, 0.05, solidMat('#f1f5f9', 0.45), 0, 0.46, 0)
+      addCartoonBox(g, 2.2, 0.1, 1.04, 1, 0.02, metal, 0, 0.95, 0)
+      for (const [bx, bz] of [[-0.55, -0.15], [0.55, -0.15]] as const) {
+        const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 12), solidMat('#1e293b', 0.5))
+        burner.position.set(bx, 1.01, bz)
+        g.add(burner)
+      }
+      // Cooking pot on left burner
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.28, 12), solidMat('#c0392b', 0.35, 0.25))
+      pot.position.set(-0.55, 1.16, -0.15)
+      pot.castShadow = true
+      g.add(pot)
+      break
+    case 'wardrobe':
+      addCartoonBox(g, 1.9, 2.35, 0.75, 1, 0.05, darkWood, 0, 1.18, 0)
+      addCartoonBox(g, 0.04, 2.1, 0.05, 1, 0.01, solidMat('#2b1a0e', 0.8), 0, 1.18, 0.38, false, false)
+      addCartoonBox(g, 0.08, 0.22, 0.08, 1, 0.02, solidMat('#d4af37', 0.3, 0.7), -0.14, 1.16, 0.4)
+      addCartoonBox(g, 0.08, 0.22, 0.08, 1, 0.02, solidMat('#d4af37', 0.3, 0.7), 0.14, 1.16, 0.4)
+      break
+    case 'plant_pot': {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.52, 10), solidMat('#b9673c', 0.72))
+      pot.position.set(0, 0.26, 0)
+      pot.castShadow = true
+      g.add(pot)
+      const leaf = solidMat('#2ecc71', 0.65)
+      addCartoonBox(g, 0.58, 0.58, 0.58, 2, 0.22, leaf, 0, 0.82, 0)
+      addCartoonBox(g, 0.4, 0.42, 0.4, 2, 0.16, solidMat('#27ae60', 0.68), 0.18, 1.12, -0.08)
+      break
+    }
+    case 'stall_rail':
+      for (const px of [-1.7, 1.7]) {
+        addCartoonBox(g, 0.16, 1.35, 0.16, 1, 0.03, darkWood, px, 0.68, 0)
+      }
+      addCartoonBox(g, 3.6, 0.14, 0.1, 1, 0.02, wood, 0, 1.08, 0)
+      addCartoonBox(g, 3.6, 0.14, 0.1, 1, 0.02, wood, 0, 0.58, 0)
+      break
+    case 'egg_basket': {
+      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.34, 12), solidMat('#c99559', 0.8))
+      basket.position.set(0, 0.17, 0)
+      basket.castShadow = true
+      g.add(basket)
+      for (const [ex, ez] of [[-0.12, -0.08], [0.12, -0.06], [0, 0.1], [-0.02, -0.02]] as const) {
+        addCartoonBox(g, 0.14, 0.18, 0.14, 2, 0.065, solidMat('#fffdf6', 0.3), ex, 0.38, ez, false, false)
+      }
+      break
+    }
+    case 'waterer': {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.16, 14), solidMat('#e74c3c', 0.5))
+      base.position.set(0, 0.08, 0)
+      g.add(base)
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 14), solidMat('#38bdf8', 0.15, 0.2))
+      water.position.set(0, 0.16, 0)
+      g.add(water)
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.52, 12), solidMat('#f8fafc', 0.42))
+      tank.position.set(0, 0.4, 0)
+      tank.castShadow = true
+      g.add(tank)
+      break
+    }
+    case 'low_table': {
+      // Meja lesehan bambu/kayu rendah dengan teko, cangkir & bantal duduk
+      addCartoonBox(g, 2.2, 0.12, 1.3, 1, 0.04, wood, 0, 0.44, 0)
+      for (const [lx, lz] of [[-0.92, -0.5], [0.92, -0.5], [-0.92, 0.5], [0.92, 0.5]] as const) {
+        addCartoonBox(g, 0.14, 0.4, 0.14, 1, 0.02, darkWood, lx, 0.2, lz)
+      }
+      // Teko & cangkir teh
+      addCartoonBox(g, 0.24, 0.22, 0.24, 2, 0.08, solidMat('#b9673c', 0.55), -0.35, 0.6, 0)
+      addCartoonBox(g, 0.13, 0.12, 0.13, 1, 0.04, solidMat('#ecf0f1', 0.3), 0.18, 0.56, 0.16)
+      addCartoonBox(g, 0.13, 0.12, 0.13, 1, 0.04, solidMat('#ecf0f1', 0.3), 0.42, 0.56, -0.14)
+      // Bantal duduk lesehan
+      const cushionMat = solidMat(prop.color ?? accentColor, 0.85)
+      for (const [cx, cz] of [[-0.65, 1.0], [0.65, 1.0], [-0.65, -1.0], [0.65, -1.0]] as const) {
+        addCartoonBox(g, 0.62, 0.14, 0.62, 2, 0.06, cushionMat, cx, 0.07, cz)
+      }
+      break
+    }
+    case 'hive_rack': {
+      // Rak kotak lebah & toples madu untuk gudang kebun
+      addCartoonBox(g, 2.2, 0.14, 0.86, 1, 0.03, darkWood, 0, 0.62, 0)
+      addCartoonBox(g, 0.14, 0.62, 0.78, 1, 0.02, darkWood, -0.96, 0.31, 0)
+      addCartoonBox(g, 0.14, 0.62, 0.78, 1, 0.02, darkWood, 0.96, 0.31, 0)
+      for (const [hx, col] of [[-0.62, '#e6b84c'], [0.62, '#d9a43c']] as const) {
+        addCartoonBox(g, 0.92, 0.68, 0.72, 1, 0.04, solidMat(col, 0.75), hx, 1.04, 0)
+        addCartoonBox(g, 1.0, 0.12, 0.8, 1, 0.03, solidMat('#7a5228', 0.7), hx, 1.44, 0)
+        addCartoonBox(g, 0.28, 0.08, 0.06, 1, 0.01, solidMat('#2c1e12', 0.8), hx, 0.88, 0.37, false, false)
+      }
+      // Toples madu di tengah
+      for (const [jx, jz] of [[0, -0.15], [-0.14, 0.16], [0.14, 0.14]] as const) {
+        const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 10), solidMat('#f39c12', 0.22, 0.1))
+        jar.position.set(jx, 0.81, jz)
+        jar.castShadow = true
+        g.add(jar)
+      }
+      break
+    }
+    case 'tool_rack': {
+      // Rak alat kebun/sawah (sekop, garpu tanah, cangkul & penyiram)
+      addCartoonBox(g, 1.9, 1.8, 0.14, 1, 0.03, darkWood, 0, 0.9, -0.16)
+      addCartoonBox(g, 1.9, 0.14, 0.56, 1, 0.03, wood, 0, 0.08, 0.06)
+      for (const [tx, headCol] of [[-0.6, '#7f8c8d'], [-0.15, '#95a5a6'], [0.3, '#6c7a89']] as const) {
+        addCartoonBox(g, 0.09, 1.45, 0.09, 1, 0.02, solidMat('#b5854b', 0.72), tx, 0.84, 0.04)
+        addCartoonBox(g, 0.28, 0.26, 0.07, 1, 0.02, solidMat(headCol, 0.35, 0.6), tx, 1.56, 0.06)
+      }
+      // Gembor/penyiram air di sisi kanan rak
+      addCartoonBox(g, 0.34, 0.34, 0.28, 1, 0.06, solidMat('#2ecc71', 0.48), 0.7, 0.32, 0.12)
+      addCartoonBox(g, 0.22, 0.07, 0.07, 1, 0.02, solidMat('#27ae60', 0.48), 0.94, 0.4, 0.12)
+      break
+    }
+    case 'barrel': {
+      // Sepasang tong kayu berpelat besi (penggilingan, pasar, gudang, restoran)
+      const bandMat = solidMat('#4b5563', 0.4, 0.6)
+      for (const [bx, bz, s] of [[-0.4, 0.1, 1], [0.46, -0.14, 0.92]] as const) {
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36 * s, 0.34 * s, 0.96 * s, 12), wood)
+        body.position.set(bx, 0.48 * s, bz)
+        body.castShadow = true
+        g.add(body)
+        for (const hy of [0.22 * s, 0.74 * s]) {
+          const hoop = new THREE.Mesh(new THREE.CylinderGeometry(0.375 * s, 0.375 * s, 0.07, 12), bandMat)
+          hoop.position.set(bx, hy, bz)
+          g.add(hoop)
+        }
+      }
+      break
+    }
+    case 'shelf_rack': {
+      // Rak penyimpanan 3 tingkat serbaguna (pasar, gudang, lab, toko)
+      const rackMat = solidMat(prop.color ?? '#5d3a1f', 0.62, 0.15)
+      for (const [px, pz] of [[-1.1, -0.34], [1.1, -0.34], [-1.1, 0.34], [1.1, 0.34]] as const) {
+        addCartoonBox(g, 0.1, 2.3, 0.1, 1, 0.02, metal, px, 1.15, pz)
+      }
+      const boxCols = ['#e67e22', '#2ecc71', '#3498db', '#f1c40f', '#c0392b', '#d7be8f']
+      let ci = 0
+      for (const sy of [0.5, 1.2, 1.9]) {
+        addCartoonBox(g, 2.35, 0.09, 0.78, 1, 0.02, rackMat, 0, sy, 0)
+        for (const bx of [-0.72, 0, 0.72]) {
+          addCartoonBox(g, 0.56, 0.42, 0.52, 1, 0.04, solidMat(boxCols[ci % boxCols.length]!, 0.65), bx, sy + 0.26, 0)
+          ci++
+        }
+      }
+      break
+    }
+    case 'holo_console': {
+      // Meja konsol holografik/mini-roket untuk pusat antariksa & museum
+      addCartoonBox(g, 2.6, 0.85, 1.6, 1, 0.08, solidMat('#1e293b', 0.4, 0.5), 0, 0.42, 0)
+      addCartoonBox(g, 2.3, 0.1, 1.3, 1, 0.03, solidMat('#38bdf8', 0.2, 0.2), 0, 0.88, 0, false, false)
+      const holoGlow = new THREE.MeshStandardMaterial({
+        color: '#bae6fd',
+        emissive: '#38bdf8',
+        emissiveIntensity: 0.7,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.88,
+      })
+      const rocket = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 1.1, 12), solidMat('#f8fafc', 0.35, 0.2))
+      rocket.position.set(0, 1.5, 0)
+      rocket.castShadow = true
+      g.add(rocket)
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 12), solidMat('#e74c3c', 0.4))
+      nose.position.set(0, 2.26, 0)
+      g.add(nose)
+      const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.04, 8, 28), holoGlow)
+      orbit.rotation.x = Math.PI * 0.42
+      orbit.position.set(0, 1.45, 0)
+      g.add(orbit)
+      break
+    }
+    case 'lab_bench': {
+      // Meja laboratorium bersih dengan tabung reaksi & mikroskop
+      addCartoonBox(g, 2.4, 0.14, 1.05, 1, 0.03, solidMat('#f1f5f9', 0.32), 0, 0.86, 0)
+      addCartoonBox(g, 0.16, 0.82, 0.9, 1, 0.03, solidMat('#475569', 0.5, 0.4), -1.04, 0.41, 0)
+      addCartoonBox(g, 0.16, 0.82, 0.9, 1, 0.03, solidMat('#475569', 0.5, 0.4), 1.04, 0.41, 0)
+      // Labu Erlenmeyer / botol reagen berwarna
+      for (const [fx, col] of [[-0.65, '#1abc9c'], [-0.35, '#3498db'], [-0.08, '#f1c40f']] as const) {
+        const flask = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.34, 10), solidMat(col, 0.2, 0.1))
+        flask.position.set(fx, 1.1, 0)
+        flask.castShadow = true
+        g.add(flask)
+      }
+      // Mikroskop sederhana di sisi kanan
+      addCartoonBox(g, 0.36, 0.08, 0.36, 1, 0.02, solidMat('#1e293b', 0.4, 0.5), 0.65, 0.97, 0)
+      addCartoonBox(g, 0.1, 0.44, 0.1, 1, 0.02, solidMat('#cbd5e1', 0.35, 0.5), 0.72, 1.2, -0.06)
+      addCartoonBox(g, 0.12, 0.28, 0.12, 1, 0.02, solidMat('#334155', 0.35, 0.5), 0.62, 1.36, 0.04)
+      break
+    }
+    case 'privacy_screen': {
+      // Sekat lipat rumah sakit / klinik
+      const frame = solidMat('#94a3b8', 0.4, 0.5)
+      const panel = solidMat(prop.color ?? '#e0f2fe', 0.82)
+      for (const px of [-0.72, 0, 0.72]) {
+        addCartoonBox(g, 0.66, 1.72, 0.08, 1, 0.02, panel, px, 0.94, 0)
+        addCartoonBox(g, 0.08, 1.84, 0.1, 1, 0.02, frame, px - 0.34, 0.92, 0)
+      }
+      addCartoonBox(g, 0.08, 1.84, 0.1, 1, 0.02, frame, 1.06, 0.92, 0)
+      break
+    }
+    case 'display_pedestal': {
+      // Etalase pedestal kaca dengan artefak emas (museum, galeri, toko suvenir)
+      addCartoonBox(g, 1.25, 0.95, 1.25, 1, 0.05, solidMat('#f5efe2', 0.55), 0, 0.48, 0)
+      addCartoonBox(g, 1.32, 0.1, 1.32, 1, 0.02, solidMat('#8d6e3f', 0.62), 0, 0.98, 0)
+      const artifact = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        solidMat(prop.color ?? '#d4af37', 0.22, 0.82),
+      )
+      artifact.position.set(0, 1.48, 0)
+      artifact.castShadow = true
+      g.add(artifact)
+      const glassCase = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, 0.95, 1.05),
+        new THREE.MeshStandardMaterial({
+          color: '#e0f2fe',
+          transparent: true,
+          opacity: 0.26,
+          roughness: 0.1,
+          metalness: 0.1,
+        }),
+      )
+      glassCase.position.set(0, 1.5, 0)
+      g.add(glassCase)
+      break
+    }
+    case 'chalkboard': {
+      // Papan tulis kelas / ruang rapat
+      addCartoonBox(g, 4.6, 1.85, 0.14, 1, 0.03, darkWood, 0, 2.25, 0)
+      addCartoonBox(g, 4.3, 1.55, 0.08, 1, 0.02, solidMat(prop.color ?? '#1e463a', 0.85), 0, 2.25, 0.07, false, false)
+      addCartoonBox(g, 4.3, 0.1, 0.26, 1, 0.02, wood, 0, 1.38, 0.14)
+      // Garis tulisan kapur sederhana
+      for (const [cy, cw] of [[2.65, 2.6], [2.32, 3.2], [1.98, 1.8]] as const) {
+        addCartoonBox(g, cw, 0.06, 0.03, 1, 0.01, solidMat('#f1f5f9', 0.9), -0.3, cy, 0.12, false, false)
+      }
+      break
+    }
+    case 'lumber_stack': {
+      // Tumpukan papan kayu untuk bengkel kayu, gudang & proyek konstruksi
+      const plankA = solidMat(prop.color ?? '#c58f52', 0.78)
+      const plankB = solidMat('#a9743c', 0.8)
+      addCartoonBox(g, 0.22, 0.18, 1.1, 1, 0.02, darkWood, -0.95, 0.09, 0)
+      addCartoonBox(g, 0.22, 0.18, 1.1, 1, 0.02, darkWood, 0.95, 0.09, 0)
+      for (let row = 0; row < 4; row++) {
+        const y = 0.26 + row * 0.19
+        const offsetX = row % 2 === 0 ? 0 : 0.08
+        for (const pz of [-0.34, 0, 0.34]) {
+          addCartoonBox(g, 2.6, 0.14, 0.28, 1, 0.02, row % 2 === 0 ? plankA : plankB, offsetX, y, pz)
+        }
+      }
       break
     }
   }
@@ -193,18 +447,30 @@ export function buildInteriorRoom(def: BuildingInteriorDef): BuiltInterior {
   addCartoonBox(group, wallThick + 0.08, 0.2, def.depth, 1, 0.02, trimMat, -hw, 0.1, 0)
   addCartoonBox(group, wallThick + 0.08, 0.2, def.depth, 1, 0.02, trimMat, hw, 0.1, 0)
 
-  // Decorative bright window on the back wall
+  // Decorative bright window(s) on the back wall (2 windows for spacious rooms)
   const glass = new THREE.MeshStandardMaterial({ color: '#b8e8ff', emissive: '#85d3ff', emissiveIntensity: 0.32, roughness: 0.18 })
-  addCartoonBox(group, 1.9, 1.25, 0.1, 1, 0.02, trimMat, 0, def.height * 0.58, -hd + 0.16, false, false)
-  addCartoonBox(group, 1.62, 0.98, 0.08, 1, 0.02, glass, 0, def.height * 0.58, -hd + 0.2, false, false)
+  const winXs = def.width >= 12 ? [-def.width * 0.26, def.width * 0.26] : [0]
+  for (const wx of winXs) {
+    addCartoonBox(group, 2.1, 1.35, 0.1, 1, 0.02, trimMat, wx, def.height * 0.58, -hd + 0.16, false, false)
+    addCartoonBox(group, 1.82, 1.08, 0.08, 1, 0.02, glass, wx, def.height * 0.58, -hd + 0.2, false, false)
+  }
 
   // Subtle floor mat marking the exit doorway at front (+Z)
-  addCartoonBox(group, 1.8, 0.05, 0.95, 1, 0.02, solidMat(def.accentColor, 0.8), 0, 0.025, hd - 0.55, false, true)
+  addCartoonBox(group, 2.2, 0.05, 1.05, 1, 0.02, solidMat(def.accentColor, 0.8), 0, 0.025, hd - 0.6, false, true)
 
-  // Warm cozy interior light
-  const light = new THREE.PointLight('#ffe8be', 12, Math.max(def.width, def.depth) * 2.2)
-  light.position.set(0, def.height - 0.65, 0.2)
-  group.add(light)
+  // Warm cozy interior light (scaled to room size)
+  const lightRange = Math.max(def.width, def.depth) * 2.4
+  if (def.width >= 12) {
+    for (const lx of [-def.width * 0.24, def.width * 0.24]) {
+      const light = new THREE.PointLight('#ffe8be', 14, lightRange)
+      light.position.set(lx, def.height - 0.75, 0.4)
+      group.add(light)
+    }
+  } else {
+    const light = new THREE.PointLight('#ffe8be', 12, lightRange)
+    light.position.set(0, def.height - 0.65, 0.2)
+    group.add(light)
+  }
 
   for (const prop of def.props) {
     addProp(group, prop, def.accentColor)
