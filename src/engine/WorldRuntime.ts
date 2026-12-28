@@ -13,6 +13,15 @@ import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../asse
 
 export type CompanionPetKind = 'none' | 'dog' | 'cat' | 'rabbit'
 
+export type CameraPreset =
+  | 'first_person'
+  | 'follow'
+  | 'near'
+  | 'medium'
+  | 'far'
+  | 'top'
+  | 'selfie'
+
 export interface NearbyInteractionTarget {
   kind: 'npc' | 'animal'
   key: string
@@ -95,6 +104,10 @@ export class WorldRuntime {
   private hiddenForInterior: THREE.Object3D[] = []
   private cachedInteriors = new Map<string, BuiltInterior>()
   private companionObject: THREE.Object3D | null = null
+  private cameraPreset: CameraPreset = 'medium'
+  private readonly desiredCamPos = new THREE.Vector3()
+  private readonly desiredCamTarget = new THREE.Vector3()
+  private onCameraPresetChange?: (preset: CameraPreset) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
@@ -625,6 +638,105 @@ export class WorldRuntime {
 
   setSprint(active: boolean): void { this.touchSprint = active }
 
+  setCameraPresetChangeCallback(cb: (preset: CameraPreset) => void): void {
+    this.onCameraPresetChange = cb
+  }
+
+  getCameraPreset(): CameraPreset {
+    return this.cameraPreset
+  }
+
+  setCameraPreset(preset: CameraPreset, instant = false): void {
+    this.cameraPreset = preset
+    this.player.visible = preset !== 'first_person'
+    if (preset === 'first_person') {
+      this.controls.minDistance = 0.5
+      this.controls.maxDistance = 4
+    } else if (preset === 'follow' || preset === 'selfie') {
+      this.controls.minDistance = 2.0
+      this.controls.maxDistance = 20
+    } else {
+      this.controls.minDistance = 3.5
+      this.controls.maxDistance = 85
+    }
+    this.applyCameraPreset(instant ? 1 : 0.65)
+    this.onCameraPresetChange?.(preset)
+  }
+
+  private applyCameraPreset(alpha: number): void {
+    const px = this.player.position.x
+    const pz = this.player.position.z
+    const yaw = this.player.rotation.y
+    const fx = Math.sin(yaw)
+    const fz = Math.cos(yaw)
+    const indoorScale = this.activeInterior ? 0.65 : 1
+
+    switch (this.cameraPreset) {
+      case 'first_person':
+        this.desiredCamPos.set(px + fx * 0.16, 1.62, pz + fz * 0.16)
+        this.desiredCamTarget.set(px + fx * 3.2, 1.5, pz + fz * 3.2)
+        break
+      case 'follow': {
+        const dist = 5.2 * indoorScale
+        const height = 2.8 * indoorScale + 0.3
+        this.desiredCamPos.set(px - fx * dist, height, pz - fz * dist)
+        this.desiredCamTarget.set(px + fx * 1.4, 1.35, pz + fz * 1.4)
+        break
+      }
+      case 'selfie': {
+        const dist = 3.2
+        this.desiredCamPos.set(px + fx * dist, 1.68, pz + fz * dist)
+        this.desiredCamTarget.set(px, 1.32, pz)
+        break
+      }
+      case 'near': {
+        const off = this.camera.position.clone().sub(this.controls.target)
+        off.y = 0
+        if (off.lengthSq() < 0.01) off.set(1, 0, 1)
+        off.normalize().multiplyScalar(5.8 * indoorScale)
+        this.desiredCamTarget.set(px, 1.35, pz)
+        this.desiredCamPos.set(px + off.x, 3.8 * indoorScale + 0.4, pz + off.z)
+        break
+      }
+      case 'medium': {
+        const off = this.camera.position.clone().sub(this.controls.target)
+        off.y = 0
+        if (off.lengthSq() < 0.01) off.set(10, 0, 13)
+        off.normalize().multiplyScalar(14.5 * indoorScale)
+        this.desiredCamTarget.set(px, 1.45, pz)
+        this.desiredCamPos.set(px + off.x, 10.0 * indoorScale + 0.8, pz + off.z)
+        break
+      }
+      case 'far': {
+        const off = this.camera.position.clone().sub(this.controls.target)
+        off.y = 0
+        if (off.lengthSq() < 0.01) off.set(18, 0, 22)
+        off.normalize().multiplyScalar(32.0 * indoorScale)
+        this.desiredCamTarget.set(px, 1.2, pz)
+        this.desiredCamPos.set(px + off.x, 22.0 * indoorScale + 2.0, pz + off.z)
+        break
+      }
+      case 'top': {
+        const off = this.camera.position.clone().sub(this.controls.target)
+        off.y = 0
+        if (off.lengthSq() < 0.01) off.set(0.1, 0, 1)
+        off.normalize().multiplyScalar(16.0 * indoorScale)
+        this.desiredCamTarget.set(px, 0.8, pz)
+        this.desiredCamPos.set(px + off.x, 38.0 * indoorScale + 3.0, pz + off.z)
+        break
+      }
+    }
+
+    if (alpha >= 0.99) {
+      this.camera.position.copy(this.desiredCamPos)
+      this.controls.target.copy(this.desiredCamTarget)
+    } else {
+      this.camera.position.lerp(this.desiredCamPos, alpha)
+      this.controls.target.lerp(this.desiredCamTarget, alpha)
+    }
+    this.controls.update()
+  }
+
   zoom(factor: number): void {
     const offset = this.camera.position.clone().sub(this.controls.target)
     const nextLength = THREE.MathUtils.clamp(offset.length() * factor, this.controls.minDistance, this.controls.maxDistance)
@@ -780,7 +892,9 @@ export class WorldRuntime {
       resolveActorInteractions(interiorBodies, dt)
       this.updateNearbyTarget(interiorBodies, 3.0)
       resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
-      if (moving) {
+      if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
+        this.applyCameraPreset(Math.min(1, dt * (moving ? 9 : 5)))
+      } else if (moving) {
         const deltaPos = this.player.position.clone().sub(this.oldPlayerPosition)
         this.controls.target.add(deltaPos)
         this.camera.position.add(deltaPos)
@@ -943,9 +1057,14 @@ export class WorldRuntime {
     if (inFarmstead && blades) blades.rotation.z += dt * 0.9
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     clouds?.forEach((cloud) => { cloud.position.x += dt * 0.8; if (cloud.position.x > 100) cloud.position.x = -100 })
-    this.targetGoal.set(this.player.position.x, this.player.position.y + 1.2, this.player.position.z)
-    this.controls.target.lerp(this.targetGoal, 0.08)
-    this.controls.update(); this.renderer.render(this.scene, this.camera)
+    if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
+      this.applyCameraPreset(Math.min(1, dt * (moving ? 9 : 5)))
+    } else {
+      this.targetGoal.set(this.player.position.x, this.player.position.y + 1.2, this.player.position.z)
+      this.controls.target.lerp(this.targetGoal, 0.08)
+      this.controls.update()
+    }
+    this.renderer.render(this.scene, this.camera)
   }
 
   private setMoveTarget(event: PointerEvent): void {

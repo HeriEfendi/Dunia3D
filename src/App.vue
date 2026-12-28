@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime, type CompanionPetKind, type NearbyInteractionTarget, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
+import { WorldRuntime, type CameraPreset, type CompanionPetKind, type NearbyInteractionTarget, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
 import type { BuildingInteriorDef } from './worlds/interiors'
@@ -16,9 +16,11 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Dog,
   DoorOpen,
   Dumbbell,
+  Focus,
   Footprints,
   Hand,
   Heart,
@@ -27,6 +29,7 @@ import {
   Menu,
   MessageCircle,
   Moon,
+  Navigation,
   PawPrint,
   Pencil,
   Rabbit,
@@ -36,11 +39,15 @@ import {
   Sun,
   Sunrise,
   Sunset,
+  User,
+  Video,
   Volume2,
   VolumeX,
   Eye,
   X,
   Zap,
+  ZoomIn,
+  ZoomOut,
 } from '@lucide/vue'
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import MiniMap from './components/MiniMap.vue'
@@ -82,6 +89,30 @@ const nearbyInteract = ref<NearbyInteractionTarget | null>(null)
 const dialogue = ref<{ name: string; text: string; choices: NpcDialogueChoice[] } | null>(null)
 const petToast = ref<{ emoji: string; sound: string; message: string } | null>(null)
 const showCharacterEditor = ref(false)
+const cameraPreset = ref<CameraPreset>('medium')
+const showCameraMenu = ref(false)
+const CAMERA_PRESETS: Array<{ id: CameraPreset; label: string; desc: string; icon: typeof Eye }> = [
+  { id: 'first_person', label: 'Karakter', desc: 'Mata karakter (FPS)', icon: Eye },
+  { id: 'follow', label: 'Depan', desc: 'Ikut arah hadap', icon: Navigation },
+  { id: 'near', label: 'Dekat', desc: 'Jarak dekat', icon: ZoomIn },
+  { id: 'medium', label: 'Sedang', desc: 'Jarak standar', icon: Focus },
+  { id: 'far', label: 'Jauh', desc: 'Tampilan luas', icon: ZoomOut },
+  { id: 'top', label: 'Atas', desc: 'Sudut diorama', icon: Compass },
+  { id: 'selfie', label: 'Selfie', desc: 'Hadap wajah', icon: User },
+]
+const activeCameraLabel = computed(() => CAMERA_PRESETS.find((p) => p.id === cameraPreset.value)?.label ?? 'Sedang')
+
+function selectCameraPreset(preset: CameraPreset): void {
+  cameraPreset.value = preset
+  world?.setCameraPreset(preset)
+  showCameraMenu.value = false
+}
+
+function cycleCameraPreset(): void {
+  const idx = CAMERA_PRESETS.findIndex((p) => p.id === cameraPreset.value)
+  const next = CAMERA_PRESETS[(idx + 1) % CAMERA_PRESETS.length]!
+  selectCameraPreset(next.id)
+}
 let petToastTimer: number | undefined
 let dialogueCloseTimer: number | undefined
 const joystickTransform = ref('translate(0px, 0px)')
@@ -252,6 +283,9 @@ function mountWorld(): void {
       closeDialogue()
     }
   })
+  world.setCameraPresetChangeCallback((preset) => {
+    cameraPreset.value = preset
+  })
   world.setTime(worldTime.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
@@ -285,6 +319,10 @@ function onDoorKeyDown(event: KeyboardEvent): void {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
   if (key === 'escape' && dialogue.value) {
     closeDialogue()
+    return
+  }
+  if (key === 'v') {
+    cycleCameraPreset()
     return
   }
   if (key === 'f' && nearbyInteract.value) {
@@ -715,9 +753,29 @@ async function save(): Promise<void> {
                 </select>
                 <button class="compact-char-edit" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true"><Pencil :size="14" /></button>
               </div>
-              <button class="compact-icon-btn compact-reset-btn" title="Atur ulang tampilan" @click="travel(activeLocation.id)">
-                <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-              </button>
+              <div class="camera-menu-anchor">
+                <button class="compact-btn compact-cam-btn" :class="{ active: showCameraMenu }" :title="`Perspektif kamera: ${activeCameraLabel} (V)`" @click="showCameraMenu = !showCameraMenu">
+                  <Video :size="16" />
+                  <span class="compact-cam-label">{{ activeCameraLabel }}</span>
+                </button>
+                <div v-if="showCameraMenu" class="camera-popover" role="menu" aria-label="Pilih perspektif kamera">
+                  <button
+                    v-for="p in CAMERA_PRESETS"
+                    :key="p.id"
+                    class="camera-option"
+                    :class="{ active: cameraPreset === p.id }"
+                    role="menuitem"
+                    @click="selectCameraPreset(p.id)"
+                  >
+                    <component :is="p.icon" :size="15" />
+                    <span class="camera-option-text">
+                      <strong>{{ p.label }}</strong>
+                      <small>{{ p.desc }}</small>
+                    </span>
+                    <Check v-if="cameraPreset === p.id" :size="14" class="camera-option-check" />
+                  </button>
+                </div>
+              </div>
               <button class="compact-icon-btn" :title="audioEnabled ? 'Matikan suara alam & efek' : 'Aktifkan suara alam & efek'" @click="toggleAudio">
                 <Volume2 v-if="audioEnabled" :size="18" />
                 <VolumeX v-else :size="18" />
@@ -729,6 +787,9 @@ async function save(): Promise<void> {
             <button class="sidebar-toggle" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :aria-label="sidebarOpen ? 'Sembunyikan menu samping' : 'Tampilkan menu samping'" @click="sidebarOpen = !sidebarOpen"><Menu :size="15" /> {{ sidebarOpen ? 'Tutup' : 'Menu' }}</button>
             <div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</strong></div>
             <div class="scene-tools">
+              <button :title="`Ganti perspektif kamera: ${activeCameraLabel} (V)`" @click="cycleCameraPreset">
+                <Video :size="16" />
+              </button>
               <button title="Atur ulang tampilan" @click="travel(activeLocation.id)">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </button>
