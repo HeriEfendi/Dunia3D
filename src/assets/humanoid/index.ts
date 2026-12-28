@@ -12,6 +12,7 @@ export {
   type CartoonExpression,
   type CartoonFaceOptions,
   type CartoonFaceTextures,
+  type CartoonHairStyle,
   type CartoonHumanProfile,
   type CartoonPose,
   type ExpressionCategory,
