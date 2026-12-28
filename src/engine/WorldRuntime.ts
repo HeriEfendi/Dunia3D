@@ -94,7 +94,6 @@ export class WorldRuntime {
   private savedOutdoorFog: THREE.Fog | null = null
   private hiddenForInterior: THREE.Object3D[] = []
   private cachedInteriors = new Map<string, BuiltInterior>()
-  private companionKind: CompanionPetKind = 'none'
   private companionObject: THREE.Object3D | null = null
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
@@ -148,8 +147,16 @@ export class WorldRuntime {
   }
 
   teleport(location: WorldLocation): void {
+    if (this.activeInterior) {
+      this.exitInterior()
+    }
+    this.endDialogue()
     this.movePath = []
     this.player.position.set(location.position[0], 0, location.position[2] + 3)
+    this.oldPlayerPosition.copy(this.player.position)
+    if (this.companionObject) {
+      this.companionObject.position.set(location.position[0] + 1.0, 0, location.position[2] + 4.2)
+    }
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     if (zoneManager) {
       if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation'].includes(location.id)) {
@@ -460,7 +467,6 @@ export class WorldRuntime {
       this.scene.remove(this.companionObject)
       this.companionObject = null
     }
-    this.companionKind = kind
     if (kind === 'none') return
     const pet =
       kind === 'dog' ? createCartoonDog(1) :
@@ -674,6 +680,11 @@ export class WorldRuntime {
         materials.forEach((material) => material.dispose())
       }
     })
+    this.endDialogue()
+    this.cachedInteriors.clear()
+    this.activeInterior = null
+    this.companionObject = null
+    this.hiddenForInterior = []
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }

@@ -51,7 +51,6 @@ const petToast = ref<{ emoji: string; sound: string; message: string } | null>(n
 const showCharacterEditor = ref(false)
 let petToastTimer: number | undefined
 let dialogueCloseTimer: number | undefined
-const zoomPercent = ref(100)
 const joystickTransform = ref('translate(0px, 0px)')
 const joystickActive = ref(false)
 const touchSprint = ref(false)
@@ -93,7 +92,6 @@ const loadingPercent = ref(0)
 const loadingLabel = ref('Menyiapkan dunia')
 const loadingFailures = ref(0)
 const sidebarOpen = ref(false)
-const showTimePopover = ref(false)
 const audioEnabled = ref(false)
 const playerPos = ref({ x: 0, z: 5, yaw: 0 })
 const audio = new WorldAudioSystem()
@@ -108,13 +106,6 @@ const PET_OPTIONS: Array<{ id: CompanionPetKind; emoji: string; label: string }>
   { id: 'cat', emoji: '🐱', label: 'Kucing' },
   { id: 'rabbit', emoji: '🐰', label: 'Kelinci' },
 ]
-const dayPeriodLabel = computed(() => {
-  const h = ((worldTime.value % 24) + 24) % 24
-  if (h >= 5 && h < 11) return 'Pagi'
-  if (h >= 11 && h < 15.5) return 'Siang'
-  if (h >= 15.5 && h < 18.5) return 'Sore'
-  return 'Malam'
-})
 
 function selectCompanionPet(kind: CompanionPetKind): void {
   companionPet.value = kind
@@ -146,8 +137,8 @@ function togglePhotoMode(): void {
   photoMode.value = !photoMode.value
   if (photoMode.value) {
     sidebarOpen.value = false
-    showTimePopover.value = false
     showEmoteBar.value = false
+    showPetBar.value = false
     closeDialogue()
   }
 }
@@ -164,9 +155,6 @@ const uiMode = ref<'compact' | 'classic'>(
   typeof window !== 'undefined' && window.localStorage?.getItem('dunia3d.uiMode') === 'classic'
     ? 'classic'
     : 'compact',
-)
-const formattedTime = computed(() =>
-  `${String(Math.floor(worldTime.value) % 24).padStart(2, '0')}:${String(Math.round((worldTime.value % 1) * 60)).padStart(2, '0')}`,
 )
 let world: WorldRuntime | undefined
 
@@ -252,6 +240,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onDoorKeyDown)
   if (minimapTimer !== undefined) window.clearInterval(minimapTimer)
+  if (petToastTimer !== undefined) window.clearTimeout(petToastTimer)
+  if (dialogueCloseTimer !== undefined) window.clearTimeout(dialogueCloseTimer)
   audio.dispose()
   world?.dispose()
 })
@@ -519,27 +509,6 @@ function setWorldTime(hour: number): void {
   worldTime.value = hour
   world?.setTime(hour)
   audio.setEnvironment(hour < 6 || hour >= 18.5, Boolean(activeInterior.value))
-}
-
-function zoomView(direction: 'in' | 'out'): void {
-  if (!world) return
-  const next = direction === 'in' ? Math.min(180, zoomPercent.value + 20) : Math.max(60, zoomPercent.value - 20)
-  if (next === zoomPercent.value) return
-  zoomPercent.value = next
-  world.zoom(direction === 'in' ? 0.85 : 1.18)
-}
-
-async function toggleFullscreen(): Promise<void> {
-  if (!viewport.value) return
-  if (document.fullscreenElement) {
-    try { (screen.orientation as { unlock?: () => void }).unlock?.() } catch { /* ignore */ }
-    await document.exitFullscreen()
-  } else {
-    await viewport.value.requestFullscreen?.()
-    try {
-      await (screen.orientation as { lock?: (o: string) => Promise<void> }).lock?.('landscape')
-    } catch { /* ignore when unsupported */ }
-  }
 }
 
 async function switchCharacter(id: string): Promise<void> {
