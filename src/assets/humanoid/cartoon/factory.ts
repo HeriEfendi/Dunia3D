@@ -444,15 +444,22 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
 
   // Main shirt torso (subtly narrower waist/shoulders on female, broader on male)
   addBox(torsoPivot, torsoW, 0.48, torsoD, 1, isFemale ? 0.075 : 0.06, shirt, 0, 0.34, 0)
+  // Subtle rounded bust contour for female cartoon silhouette
+  if (isFemale) {
+    const bustMat = profile.overalls ? overallsMat : shirt
+    const bustZ = torsoD * 0.5 + 0.014
+    addBox(torsoPivot, torsoW * 0.84, 0.17, 0.105, 2, 0.05, bustMat, 0, 0.415, bustZ)
+  }
 
   // Optional denim overalls bib, straps, pocket, brass buttons
-  const frontZ = torsoD * 0.5 - 0.015
+  const frontZ = isFemale ? torsoD * 0.5 + 0.025 : torsoD * 0.5 - 0.015
+  const backZ = torsoD * 0.5 - 0.015
   if (profile.overalls) {
     addBox(torsoPivot, torsoW * 0.68, 0.30, 0.06, 1, 0.02, overallsMat, 0, 0.27, frontZ)
     for (const side of [-1, 1]) {
       // Front & back straps
       addBox(torsoPivot, 0.08 * shape.torsoW, 0.46, 0.045, 1, 0.012, overallsMat, side * torsoW * 0.28, 0.37, frontZ + 0.005)
-      addBox(torsoPivot, 0.08 * shape.torsoW, 0.46, 0.045, 1, 0.012, overallsMat, side * torsoW * 0.28, 0.37, -(frontZ + 0.005))
+      addBox(torsoPivot, 0.08 * shape.torsoW, 0.46, 0.045, 1, 0.012, overallsMat, side * torsoW * 0.28, 0.37, -(backZ + 0.005))
       addBox(torsoPivot, 0.08 * shape.torsoW, 0.045, torsoD + 0.01, 1, 0.012, overallsMat, side * torsoW * 0.28, 0.58, 0)
       // Brass buttons
       addBox(torsoPivot, 0.042, 0.042, 0.025, 1, 0.01, buttonMat, side * torsoW * 0.28, 0.38, frontZ + 0.035)
