@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime, type NearbyInteractionTarget, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
+import { WorldRuntime, type CompanionPetKind, type NearbyInteractionTarget, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
 import type { BuildingInteriorDef } from './worlds/interiors'
@@ -10,6 +10,8 @@ import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
 import { createRosterCharacter, getAllCharacters, type CharacterRosterEntry } from './worlds/characters/roster'
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
+import MiniMap from './components/MiniMap.vue'
+import { WorldAudioSystem } from './engine/systems/AudioSystem'
 import { loadProject, saveProject } from './data/database'
 import {
   buildChunksFromEntities,
@@ -57,8 +59,33 @@ const loadingLabel = ref('Menyiapkan dunia')
 const loadingFailures = ref(0)
 const sidebarOpen = ref(false)
 const showTimePopover = ref(false)
+const audioEnabled = ref(false)
+const playerPos = ref({ x: 0, z: 5, yaw: 0 })
+const audio = new WorldAudioSystem()
+let minimapTimer: number | undefined
 const photoMode = ref(false)
 const showEmoteBar = ref(false)
+const showPetBar = ref(false)
+const companionPet = ref<CompanionPetKind>('none')
+const PET_OPTIONS: Array<{ id: CompanionPetKind; emoji: string; label: string }> = [
+  { id: 'none', emoji: '✕', label: 'Off' },
+  { id: 'dog', emoji: '🐶', label: 'Anjing' },
+  { id: 'cat', emoji: '🐱', label: 'Kucing' },
+  { id: 'rabbit', emoji: '🐰', label: 'Kelinci' },
+]
+const dayPeriodLabel = computed(() => {
+  const h = ((worldTime.value % 24) + 24) % 24
+  if (h >= 5 && h < 11) return 'Pagi'
+  if (h >= 11 && h < 15.5) return 'Siang'
+  if (h >= 15.5 && h < 18.5) return 'Sore'
+  return 'Malam'
+})
+
+function selectCompanionPet(kind: CompanionPetKind): void {
+  companionPet.value = kind
+  world?.setCompanionPet(kind)
+  showPetBar.value = false
+}
 const QUICK_EMOTES: Array<{ id: string; emoji: string; label: string; pose: string; expression: string; talkStyle?: string }> = [
   { id: 'greet', emoji: '👋', label: 'Sapa', pose: 'greet', expression: 'happy' },
   { id: 'laugh', emoji: '😂', label: 'Ketawa', pose: 'laugh', expression: 'laughing' },
@@ -70,8 +97,14 @@ const QUICK_EMOTES: Array<{ id: string; emoji: string; label: string; pose: stri
   { id: 'surprised', emoji: '😮', label: 'Kaget', pose: 'idle', expression: 'surprised' },
 ]
 
+function toggleAudio(): void {
+  audioEnabled.value = audio.toggle()
+  audio.setEnvironment(worldTime.value < 6 || worldTime.value >= 18.5, Boolean(activeInterior.value))
+}
+
 function triggerEmote(emote: { pose: string; expression: string; talkStyle?: string }): void {
   world?.triggerPlayerEmote(emote)
+  audio.playEmoteChime()
 }
 
 function togglePhotoMode(): void {
@@ -150,8 +183,11 @@ function mountWorld(): void {
     }
   })
   world.setInteriorChangeCallback((state) => {
+    const changed = Boolean(activeInterior.value) !== Boolean(state.active)
     activeInterior.value = state.active
     nearbyDoor.value = state.nearby
+    if (changed) audio.playDoorSound()
+    audio.setEnvironment(worldTime.value < 6 || worldTime.value >= 18.5, Boolean(state.active))
     if (state.active) closeDialogue()
   })
   world.setInteractionTargetCallback((target) => {
@@ -167,6 +203,10 @@ function mountWorld(): void {
 
 onMounted(async () => {
   window.addEventListener('keydown', onDoorKeyDown)
+  minimapTimer = window.setInterval(() => {
+    if (!world || activeInterior.value) return
+    playerPos.value = world.getPlayerTransform()
+  }, 140)
   if (!viewport.value) return
   try {
     const saved = await loadProject(project.value.id, PETERNAKAN_ENTITIES)
@@ -176,6 +216,8 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onDoorKeyDown)
+  if (minimapTimer !== undefined) window.clearInterval(minimapTimer)
+  audio.dispose()
   world?.dispose()
 })
 
@@ -205,6 +247,7 @@ function triggerInteract(): void {
   const result = world.interactWithNearby()
   if (!result) return
   if (result.kind === 'npc' && result.dialogue) {
+    audio.playDialoguePop()
     if (dialogueCloseTimer) window.clearTimeout(dialogueCloseTimer)
     dialogue.value = {
       name: result.name,
@@ -212,6 +255,7 @@ function triggerInteract(): void {
       choices: result.dialogue.choices,
     }
   } else if (result.kind === 'animal' && result.pet) {
+    audio.playPetSound(nearbyInteract.value?.speciesKey)
     petToast.value = {
       emoji: result.pet.emoji,
       sound: result.pet.sound,
@@ -439,6 +483,7 @@ function updateAssetProgress(progress: WorldAssetProgress): void {
 function setWorldTime(hour: number): void {
   worldTime.value = hour
   world?.setTime(hour)
+  audio.setEnvironment(hour < 6 || hour >= 18.5, Boolean(activeInterior.value))
 }
 
 function zoomView(direction: 'in' | 'out'): void {
@@ -628,6 +673,7 @@ async function save(): Promise<void> {
               <button class="compact-icon-btn compact-reset-btn" title="Atur ulang tampilan" @click="travel(activeLocation.id)">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </button>
+              <button class="compact-icon-btn" :title="audioEnabled ? 'Matikan suara alam & efek' : 'Aktifkan suara alam & efek'" @click="toggleAudio">{{ audioEnabled ? '🔊' : '🔇' }}</button>
               <button class="compact-icon-btn" title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode">📷</button>
               <button class="compact-icon-btn" title="Tampilan penuh" @click="toggleFullscreen">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -687,11 +733,32 @@ async function save(): Promise<void> {
               <span v-else>Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
             </button>
           </div>
+          <MiniMap
+            v-if="mode === 'explore' && !photoMode && !activeInterior"
+            :player-x="playerPos.x"
+            :player-z="playerPos.z"
+            :player-yaw="playerPos.yaw"
+            :active-zone-id="activeZoneId"
+            @select-zone="travel"
+          />
           <div v-if="photoMode" class="photo-mode-bar">
             <button class="photo-bar-btn" title="Simpan tangkapan layar PNG" @click="takeScreenshot">📸 Simpan Foto</button>
             <button class="photo-bar-btn exit" @click="togglePhotoMode">✕ Keluar Mode Foto</button>
           </div>
           <div v-if="mode === 'explore' && !photoMode" class="emote-dock">
+            <div v-if="showPetBar" class="emote-popover pet-popover">
+              <button
+                v-for="p in PET_OPTIONS"
+                :key="p.id"
+                class="emote-btn"
+                :class="{ active: companionPet === p.id }"
+                :title="`Ajak ${p.label}`"
+                @click="selectCompanionPet(p.id)"
+              >
+                <span>{{ p.emoji }}</span>
+                <small>{{ p.label }}</small>
+              </button>
+            </div>
             <div v-if="showEmoteBar" class="emote-popover">
               <button
                 v-for="em in QUICK_EMOTES"
@@ -704,7 +771,10 @@ async function save(): Promise<void> {
                 <small>{{ em.label }}</small>
               </button>
             </div>
-            <button class="compact-icon-btn emote-toggle" :class="{ active: showEmoteBar }" title="Emote & ekspresi cepat" @click="showEmoteBar = !showEmoteBar">😊</button>
+            <div class="dock-toggle-row">
+              <button class="compact-icon-btn emote-toggle" :class="{ active: showPetBar || companionPet !== 'none' }" title="Hewan pengikut (Follow Pet)" @click="showPetBar = !showPetBar; if (showPetBar) showEmoteBar = false">🐾</button>
+              <button class="compact-icon-btn emote-toggle" :class="{ active: showEmoteBar }" title="Emote & ekspresi cepat" @click="showEmoteBar = !showEmoteBar; if (showEmoteBar) showPetBar = false">😊</button>
+            </div>
           </div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
@@ -713,7 +783,7 @@ async function save(): Promise<void> {
             <div class="zoom-tools"><button title="Perkecil" @click="zoomView('out')">−</button><span>{{ zoomPercent }}%</span><button title="Perbesar" @click="zoomView('in')">＋</button></div>
             <div class="compact-bottom-right">
               <span class="compact-pill compact-stats-chip">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities}` : project.entities.length }} ent · {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks}` : project.chunks.length }} chk</span>
-              <button class="compact-btn" :title="'Atur waktu dunia'" @click="showTimePopover = !showTimePopover">◷ {{ formattedTime }}</button>
+              <button class="compact-btn" :title="'Atur waktu dunia'" @click="showTimePopover = !showTimePopover">◷ {{ formattedTime }} · {{ dayPeriodLabel }}</button>
               <div class="compact-zoom-pill">
                 <button title="Perkecil" @click="zoomView('out')">−</button>
                 <span>{{ zoomPercent }}%</span>

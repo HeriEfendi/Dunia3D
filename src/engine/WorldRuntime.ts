@@ -9,6 +9,9 @@ import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
 import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior } from '../worlds/interiors'
 import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
+import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
+
+export type CompanionPetKind = 'none' | 'dog' | 'cat' | 'rabbit'
 
 export interface NearbyInteractionTarget {
   kind: 'npc' | 'animal'
@@ -90,6 +93,8 @@ export class WorldRuntime {
   private savedOutdoorFog: THREE.Fog | null = null
   private hiddenForInterior: THREE.Object3D[] = []
   private cachedInteriors = new Map<string, BuiltInterior>()
+  private companionKind: CompanionPetKind = 'none'
+  private companionObject: THREE.Object3D | null = null
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
@@ -377,7 +382,7 @@ export class WorldRuntime {
     this.savedOutdoorFog = this.scene.fog instanceof THREE.Fog ? this.scene.fog : null
     this.hiddenForInterior = []
     for (const child of this.scene.children) {
-      if (child === this.player || child.type === 'HemisphereLight' || child.type === 'DirectionalLight') continue
+      if (child === this.player || child === this.companionObject || child.type === 'HemisphereLight' || child.type === 'DirectionalLight') continue
       if (child.visible) {
         child.visible = false
         this.hiddenForInterior.push(child)
@@ -390,6 +395,9 @@ export class WorldRuntime {
     this.nearbyDoor = null
     this.player.position.set(built.spawnPos[0], 0, built.spawnPos[1])
     this.player.rotation.y = Math.PI
+    if (this.companionObject) {
+      this.companionObject.position.set(built.spawnPos[0] + 1.1, 0, built.spawnPos[1] - 0.5)
+    }
     this.movePath = []
     this.controls.target.set(0, 1.3, -0.4)
     this.camera.position.set(0, 5.4, built.def.depth * 0.5 + 5.6)
@@ -411,6 +419,9 @@ export class WorldRuntime {
     this.activeInterior = null
     this.player.position.set(def.exitPos[0], 0, def.exitPos[1])
     this.player.rotation.y = 0
+    if (this.companionObject) {
+      this.companionObject.position.set(def.exitPos[0] + 1.2, 0, def.exitPos[1] + 0.8)
+    }
     this.movePath = []
     this.controls.target.set(def.exitPos[0], 1.5, def.exitPos[1])
     this.camera.position.set(def.exitPos[0] + 10, 10, def.exitPos[1] + 13)
@@ -441,11 +452,76 @@ export class WorldRuntime {
     return streamer ? streamer.getStats() : null
   }
 
+  setCompanionPet(kind: CompanionPetKind): void {
+    if (this.companionObject) {
+      this.scene.remove(this.companionObject)
+      this.companionObject = null
+    }
+    this.companionKind = kind
+    if (kind === 'none') return
+    const pet =
+      kind === 'dog' ? createCartoonDog(1) :
+      kind === 'cat' ? createCartoonCat(2) :
+      createCartoonRabbit(3)
+    pet.name = `companion_${kind}`
+    const backX = -Math.sin(this.player.rotation.y) * 1.6 + Math.cos(this.player.rotation.y) * 0.9
+    const backZ = -Math.cos(this.player.rotation.y) * 1.6 - Math.sin(this.player.rotation.y) * 0.9
+    pet.position.set(this.player.position.x + backX, 0, this.player.position.z + backZ)
+    this.scene.add(pet)
+    this.companionObject = pet
+  }
+
+  private updateCompanionPet(dt: number): void {
+    const pet = this.companionObject
+    if (!pet) return
+    const sideOffset = 0.85
+    const backDist = 1.65
+    const targetX = this.player.position.x - Math.sin(this.player.rotation.y) * backDist + Math.cos(this.player.rotation.y) * sideOffset
+    const targetZ = this.player.position.z - Math.cos(this.player.rotation.y) * backDist - Math.sin(this.player.rotation.y) * sideOffset
+    const dx = targetX - pet.position.x
+    const dz = targetZ - pet.position.z
+    const dist = Math.hypot(dx, dz)
+
+    if (dist > 16) {
+      pet.position.set(targetX, 0, targetZ)
+      pet.rotation.y = this.player.rotation.y
+    }
+
+    let isMoving = false
+    if (dist > 0.65) {
+      isMoving = true
+      const speed = Math.min(dist * 2.4, this.keys.has('shift') ? 4.4 : 2.95)
+      const step = Math.min(dist - 0.5, speed * dt)
+      if (step > 0) {
+        pet.position.x += (dx / dist) * step
+        pet.position.z += (dz / dist) * step
+      }
+      const targetYaw = Math.atan2(dx, dz)
+      let diff = targetYaw - pet.rotation.y
+      while (diff > Math.PI) diff -= Math.PI * 2
+      while (diff < -Math.PI) diff += Math.PI * 2
+      pet.rotation.y += diff * Math.min(1, dt * 7.5)
+    }
+
+    const anim = pet.userData?.animation as { update?: (d: number, m?: boolean, g?: boolean) => void } | undefined
+    anim?.update?.(dt, isMoving, false)
+  }
+
   setTime(hour: number): void {
     this.currentTime = ((hour % 24) + 24) % 24
+    const isNight = this.currentTime < 6 || this.currentTime >= 18.5
+    this.scene.userData.isNight = isNight
     const dayNight = this.scene.userData.dayNight as DayNightState | undefined
     const cloudMaterial = this.scene.userData.cloudMaterial as THREE.MeshBasicMaterial | undefined
     if (dayNight && cloudMaterial) updateDayNight(this.scene, this.renderer, { ...dayNight, cloudMaterial }, this.currentTime)
+    // Brighten warm lantern bulbs at dusk/night across all zones
+    this.scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      const mat = obj.material
+      if (mat instanceof THREE.MeshStandardMaterial && mat.emissive.getHex() === 0xf5b041) {
+        mat.emissiveIntensity = isNight ? 1.85 : 0.45
+      }
+    })
   }
 
   get timeOfDay(): number { return this.currentTime }
@@ -456,6 +532,14 @@ export class WorldRuntime {
       0,
       Number(this.player.position.z.toFixed(1)),
     ]
+  }
+
+  getPlayerTransform(): { x: number; z: number; yaw: number } {
+    return {
+      x: this.player.position.x,
+      z: this.player.position.z,
+      yaw: this.player.rotation.y,
+    }
   }
 
   setMode(mode: RuntimeMode): void {
@@ -661,10 +745,21 @@ export class WorldRuntime {
     animation?.update?.(dt, moving, moving && this.keys.has('shift'))
     if (this.activeInterior) {
       this.activeInterior.update(dt)
+      this.updateCompanionPet(dt)
       const interiorBodies: ActorBody[] = [
         { object: this.player, kind: 'player', radius: 0.48, mass: 1.5, canHop: false, baseY: 0 },
         ...this.activeInterior.actors,
       ]
+      if (this.companionObject) {
+        interiorBodies.push({
+          object: this.companionObject,
+          kind: 'animal',
+          radius: 0.34,
+          mass: 0.55,
+          canHop: true,
+          baseY: 0,
+        })
+      }
       resolveActorInteractions(interiorBodies, dt)
       this.updateNearbyTarget(interiorBodies, 3.0)
       resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
@@ -676,6 +771,7 @@ export class WorldRuntime {
       return
     }
 
+    this.updateCompanionPet(dt)
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     zoneManager?.update(dt, this.player.position.x, this.player.position.z)
     const inFarmstead = !zoneManager || zoneManager.getActiveZoneId() === 'farmstead'
@@ -752,6 +848,16 @@ export class WorldRuntime {
       for (let i = 0; i < zoneBodies.length; i++) {
         activeBodies.push(zoneBodies[i]!)
       }
+    }
+    if (this.companionObject && !this.activeInterior) {
+      activeBodies.push({
+        object: this.companionObject,
+        kind: 'animal',
+        radius: 0.34,
+        mass: 0.55,
+        canHop: true,
+        baseY: 0,
+      })
     }
     resolveActorInteractions(activeBodies, dt)
     this.updateNearbyTarget(activeBodies, 3.4)

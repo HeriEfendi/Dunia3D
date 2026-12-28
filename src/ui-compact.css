@@ -602,9 +602,20 @@
   cursor: pointer;
 }
 
-.emote-btn:hover {
-  background: rgba(46, 204, 113, 0.2);
-  border-color: rgba(46, 204, 113, 0.5);
+.emote-btn:hover,
+.emote-btn.active {
+  background: rgba(46, 204, 113, 0.22);
+  border-color: rgba(46, 204, 113, 0.58);
+}
+
+.dock-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pet-popover {
+  grid-template-columns: repeat(4, minmax(52px, 1fr));
 }
 
 .emote-btn span {

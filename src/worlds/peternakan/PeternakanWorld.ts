@@ -290,6 +290,30 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
       villager.userData.routineUpdate = (delta: number) => {
         const dt = Math.min(delta, 0.05)
         routinePhase += dt
+        const isNight = Boolean(scene.userData.isNight)
+        // Night routine: rest calmly near the farmhouse porch lantern
+        if (isNight) {
+          const [tx, tz] = [-4.2, 4.4]
+          const dx = tx - villager.position.x
+          const dz = tz - villager.position.z
+          const dist = Math.hypot(dx, dz)
+          if (dist > 0.25) {
+            const step = Math.min(dist, 1.15 * dt)
+            villager.position.x += (dx / dist) * step
+            villager.position.z += (dz / dist) * step
+            villager.position.y = baseY
+            const targetYaw = Math.atan2(dx, dz)
+            let diff = targetYaw - villager.rotation.y
+            while (diff > Math.PI) diff -= Math.PI * 2
+            while (diff < -Math.PI) diff += Math.PI * 2
+            villager.rotation.y += diff * Math.min(1, dt * 6)
+            baseAnim?.update?.(dt, true)
+          } else {
+            playAction?.('idle')
+            baseAnim?.update?.(dt, false)
+          }
+          return
+        }
         let isMoving = false
         if (waitTimer > 0) {
           waitTimer -= dt
