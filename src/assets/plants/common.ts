@@ -68,45 +68,96 @@ export function addCanopyClusters(parent: THREE.Object3D, clusters: CanopyCluste
 /** Reusable curved coconut palm tree with segmented trunk, coconuts, and drooping fronds. */
 export function createPalmTree(height = 5.2, spinOffset = 0): THREE.Group {
   const g = new THREE.Group()
-  const trunkA = new THREE.MeshStandardMaterial({ color: 0x8f633a, roughness: 0.78 })
-  const trunkB = new THREE.MeshStandardMaterial({ color: 0x6d4827, roughness: 0.82 })
-  const leafA = new THREE.MeshStandardMaterial({ color: 0x258e49, roughness: 0.65 })
-  const leafB = new THREE.MeshStandardMaterial({ color: 0x3cc068, roughness: 0.62 })
-  const cocoMat = new THREE.MeshStandardMaterial({ color: 0x5d3a1f, roughness: 0.72 })
+  const trunkA = new THREE.MeshStandardMaterial({ color: 0x9b6b42, roughness: 0.78 })
+  const trunkB = new THREE.MeshStandardMaterial({ color: 0x7c5230, roughness: 0.82 })
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x6ca848, roughness: 0.7 })
+  const leafDark = new THREE.MeshStandardMaterial({ color: 0x2f9440, roughness: 0.62 })
+  const leafMid = new THREE.MeshStandardMaterial({ color: 0x45b549, roughness: 0.6 })
+  const leafLight = new THREE.MeshStandardMaterial({ color: 0x5bc656, roughness: 0.58 })
+  const cocoMat = new THREE.MeshStandardMaterial({ color: 0x6e4422, roughness: 0.72 })
 
-  const segs = 5
+  const segs = 6
   const segH = height / segs
   let cx = 0
   let cy = 0
   for (let i = 0; i < segs; i++) {
     const t = i / segs
-    const r = 0.28 - t * 0.1
+    const r = 0.29 - t * 0.1
     const lean = Math.sin(t * Math.PI * 0.5)
     const seg = mesh(
       g,
-      new THREE.CylinderGeometry(r * 0.92, r, segH + 0.08, 8),
+      new THREE.CylinderGeometry(r * 0.88, r * 1.05, segH + 0.06, 8),
       i % 2 === 0 ? trunkA : trunkB,
-      [cx + lean * 0.12, cy + segH * 0.5, 0],
+      [cx + lean * 0.1, cy + segH * 0.5, 0],
     )
-    seg.rotation.z = -lean * 0.16
-    cx += lean * 0.14
-    cy += segH * 0.96
+    seg.rotation.z = -lean * 0.15
+    cx += lean * 0.12
+    cy += segH * 0.94
   }
-  for (const [ox, oz] of [[0.2, 0.15], [-0.18, 0.14], [0.02, -0.22]] as const) {
-    mesh(g, new THREE.SphereGeometry(0.16, 8, 8), cocoMat, [cx + ox, cy - 0.18, oz])
+
+  // Cluster of coconuts nestled beneath the crown
+  for (const [ox, oz, oy] of [[0.2, 0.14, -0.18], [-0.19, 0.13, -0.2], [0.02, -0.22, -0.16], [0.06, 0.18, -0.34]] as const) {
+    mesh(g, new THREE.SphereGeometry(0.16, 10, 10), cocoMat, [cx + ox, cy + oy, oz])
   }
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + spinOffset
+
+  // Helper to build one stylized arched, feathered palm frond matching the reference look
+  const addFrond = (angle: number, scale: number, pitchOffset: number, leafMat: THREE.MeshStandardMaterial) => {
     const frond = new THREE.Group()
-    frond.position.set(cx, cy + 0.05, 0)
-    frond.rotation.y = -a
+    frond.position.set(cx, cy + 0.06, 0)
+    frond.rotation.y = -angle
+    frond.rotation.z = pitchOffset
+    frond.scale.setScalar(scale)
     g.add(frond)
-    const matLeaf = i % 2 === 0 ? leafA : leafB
-    const inner = mesh(frond, new THREE.BoxGeometry(1.45, 0.12, 0.56), matLeaf, [0.72, 0.06, 0])
-    inner.rotation.z = 0.14
-    const outer = mesh(frond, new THREE.BoxGeometry(1.35, 0.09, 0.42), matLeaf, [1.9, -0.22, 0])
-    outer.rotation.z = -0.34
+
+    const nodes = 6
+    const segLen = 0.48
+    let px = 0
+    let py = 0
+    let pitch = 0.48
+    const leafletGeo = new THREE.BoxGeometry(0.32, 0.055, 0.56)
+
+    for (let s = 0; s < nodes; s++) {
+      const f = s / (nodes - 1)
+      // Central arched midrib segment
+      const dx = Math.cos(pitch) * segLen
+      const dy = Math.sin(pitch) * segLen
+      const mx = px + dx * 0.5
+      const my = py + dy * 0.5
+      const spine = mesh(frond, new THREE.BoxGeometry(segLen + 0.06, 0.075 - f * 0.03, 0.085 - f * 0.035), stemMat, [mx, my, 0])
+      spine.rotation.z = pitch
+
+      // Paired angled feather leaflets on both sides (widest in middle, tapering near tip)
+      const widthScale = Math.sin(Math.min(1, f * 0.85 + 0.2) * Math.PI) * 0.92 + 0.26
+      const droop = 0.26 + f * 0.34
+      for (const side of [-1, 1] as const) {
+        const blade = mesh(frond, leafletGeo, leafMat, [mx, my - 0.02, side * (0.27 * widthScale)])
+        blade.scale.set(0.85 + (1 - f) * 0.25, 1, widthScale)
+        blade.rotation.y = -side * (0.42 - f * 0.14)
+        blade.rotation.x = side * droop
+        blade.rotation.z = pitch * 0.55
+      }
+
+      px += dx
+      py += dy
+      pitch -= 0.24 + f * 0.04
+    }
+
+    // Pointed terminal frond tip
+    const tip = mesh(frond, new THREE.BoxGeometry(0.46, 0.05, 0.2), leafMat, [px + Math.cos(pitch) * 0.2, py + Math.sin(pitch) * 0.2, 0])
+    tip.rotation.z = pitch - 0.12
   }
+
+  // Lower tier: 5 fuller gracefully drooping fronds
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + spinOffset
+    addFrond(a, 1.06, -0.05, i % 2 === 0 ? leafDark : leafMid)
+  }
+  // Upper tier: 3 slightly shorter sun-lit arched fronds for layered fullness
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + spinOffset + 0.55
+    addFrond(a, 0.82, 0.28, i % 2 === 0 ? leafLight : leafMid)
+  }
+
   return g
 }
 

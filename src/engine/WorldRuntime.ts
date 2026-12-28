@@ -7,9 +7,10 @@ import { resolveActorInteractions, resolveWorldCollision, type ActorBody, type W
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
-import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior } from '../worlds/interiors'
+import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior, type InteriorInteractable } from '../worlds/interiors'
 import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
+import { createCartoonVehicle, STARTER_VEHICLES, type VehicleKind } from '../assets/vehicles/cartoon'
 
 export type CompanionPetKind = 'none' | 'dog' | 'cat' | 'rabbit'
 
@@ -21,6 +22,40 @@ export type CameraPreset =
   | 'far'
   | 'top'
   | 'selfie'
+
+export type PlayerPosture = 'standing' | 'sitting' | 'sleeping'
+
+export interface NearbyFurnitureTarget {
+  id: string
+  kind: 'seat' | 'bed'
+  label: string
+}
+
+export interface FurnitureState {
+  nearby: NearbyFurnitureTarget | null
+  posture: PlayerPosture
+  spotLabel: string | null
+}
+
+export type MountSpecies = 'cow' | 'buffalo' | 'horse' | VehicleKind
+
+export interface MountTarget {
+  kind: MountSpecies
+  label: string
+  isVehicle?: boolean
+}
+
+export interface MountState {
+  nearby: MountTarget | null
+  mounted: MountTarget | null
+}
+
+const MOUNT_CONFIG: Record<'cow' | 'buffalo' | 'horse', { label: string; seatHeight: number; speedMult: number }> = {
+  // seatHeight lowered by ~0.66 m so character's hips rest cleanly on the animal's back
+  horse: { label: 'Kuda', seatHeight: 0.84, speedMult: 3.5 },
+  buffalo: { label: 'Kerbau', seatHeight: 0.72, speedMult: 2.6 },
+  cow: { label: 'Sapi', seatHeight: 0.66, speedMult: 2.4 },
+}
 
 export interface NearbyInteractionTarget {
   kind: 'npc' | 'animal'
@@ -108,6 +143,51 @@ export class WorldRuntime {
   private readonly desiredCamPos = new THREE.Vector3()
   private readonly desiredCamTarget = new THREE.Vector3()
   private onCameraPresetChange?: (preset: CameraPreset) => void
+  private playerPosture: PlayerPosture = 'standing'
+  private postureSpot: InteriorInteractable | null = null
+  private nearbyFurniture: InteriorInteractable | null = null
+  private readonly savedStandingPos = new THREE.Vector3()
+  private onFurnitureStateChange?: (state: FurnitureState) => void
+  private pettingAnim: {
+    animal: THREE.Object3D
+    elapsed: number
+    duration: number
+    targetPlayerYaw: number
+    targetAnimalYaw: number
+    baseAnimalY: number
+    baseAnimalZRot: number
+    canScoot: boolean
+  } | null = null
+  private floatingHearts: Array<{
+    sprite: THREE.Sprite
+    elapsed: number
+    duration: number
+    velY: number
+    driftX: number
+  }> = []
+  private heartTexture: THREE.CanvasTexture | null = null
+  private mountedAnimal: {
+    object: THREE.Object3D
+    species: MountSpecies
+    label: string
+    isVehicle: boolean
+    seatHeight: number
+    seatOffsetZ: number
+    speedMult: number
+    colliderRadius: number
+    baseY: number
+    origParent: THREE.Object3D | null
+    origLocalPos: THREE.Vector3
+    origLocalRotY: number
+  } | null = null
+  private nearbyMount: {
+    object: THREE.Object3D
+    species: MountSpecies
+    label: string
+    isVehicle: boolean
+  } | null = null
+  private readonly vehicles: THREE.Group[] = []
+  private onMountStateChange?: (state: MountState) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
@@ -124,11 +204,12 @@ export class WorldRuntime {
     this.scene.fog = new THREE.Fog('#b8d7d2', 90, 360)
     this.camera.position.set(14, 12, 18)
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.15
     host.appendChild(this.renderer.domElement)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
@@ -151,6 +232,13 @@ export class WorldRuntime {
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)
     this.scene.add(this.player)
+    for (const vSpec of STARTER_VEHICLES) {
+      const vObj = createCartoonVehicle(vSpec.kind, vSpec.color)
+      vObj.position.set(vSpec.x, 0, vSpec.z)
+      vObj.rotation.y = vSpec.rotY
+      this.scene.add(vObj)
+      this.vehicles.push(vObj)
+    }
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('resize', this.onResize)
@@ -160,6 +248,8 @@ export class WorldRuntime {
   }
 
   teleport(location: WorldLocation): void {
+    if (this.mountedAnimal) this.dismountAnimal()
+    if (this.playerPosture !== 'standing') this.standUp()
     if (this.activeInterior) {
       this.exitInterior()
     }
@@ -265,6 +355,131 @@ export class WorldRuntime {
     }
   }
 
+  private getHeartTexture(): THREE.CanvasTexture {
+    if (this.heartTexture) return this.heartTexture
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 64
+    const ctx = canvas.getContext('2d')!
+    ctx.clearRect(0, 0, 64, 64)
+    ctx.fillStyle = '#ff4d6d'
+    ctx.beginPath()
+    ctx.moveTo(32, 52)
+    ctx.bezierCurveTo(10, 36, 6, 16, 20, 14)
+    ctx.bezierCurveTo(27, 13, 32, 20, 32, 24)
+    ctx.bezierCurveTo(32, 20, 37, 13, 44, 14)
+    ctx.bezierCurveTo(58, 16, 54, 36, 32, 52)
+    ctx.fill()
+    this.heartTexture = new THREE.CanvasTexture(canvas)
+    return this.heartTexture
+  }
+
+  private spawnFloatingHearts(target: THREE.Object3D, count = 3): void {
+    const wp = new THREE.Vector3()
+    target.getWorldPosition(wp)
+    const tex = this.getHeartTexture()
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 1, depthTest: false })
+      const sprite = new THREE.Sprite(mat)
+      sprite.position.set(
+        wp.x + (Math.random() - 0.5) * 0.65,
+        wp.y + 1.05 + i * 0.18,
+        wp.z + (Math.random() - 0.5) * 0.45,
+      )
+      sprite.scale.setScalar(0.32 + Math.random() * 0.12)
+      this.scene.add(sprite)
+      this.floatingHearts.push({
+        sprite,
+        elapsed: -i * 0.12,
+        duration: 1.05,
+        velY: 0.95 + Math.random() * 0.35,
+        driftX: (Math.random() - 0.5) * 0.45,
+      })
+    }
+  }
+
+  private updatePettingAndHearts(dt: number): void {
+    // Update floating 3D hearts
+    for (let i = this.floatingHearts.length - 1; i >= 0; i--) {
+      const h = this.floatingHearts[i]!
+      h.elapsed += dt
+      if (h.elapsed < 0) continue
+      const t = h.elapsed / h.duration
+      if (t >= 1) {
+        this.scene.remove(h.sprite)
+        h.sprite.material.dispose()
+        this.floatingHearts.splice(i, 1)
+        continue
+      }
+      h.sprite.position.y += h.velY * dt
+      h.sprite.position.x += Math.sin(t * Math.PI * 2) * h.driftX * dt
+      h.sprite.material.opacity = 1 - t * t
+      const pop = t < 0.2 ? 0.5 + (t / 0.2) * 0.65 : 1.15 - (t - 0.2) * 0.35
+      h.sprite.scale.setScalar(0.36 * pop)
+    }
+
+    const anim = this.pettingAnim
+    if (!anim) return
+    anim.elapsed += dt
+    const t = Math.min(1, anim.elapsed / anim.duration)
+    // Smooth envelope: ease in, hold petting stroke, ease back out
+    const env = Math.sin(t * Math.PI)
+
+    // Smoothly turn player toward animal and animal toward player
+    const angleDiff = (from: number, to: number) => {
+      let d = (to - from + Math.PI) % (Math.PI * 2) - Math.PI
+      if (d < -Math.PI) d += Math.PI * 2
+      return d
+    }
+    this.player.rotation.y += angleDiff(this.player.rotation.y, anim.targetPlayerYaw) * Math.min(1, dt * 11)
+    anim.animal.rotation.y += angleDiff(anim.animal.rotation.y, anim.targetAnimalYaw) * Math.min(1, dt * 10)
+
+    // Gently bring small/medium pet right in front of the player's reaching hand
+    if (anim.canScoot && t < 0.5) {
+      const idealDist = 1.05
+      const tx = this.player.position.x + Math.sin(anim.targetPlayerYaw) * idealDist
+      const tz = this.player.position.z + Math.cos(anim.targetPlayerYaw) * idealDist
+      anim.animal.position.x += (tx - anim.animal.position.x) * Math.min(1, dt * 5.5)
+      anim.animal.position.z += (tz - anim.animal.position.z) * Math.min(1, dt * 5.5)
+    }
+
+    // Player lean forward, slight crouch & stroking right arm
+    const farmer = this.player.children[0] as THREE.Group | undefined
+    if (farmer && this.playerPosture === 'standing') {
+      farmer.rotation.x = env * 0.24
+      farmer.position.y = -env * 0.16
+      const rig = farmer.userData.animation as {
+        arms?: Array<{ pivot: THREE.Group; side: number; elbow?: THREE.Group; wrist?: THREE.Group }>
+      } | undefined
+      const stroke = Math.sin(anim.elapsed * 14) * 0.18
+      rig?.arms?.forEach(({ pivot, side, elbow, wrist }) => {
+        if (side > 0) {
+          pivot.rotation.x = -env * (1.05 + stroke)
+          if (elbow) elbow.rotation.x = env * 0.42
+          if (wrist) wrist.rotation.x = env * stroke * 0.8
+        } else {
+          pivot.rotation.x = -env * 0.35
+        }
+      })
+    }
+
+    // Animal happy wiggle
+    if (!anim.animal.userData?.waterArea) {
+      anim.animal.rotation.z = anim.baseAnimalZRot + Math.sin(anim.elapsed * 18) * 0.11 * env
+    }
+
+    if (t >= 1) {
+      if (farmer && this.playerPosture === 'standing') {
+        farmer.rotation.x = 0
+        farmer.position.y = 0
+        const faceApi = farmer.userData.face as { setExpression?: (e: string) => void } | undefined
+        faceApi?.setExpression?.('happy')
+      }
+      anim.animal.rotation.z = anim.baseAnimalZRot
+      this.pettingAnim = null
+    }
+  }
+
   private turnActorTowardPlayer(obj: THREE.Object3D): void {
     const wp = new THREE.Vector3()
     obj.getWorldPosition(wp)
@@ -280,8 +495,19 @@ export class WorldRuntime {
     const obj = this.nearbyTargetObject
     if (!target || !obj) return null
 
-    this.turnActorTowardPlayer(obj)
+    const wp = new THREE.Vector3()
+    obj.getWorldPosition(wp)
+    const dx = wp.x - this.player.position.x
+    const dz = wp.z - this.player.position.z
+    const dist = Math.hypot(dx, dz)
+    const targetPlayerYaw = dist > 0.05 ? Math.atan2(dx, dz) : this.player.rotation.y
+    const targetAnimalYaw = dist > 0.05 ? Math.atan2(-dx, -dz) : obj.rotation.y
+
     if (target.kind === 'npc') {
+      this.turnActorTowardPlayer(obj)
+      if (dist > 0.05 && this.playerPosture === 'standing') {
+        this.player.rotation.y = targetPlayerYaw
+      }
       const dialogue = getNpcDialogueProfile(target.label)
       this.activeDialogueNpc = obj
       const playAction = obj.userData?.playAction as ((pose: string) => boolean) | undefined
@@ -295,11 +521,25 @@ export class WorldRuntime {
       return { kind: 'npc', name: target.label, dialogue }
     }
 
+    // Animal petting: start smooth turn-to-face, crouch/stroke, animal wiggle & floating hearts!
     const pet = getAnimalPetReaction(target.speciesKey ?? 'animal')
     const bump = obj.userData?.__bumpState as { hopVel?: number; tiltX?: number; tiltZ?: number } | undefined
     if (bump && pet.hopVelocity > 0 && !obj.userData?.waterArea) {
       bump.hopVel = Math.max(bump.hopVel ?? 0, pet.hopVelocity)
     }
+    const playerFarmer = this.player.children[0] as THREE.Group | undefined
+    ;(playerFarmer?.userData.face as { setExpression?: (e: string) => void } | undefined)?.setExpression?.('love')
+    this.pettingAnim = {
+      animal: obj,
+      elapsed: 0,
+      duration: 1.25,
+      targetPlayerYaw,
+      targetAnimalYaw,
+      baseAnimalY: obj.position.y,
+      baseAnimalZRot: obj.rotation.z,
+      canScoot: !obj.userData?.waterArea && target.speciesKey !== 'cow' && target.speciesKey !== 'buffalo' && target.speciesKey !== 'horse' && dist > 1.25 && dist < 3.6,
+    }
+    this.spawnFloatingHearts(obj, 3)
     return { kind: 'animal', name: pet.label, pet }
   }
 
@@ -392,6 +632,7 @@ export class WorldRuntime {
 
   enterInterior(id: string): boolean {
     if (this.activeInterior) return false
+    if (this.mountedAnimal) this.dismountAnimal()
     const def = getInteriorDef(id)
     if (!def) return false
     let built = this.cachedInteriors.get(id)
@@ -431,7 +672,10 @@ export class WorldRuntime {
 
   exitInterior(): boolean {
     if (!this.activeInterior) return false
+    if (this.playerPosture !== 'standing') this.standUp()
     const def = this.activeInterior.def
+    this.nearbyFurniture = null
+    this.emitFurnitureState()
     this.scene.remove(this.activeInterior.group)
     for (const child of this.hiddenForInterior) {
       child.visible = true
@@ -642,6 +886,194 @@ export class WorldRuntime {
     this.onCameraPresetChange = cb
   }
 
+  setFurnitureStateCallback(cb: (state: FurnitureState) => void): void {
+    this.onFurnitureStateChange = cb
+  }
+
+  setMountStateCallback(cb: (state: MountState) => void): void {
+    this.onMountStateChange = cb
+  }
+
+  private emitMountState(): void {
+    this.onMountStateChange?.({
+      nearby: this.nearbyMount ? { kind: this.nearbyMount.species, label: this.nearbyMount.label, isVehicle: this.nearbyMount.isVehicle } : null,
+      mounted: this.mountedAnimal ? { kind: this.mountedAnimal.species, label: this.mountedAnimal.label, isVehicle: this.mountedAnimal.isVehicle } : null,
+    })
+  }
+
+  private getMountSpecies(obj: THREE.Object3D): 'cow' | 'buffalo' | 'horse' | null {
+    const raw = (obj.userData?.species ?? obj.userData?.animalKind ?? obj.name ?? '').toString().toLowerCase()
+    if (raw.includes('horse') || raw.includes('kuda')) return 'horse'
+    if (raw.includes('buffalo') || raw.includes('kerbau')) return 'buffalo'
+    if (raw.includes('cow') || raw.includes('sapi')) return 'cow'
+    return null
+  }
+
+  mountNearbyAnimal(): boolean {
+    if (this.mountedAnimal || !this.nearbyMount || this.activeInterior) return false
+    if (this.playerPosture !== 'standing') this.standUp()
+    if (this.pettingAnim) {
+      const f = this.player.children[0] as THREE.Group | undefined
+      if (f) { f.rotation.x = 0; f.position.y = 0 }
+      this.pettingAnim.animal.rotation.z = this.pettingAnim.baseAnimalZRot
+      this.pettingAnim = null
+    }
+    const { object, species, label, isVehicle } = this.nearbyMount
+    const wp = new THREE.Vector3()
+    object.getWorldPosition(wp)
+    const origParent = object.parent
+    const origLocalPos = object.position.clone()
+    const origLocalRotY = object.rotation.y
+    let seatHeight = 1.35
+    let seatOffsetZ = 0
+    let speedMult = 2.6
+    let colliderRadius = 0.85
+    if (isVehicle) {
+      seatHeight = (object.userData.seatHeight as number | undefined) ?? 1.25
+      seatOffsetZ = (object.userData.seatOffsetZ as number | undefined) ?? 0
+      speedMult = (object.userData.speedMult as number | undefined) ?? 4.2
+      colliderRadius = (object.userData.colliderRadius as number | undefined) ?? 1.25
+    } else {
+      const cfg = MOUNT_CONFIG[species as 'cow' | 'buffalo' | 'horse']
+      seatHeight = cfg.seatHeight
+      speedMult = cfg.speedMult
+      object.userData.__isMounted = true
+    }
+    if (origParent !== this.scene) {
+      this.scene.attach(object)
+    }
+    this.mountedAnimal = {
+      object,
+      species,
+      label,
+      isVehicle,
+      seatHeight,
+      seatOffsetZ,
+      speedMult,
+      colliderRadius,
+      baseY: wp.y,
+      origParent,
+      origLocalPos,
+      origLocalRotY,
+    }
+    this.player.position.set(wp.x, seatHeight, wp.z)
+    this.player.rotation.y = object.rotation.y
+    this.oldPlayerPosition.copy(this.player.position)
+    this.movePath = []
+    this.nearbyMount = null
+    this.emitMountState()
+    return true
+  }
+
+  dismountAnimal(): boolean {
+    const m = this.mountedAnimal
+    if (!m) return false
+    m.object.userData.__isMounted = false
+    m.object.rotation.z = 0
+    m.object.rotation.x = 0
+    const yaw = this.player.rotation.y
+    const stepOut = m.isVehicle ? m.colliderRadius + 0.85 : 1.45
+    // Step down cleanly to the left side of the animal/vehicle
+    this.player.position.set(
+      m.object.position.x - Math.cos(yaw) * stepOut,
+      0,
+      m.object.position.z + Math.sin(yaw) * stepOut,
+    )
+    const farmer = this.player.children[0] as THREE.Group | undefined
+    if (farmer) {
+      farmer.rotation.set(0, 0, 0)
+      farmer.position.y = 0
+      const rig = farmer.userData.animation as {
+        legs?: Array<{ pivot: THREE.Group; knee?: THREE.Group }>
+        arms?: Array<{ pivot: THREE.Group; side?: number; elbow?: THREE.Group }>
+      } | undefined
+      rig?.arms?.forEach(({ pivot, side = 1, elbow }) => {
+        pivot.rotation.x = 0
+        pivot.rotation.z = side * 0.06
+        if (elbow) elbow.rotation.x = 0
+      })
+      rig?.legs?.forEach(({ pivot, knee }) => {
+        pivot.rotation.x = 0
+        pivot.rotation.z = 0
+        if (knee) knee.rotation.x = 0
+      })
+    }
+    this.oldPlayerPosition.copy(this.player.position)
+    this.mountedAnimal = null
+    this.emitMountState()
+    return true
+  }
+
+  private emitFurnitureState(): void {
+    this.onFurnitureStateChange?.({
+      nearby: this.nearbyFurniture
+        ? { id: this.nearbyFurniture.id, kind: this.nearbyFurniture.kind, label: this.nearbyFurniture.label }
+        : null,
+      posture: this.playerPosture,
+      spotLabel: this.postureSpot?.label ?? null,
+    })
+  }
+
+  useNearbyFurniture(): boolean {
+    if (!this.activeInterior || this.playerPosture !== 'standing' || !this.nearbyFurniture) return false
+    const spot = this.nearbyFurniture
+    this.savedStandingPos.copy(this.player.position)
+    this.postureSpot = spot
+    this.movePath = []
+    const farmer = this.player.children[0] as THREE.Group | undefined
+    if (spot.kind === 'seat') {
+      this.playerPosture = 'sitting'
+      this.player.position.set(spot.x, spot.y, spot.z)
+      this.player.rotation.set(0, spot.rotY, 0)
+      if (farmer) {
+        farmer.rotation.set(0, 0, 0)
+        // Bend hips forward/legs forward slightly for seated cartoon look
+        const anim = farmer.userData.animation as { legs?: Array<{ pivot: THREE.Group; knee?: THREE.Group }> } | undefined
+        anim?.legs?.forEach(({ pivot, knee }) => {
+          pivot.rotation.x = -Math.PI * 0.45
+          if (knee) knee.rotation.x = Math.PI * 0.45
+        })
+      }
+      ;(farmer?.userData.playAction as ((p: string) => boolean) | undefined)?.('idle')
+    } else {
+      this.playerPosture = 'sleeping'
+      this.player.position.set(spot.x, spot.y, spot.z)
+      this.player.rotation.set(0, spot.rotY + Math.PI * 0.5, 0)
+      if (farmer) {
+        // Lie horizontally along the bed mattress
+        farmer.rotation.set(-Math.PI * 0.5, 0, 0)
+        farmer.position.y = 0.08
+        ;(farmer.userData.face as { setExpression?: (e: string) => void } | undefined)?.setExpression?.('sleepy')
+      }
+    }
+    this.emitFurnitureState()
+    return true
+  }
+
+  standUp(): boolean {
+    if (this.playerPosture === 'standing') return false
+    const farmer = this.player.children[0] as THREE.Group | undefined
+    if (farmer) {
+      farmer.rotation.set(0, 0, 0)
+      farmer.position.y = 0
+      const anim = farmer.userData.animation as { legs?: Array<{ pivot: THREE.Group; knee?: THREE.Group }> } | undefined
+      anim?.legs?.forEach(({ pivot, knee }) => {
+        pivot.rotation.x = 0
+        if (knee) knee.rotation.x = 0
+      })
+      ;(farmer.userData.face as { setExpression?: (e: string) => void } | undefined)?.setExpression?.('happy')
+    }
+    this.player.position.set(this.savedStandingPos.x, 0, this.savedStandingPos.z)
+    if (this.activeInterior) {
+      resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
+    }
+    this.oldPlayerPosition.copy(this.player.position)
+    this.playerPosture = 'standing'
+    this.postureSpot = null
+    this.emitFurnitureState()
+    return true
+  }
+
   getCameraPreset(): CameraPreset {
     return this.cameraPreset
   }
@@ -670,17 +1102,18 @@ export class WorldRuntime {
     const fx = Math.sin(yaw)
     const fz = Math.cos(yaw)
     const indoorScale = this.activeInterior ? 0.65 : 1
+    const mountBoostY = this.mountedAnimal ? this.mountedAnimal.seatHeight * 0.72 : 0
 
     switch (this.cameraPreset) {
       case 'first_person':
-        this.desiredCamPos.set(px + fx * 0.16, 1.62, pz + fz * 0.16)
-        this.desiredCamTarget.set(px + fx * 3.2, 1.5, pz + fz * 3.2)
+        this.desiredCamPos.set(px + fx * 0.16, 1.62 + mountBoostY, pz + fz * 0.16)
+        this.desiredCamTarget.set(px + fx * 3.2, 1.5 + mountBoostY, pz + fz * 3.2)
         break
       case 'follow': {
-        const dist = 5.2 * indoorScale
-        const height = 2.8 * indoorScale + 0.3
+        const dist = (this.mountedAnimal ? 6.6 : 5.2) * indoorScale
+        const height = (this.mountedAnimal ? 3.9 : 2.8) * indoorScale + 0.3
         this.desiredCamPos.set(px - fx * dist, height, pz - fz * dist)
-        this.desiredCamTarget.set(px + fx * 1.4, 1.35, pz + fz * 1.4)
+        this.desiredCamTarget.set(px + fx * 1.4, 1.35 + mountBoostY * 0.5, pz + fz * 1.4)
         break
       }
       case 'selfie': {
@@ -826,40 +1259,98 @@ export class WorldRuntime {
       direction.set(waypoint.x - this.player.position.x, 0, waypoint.z - this.player.position.z)
       if (direction.length() < 0.3) { this.movePath.shift(); direction.set(0, 0, 0) } else direction.normalize()
     }
-    const moving = direction.lengthSq() > 0
+    const moving = this.playerPosture === 'standing' && direction.lengthSq() > 0
+    if (moving && this.pettingAnim) {
+      const farmer = this.player.children[0] as THREE.Group | undefined
+      if (farmer) {
+        farmer.rotation.x = 0
+        farmer.position.y = 0
+      }
+      this.pettingAnim.animal.rotation.z = this.pettingAnim.baseAnimalZRot
+      this.pettingAnim = null
+    }
     if (moving) {
       this.oldPlayerPosition.copy(this.player.position)
-      this.player.position.addScaledVector(direction, dt * ((this.keys.has('shift') || this.touchSprint) ? 4 : 2.6))
+      const baseSpeed = (this.keys.has('shift') || this.touchSprint) ? 4 : 2.6
+      const speedMult = this.mountedAnimal ? this.mountedAnimal.speedMult : 1
+      this.player.position.addScaledVector(direction, dt * baseSpeed * speedMult)
       const baseObstacles = this.scene.userData.obstacles as WorldObstacles | undefined
       const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
       const activeZone = zoneManager?.getActiveZoneId() ?? 'farmstead'
       if (this.activeInterior) {
         resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
       } else if (baseObstacles) {
+        const mountedObj = this.mountedAnimal?.object
         const satObs = zoneManager?.getAllSatelliteObstacles()
+        const vehicleCircles = this.vehicles
+          .filter((v) => v !== mountedObj)
+          .map((v) => [v.position.x, v.position.z, (v.userData.colliderRadius as number | undefined) ?? 1.25] as [number, number, number])
         const dynamic: WorldObstacles = activeZone === 'farmstead'
           ? {
               boxes: baseObstacles.boxes,
               circles: [
                 ...baseObstacles.circles,
-                ...(animals ?? []).map((animal) => {
-                  const pos = getAnimalWorldPosition(animal)
-                  return [pos.x, pos.z, getAnimalCollisionRadius(animal)] as [number, number, number]
-                }),
+                ...vehicleCircles,
+                ...(animals ?? [])
+                  .filter((animal) => animal !== mountedObj)
+                  .map((animal) => {
+                    const pos = getAnimalWorldPosition(animal)
+                    return [pos.x, pos.z, getAnimalCollisionRadius(animal)] as [number, number, number]
+                  }),
               ],
             }
           : {
               boxes: [...(satObs?.boxes ?? [])],
-              circles: [...(satObs?.circles ?? [])],
+              circles: [...(satObs?.circles ?? []), ...vehicleCircles],
             }
-        resolveWorldCollision(this.player.position, 0.45, dynamic)
+        resolveWorldCollision(this.player.position, this.mountedAnimal ? this.mountedAnimal.colliderRadius : 0.45, dynamic)
       }
       const playerMoved = this.player.position.distanceTo(this.oldPlayerPosition) > 0.002
       if (!playerMoved && this.movePath.length) this.movePath = []
-      this.player.rotation.y = Math.atan2(direction.x, direction.z)
+      const targetYaw = Math.atan2(direction.x, direction.z)
+      let yawDiff = (targetYaw - this.player.rotation.y + Math.PI) % (Math.PI * 2) - Math.PI
+      if (yawDiff < -Math.PI) yawDiff += Math.PI * 2
+      const turnRate = this.mountedAnimal
+        ? (this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' || this.mountedAnimal.species === 'horse' ? 7.2 : 5.2)
+        : 14.0
+      this.player.rotation.y += yawDiff * Math.min(1, dt * turnRate)
+      if (this.mountedAnimal) {
+        const leanScale = this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' ? 0.14 : 0.06
+        const targetLean = THREE.MathUtils.clamp(-yawDiff * 0.25, -leanScale, leanScale)
+        this.mountedAnimal.object.rotation.z += (targetLean - this.mountedAnimal.object.rotation.z) * Math.min(1, dt * 8)
+      }
+    } else if (this.mountedAnimal) {
+      this.mountedAnimal.object.rotation.z *= Math.max(0, 1 - dt * 10)
     }
     this.player.position.x = THREE.MathUtils.clamp(this.player.position.x, -290, 290)
     this.player.position.z = THREE.MathUtils.clamp(this.player.position.z, -290, 290)
+    // Sync mounted animal/vehicle position, wheels & animation with player
+    if (this.mountedAnimal) {
+      const m = this.mountedAnimal
+      if (m.isVehicle) {
+        const yaw = this.player.rotation.y
+        const rumble = moving ? Math.sin(elapsed * 26) * 0.025 : Math.sin(elapsed * 12) * 0.008
+        m.object.position.set(
+          this.player.position.x - Math.sin(yaw) * m.seatOffsetZ,
+          m.baseY,
+          this.player.position.z - Math.cos(yaw) * m.seatOffsetZ,
+        )
+        m.object.rotation.y = yaw
+        this.player.position.y = m.seatHeight + rumble
+        if (moving) {
+          const wheels = m.object.userData.wheels as THREE.Object3D[] | undefined
+          wheels?.forEach((w) => { w.rotation.x += dt * m.speedMult * 3.1 })
+        }
+      } else {
+        const bounce = moving ? Math.abs(Math.sin(elapsed * 14)) * 0.14 : Math.sin(elapsed * 2.5) * 0.015
+        m.object.position.set(this.player.position.x, m.baseY, this.player.position.z)
+        m.object.rotation.y = this.player.rotation.y
+        m.object.rotation.x = moving ? Math.sin(elapsed * 14) * 0.045 : 0
+        this.player.position.y = m.seatHeight + bounce
+        const mountAnim = m.object.userData?.animation as { update?: (d: number, mv?: boolean, r?: boolean) => void } | undefined
+        mountAnim?.update?.(dt * (moving ? 1.8 : 1), moving, moving)
+      }
+    }
     const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
     if (streamer && streamer.update(this.player.position.x, this.player.position.z)) {
       this.onChunkStats?.(streamer.getStats())
@@ -871,14 +1362,42 @@ export class WorldRuntime {
       animator?: { hasClipDriver?: boolean }
       update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
-    animation?.update?.(dt, moving, moving && (this.keys.has('shift') || this.touchSprint))
+    if (this.playerPosture === 'standing' && !this.mountedAnimal) {
+      animation?.update?.(dt, moving, moving && (this.keys.has('shift') || this.touchSprint))
+    } else if (this.mountedAnimal && farmer) {
+      const rig = farmer.userData.animation as {
+        legs?: Array<{ pivot: THREE.Group; side?: number; knee?: THREE.Group }>
+        arms?: Array<{ pivot: THREE.Group; side?: number; elbow?: THREE.Group }>
+      } | undefined
+      const spread = this.mountedAnimal.isVehicle ? 0.16 : 0.42
+      rig?.legs?.forEach(({ pivot, side = 1, knee }) => {
+        pivot.rotation.x = -Math.PI * 0.48
+        pivot.rotation.z = side * spread
+        if (knee) knee.rotation.x = Math.PI * 0.42
+      })
+      if (this.mountedAnimal.isVehicle) {
+        rig?.arms?.forEach(({ pivot, side = 1, elbow }) => {
+          pivot.rotation.x = -1.05
+          pivot.rotation.z = side * -0.14
+          if (elbow) elbow.rotation.x = 0.35
+        })
+      } else {
+        rig?.arms?.forEach(({ pivot, side = 1, elbow }) => {
+          pivot.rotation.x = -0.82
+          pivot.rotation.z = side * 0.12
+          if (elbow) elbow.rotation.x = 0.25
+        })
+      }
+    }
     if (this.activeInterior) {
       this.activeInterior.update(dt)
       this.updateCompanionPet(dt)
-      const interiorBodies: ActorBody[] = [
-        { object: this.player, kind: 'player', radius: 0.48, mass: 1.5, canHop: false, baseY: 0 },
-        ...this.activeInterior.actors,
-      ]
+      const interiorBodies: ActorBody[] = this.playerPosture === 'standing'
+        ? [
+            { object: this.player, kind: 'player', radius: 0.48, mass: 1.5, canHop: false, baseY: 0 },
+            ...this.activeInterior.actors,
+          ]
+        : [...this.activeInterior.actors]
       if (this.companionObject) {
         interiorBodies.push({
           object: this.companionObject,
@@ -890,8 +1409,37 @@ export class WorldRuntime {
         })
       }
       resolveActorInteractions(interiorBodies, dt)
+      // Re-clamp EVERY interior body (player, NPCs, animals, companion) against walls & furniture colliders
+      for (let i = 0; i < interiorBodies.length; i++) {
+        const b = interiorBodies[i]!
+        resolveWorldCollision(b.object.position, b.radius, this.activeInterior.obstacles)
+      }
+      // Keep seated legs nicely bent while sitting on chair/sofa
+      if (this.playerPosture === 'sitting' && farmer) {
+        const anim = farmer.userData.animation as { legs?: Array<{ pivot: THREE.Group; knee?: THREE.Group }> } | undefined
+        anim?.legs?.forEach(({ pivot, knee }) => {
+          pivot.rotation.x = -Math.PI * 0.45
+          if (knee) knee.rotation.x = Math.PI * 0.45
+        })
+      }
+      // Detect nearest chair, sofa, or bed when standing
+      if (this.playerPosture === 'standing') {
+        let bestSpot: InteriorInteractable | null = null
+        let bestDist = Infinity
+        for (const spot of this.activeInterior.interactables) {
+          const d = Math.hypot(this.player.position.x - spot.x, this.player.position.z - spot.z)
+          if (d <= spot.radius && d < bestDist) {
+            bestSpot = spot
+            bestDist = d
+          }
+        }
+        if (bestSpot?.id !== this.nearbyFurniture?.id) {
+          this.nearbyFurniture = bestSpot
+          this.emitFurnitureState()
+        }
+      }
       this.updateNearbyTarget(interiorBodies, 3.0)
-      resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
+      this.updatePettingAndHearts(dt)
       if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
         this.applyCameraPreset(Math.min(1, dt * (moving ? 9 : 5)))
       } else if (moving) {
@@ -943,16 +1491,18 @@ export class WorldRuntime {
     })
 
     // Resolve actor-to-actor collisions & reactions (player, NPCs, animals, stationary actors)
-    const activeBodies: ActorBody[] = [
-      {
-        object: this.player,
-        kind: 'player',
-        radius: 0.5,
-        mass: 1.6,
-        canHop: false,
-        baseY: 0,
-      },
-    ]
+    const activeBodies: ActorBody[] = this.mountedAnimal
+      ? []
+      : [
+          {
+            object: this.player,
+            kind: 'player',
+            radius: 0.5,
+            mass: 1.6,
+            canHop: false,
+            baseY: 0,
+          },
+        ]
     if (inFarmstead) {
       npcs?.forEach((npc) => {
         activeBodies.push({
@@ -965,6 +1515,7 @@ export class WorldRuntime {
         })
       })
       animals?.forEach((animal) => {
+        if (animal === this.mountedAnimal?.object) return
         const r = getAnimalCollisionRadius(animal)
         const isHeavy = r >= 0.85
         const isSmall = r <= 0.42
@@ -994,7 +1545,7 @@ export class WorldRuntime {
       })
     }
     resolveActorInteractions(activeBodies, dt)
-    // Re-clamp player against world obstacles so NPC/animal bumps can never push player through walls
+    // Re-clamp player, NPCs, animals & companion against world obstacles so nobody gets pushed through walls/props
     if (!this.activeInterior) {
       const baseObs = this.scene.userData.obstacles as WorldObstacles | undefined
       if (baseObs) {
@@ -1002,10 +1553,49 @@ export class WorldRuntime {
         const wallObs: WorldObstacles = inFarmstead
           ? baseObs
           : { boxes: [...(satObs?.boxes ?? [])], circles: [...(satObs?.circles ?? [])] }
-        resolveWorldCollision(this.player.position, 0.45, wallObs)
+        for (let i = 0; i < activeBodies.length; i++) {
+          const b = activeBodies[i]!
+          if (b.object.userData.waterArea) continue
+          if (b.offsetX || b.offsetZ) continue
+          resolveWorldCollision(b.object.position, b.kind === 'player' ? 0.45 : b.radius, wallObs)
+        }
       }
     }
     this.updateNearbyTarget(activeBodies, 3.4)
+    // Detect nearest mountable vehicle or large animal (cow, buffalo, horse) when outdoors & not mounted
+    if (!this.mountedAnimal && this.playerPosture === 'standing') {
+      let bestMount: { object: THREE.Object3D; species: MountSpecies; label: string; isVehicle: boolean } | null = null
+      let bestDist = Infinity
+      for (const v of this.vehicles) {
+        const d = Math.hypot(this.player.position.x - v.position.x, this.player.position.z - v.position.z)
+        if (d <= 4.0 && d < bestDist) {
+          bestDist = d
+          bestMount = {
+            object: v,
+            species: (v.userData.vehicleKind as VehicleKind) ?? 'car',
+            label: (v.userData.vehicleLabel as string) ?? 'Kendaraan',
+            isVehicle: true,
+          }
+        }
+      }
+      for (const b of activeBodies) {
+        if (b.kind !== 'animal') continue
+        const sp = this.getMountSpecies(b.object)
+        if (!sp) continue
+        const wp = new THREE.Vector3()
+        b.object.getWorldPosition(wp)
+        const d = Math.hypot(this.player.position.x - wp.x, this.player.position.z - wp.z)
+        if (d <= 3.6 && d < bestDist) {
+          bestDist = d
+          bestMount = { object: b.object, species: sp, label: MOUNT_CONFIG[sp].label, isVehicle: false }
+        }
+      }
+      if (bestMount?.object !== this.nearbyMount?.object) {
+        this.nearbyMount = bestMount
+        this.emitMountState()
+      }
+    }
+    this.updatePettingAndHearts(dt)
 
     // Swingable pasture gates: push open naturally as player, NPC, or animal passes through
     const gates = this.scene.userData.gates as Array<{
@@ -1034,7 +1624,7 @@ export class WorldRuntime {
         gate.pivot.rotation.y = gate.angle
       }
     }
-    if (!animation?.animator?.hasClipDriver) {
+    if (!animation?.animator?.hasClipDriver && this.playerPosture === 'standing' && !this.mountedAnimal) {
       const phase = elapsed * 8
       animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
         const swing = Math.sin(phase) * side

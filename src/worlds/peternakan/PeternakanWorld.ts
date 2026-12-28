@@ -120,16 +120,59 @@ export interface WorldEntityOps {
  * Exposes `scene.userData.entityOps` so Builder Mode can add/move/rotate/remove live.
  */
 export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, project?: WorldProject): void {
-  scene.background = new THREE.Color('#7ec8f8')
-  scene.fog = new THREE.Fog('#9fd7fa', 65, 185)
-  scene.add(new THREE.HemisphereLight(0xdff2ff, 0x7cb369, 1.3))
-  const sun = new THREE.DirectionalLight(0xfff8e7, 2.35)
-  sun.position.set(35, 58, 30)
+  scene.background = new THREE.Color('#dff2fc')
+  scene.fog = new THREE.Fog('#d2ebf9', 95, 310)
+  const hemisphere = new THREE.HemisphereLight(0xe6f4ff, 0x8cc47d, 1.75)
+  scene.add(hemisphere)
+  const sun = new THREE.DirectionalLight(0xfffaf2, 1.65)
+  sun.position.set(32, 52, 46)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1024, 1024)
-  Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 200 })
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.radius = 2.5
+  sun.shadow.bias = -0.0004
+  sun.shadow.normalBias = 0.03
+  Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 220 })
   scene.add(sun)
-  const hemisphere = scene.children.find((item) => item instanceof THREE.HemisphereLight) as THREE.HemisphereLight
+  // Soft cool fill light from the opposite angle so character faces stay bright and clear
+  const fill = new THREE.DirectionalLight(0xe8f4ff, 0.95)
+  fill.position.set(-42, 26, -34)
+  scene.add(fill)
+  // Gradient sky dome matching fresh azure-to-mist horizon
+  const skyUniforms = {
+    uTop: { value: new THREE.Color(0x63b3ed) },
+    uMid: { value: new THREE.Color(0x9bd2f7) },
+    uHorizon: { value: new THREE.Color(0xd9effb) },
+  }
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(520, 24, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTop;
+        uniform vec3 uMid;
+        uniform vec3 uHorizon;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = clamp(normalize(vWorldPos).y, 0.0, 1.0);
+          vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, h));
+          col = mix(col, uTop, smoothstep(0.22, 0.85, h));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    }),
+  )
+  skyDome.name = 'SkyDome'
+  scene.add(skyDome)
   const lamp = new THREE.PointLight(0xffb35c, 0, 28)
   lamp.position.set(-5, 4, -9)
   scene.add(lamp)
@@ -371,7 +414,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   scene.userData.animals = animals
   scene.userData.npcs = npcs
   scene.userData.entities = entityIndex
-  scene.userData.dayNight = { sun, hemisphere, lamp }
+  scene.userData.dayNight = { sun, hemisphere, lamp, fill, skyUniforms }
   scene.userData.zoneManager = new ZoneManager(scene, {
     id: 'farmstead',
     detail: farmsteadDetail,

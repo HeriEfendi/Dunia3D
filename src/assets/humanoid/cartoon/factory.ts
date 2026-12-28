@@ -630,6 +630,8 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
 
   root.userData.animation = {
     animator: { hasClipDriver: true },
+    legs,
+    arms,
     update: (delta: number, moving = false, running = false) => {
       time += delta
       if (moving && activePose !== 'idle') {

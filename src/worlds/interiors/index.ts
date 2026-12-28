@@ -7,4 +7,4 @@ export {
   type InteriorPropDef,
   type InteriorPropKind,
 } from './catalog'
-export { buildInteriorRoom, type BuiltInterior } from './builder'
+export { buildInteriorRoom, type BuiltInterior, type InteriorInteractable } from './builder'

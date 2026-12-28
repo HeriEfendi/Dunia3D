@@ -9,15 +9,27 @@ import {
   createCartoonRooster,
   solidMat,
 } from '../../assets/animals/cartoon'
-import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
+import { resolveWorldCollision, type ActorBody, type WorldObstacles } from '../../engine/systems/CollisionSystem'
 import { createRosterCharacter } from '../characters/roster'
 import type { BuildingInteriorDef, InteriorPropDef } from './catalog'
+
+export interface InteriorInteractable {
+  id: string
+  kind: 'seat' | 'bed'
+  label: string
+  x: number
+  z: number
+  y: number
+  rotY: number
+  radius: number
+}
 
 export interface BuiltInterior {
   def: BuildingInteriorDef
   group: THREE.Group
   obstacles: WorldObstacles
   actors: ActorBody[]
+  interactables: InteriorInteractable[]
   update: (delta: number) => void
   spawnPos: [number, number]
 }
@@ -424,6 +436,148 @@ function addProp(parent: THREE.Object3D, prop: InteriorPropDef, accentColor: str
   }
 }
 
+/**
+ * Register a world-space AABB/circle collider matching a prop's visual footprint
+ * (accounting for scale and quarter-turn rotation). Flat floor decals & ceiling
+ * lamps are intentionally non-solid so characters can walk across them.
+ */
+function addPropCollider(obstacles: WorldObstacles, prop: InteriorPropDef): void {
+  const s = prop.scale ?? 1
+  const rotY = prop.rotY ?? 0
+  const cos = Math.abs(Math.cos(rotY))
+  const sin = Math.abs(Math.sin(rotY))
+
+  const pushBox = (w: number, d: number, cx = 0, cz = 0) => {
+    const sw = w * s
+    const sd = d * s
+    // Axis-aligned bounding extent for arbitrary Y rotation
+    const hw = (sw * cos + sd * sin) * 0.5
+    const hd = (sw * sin + sd * cos) * 0.5
+    const rx = (cx * Math.cos(rotY) + cz * Math.sin(rotY)) * s
+    const rz = (-cx * Math.sin(rotY) + cz * Math.cos(rotY)) * s
+    obstacles.boxes.push([
+      prop.x + rx - hw,
+      prop.z + rz - hd,
+      prop.x + rx + hw,
+      prop.z + rz + hd,
+    ])
+  }
+
+  switch (prop.kind) {
+    // Non-solid floor/ceiling accents
+    case 'rug':
+    case 'bamboo_mat':
+    case 'lamp':
+      return
+    // Circular props
+    case 'plant_pot':
+      obstacles.circles.push([prop.x, prop.z, 0.38 * s])
+      return
+    case 'egg_basket':
+      obstacles.circles.push([prop.x, prop.z, 0.38 * s])
+      return
+    case 'waterer':
+      obstacles.circles.push([prop.x, prop.z, 0.48 * s])
+      return
+    case 'barrel':
+      pushBox(1.55, 0.85)
+      return
+    // Rectangular furniture & equipment
+    case 'table':
+      pushBox(1.82, 1.16)
+      return
+    case 'low_table':
+      // Only the table core is solid; seat cushions stay walkable around it
+      pushBox(2.2, 1.3)
+      return
+    case 'sofa':
+      pushBox(2.44, 0.96)
+      return
+    case 'bed':
+      pushBox(2.22, 1.54)
+      return
+    case 'bookshelf':
+      pushBox(1.72, 0.52)
+      return
+    case 'desk':
+    case 'workbench':
+      pushBox(2.02, 0.96)
+      return
+    case 'crate':
+      pushBox(1.04, 0.92)
+      return
+    case 'sacks':
+      pushBox(1.64, 0.78)
+      return
+    case 'hay_pile':
+      pushBox(1.48, 0.94)
+      return
+    case 'trough':
+      pushBox(2.4, 0.84)
+      return
+    case 'nest':
+      pushBox(1.16, 0.96)
+      return
+    case 'perch':
+      pushBox(2.12, 0.42)
+      return
+    case 'planter_rack':
+      pushBox(2.12, 1.06)
+      return
+    case 'mill_machine':
+      pushBox(2.35, 1.65)
+      return
+    case 'market_counter':
+      pushBox(3.62, 1.12)
+      return
+    case 'pump_panel':
+      pushBox(2.02, 0.8)
+      return
+    case 'pipe':
+      obstacles.circles.push([prop.x, prop.z, 0.82 * s])
+      return
+    case 'chair':
+      pushBox(0.58, 0.58)
+      return
+    case 'stove':
+      pushBox(2.22, 1.04)
+      return
+    case 'wardrobe':
+      pushBox(1.92, 0.78)
+      return
+    case 'stall_rail':
+      pushBox(3.62, 0.24)
+      return
+    case 'hive_rack':
+      pushBox(2.22, 0.88)
+      return
+    case 'tool_rack':
+      pushBox(1.92, 0.58)
+      return
+    case 'shelf_rack':
+      pushBox(2.36, 0.8)
+      return
+    case 'holo_console':
+      pushBox(2.62, 1.62)
+      return
+    case 'lab_bench':
+      pushBox(2.42, 1.06)
+      return
+    case 'privacy_screen':
+      pushBox(2.2, 0.2)
+      return
+    case 'display_pedestal':
+      pushBox(1.32, 1.32)
+      return
+    case 'chalkboard':
+      pushBox(4.62, 0.28)
+      return
+    case 'lumber_stack':
+      pushBox(2.62, 1.12)
+      return
+  }
+}
+
 export function buildInteriorRoom(def: BuildingInteriorDef): BuiltInterior {
   const group = new THREE.Group()
   group.name = `Interior_${def.id}`
@@ -472,9 +626,56 @@ export function buildInteriorRoom(def: BuildingInteriorDef): BuiltInterior {
     group.add(light)
   }
 
-  for (const prop of def.props) {
-    addProp(group, prop, def.accentColor)
+  const obstacles: WorldObstacles = {
+    boxes: [
+      [-hw - 0.5, -hd - 0.5, hw + 0.5, -hd + 0.45], // back wall
+      [-hw - 0.5, -hd, -hw + 0.45, hd + 0.5],       // left wall
+      [hw - 0.45, -hd, hw + 0.5, hd + 0.5],         // right wall
+      [-hw - 0.5, hd + 0.15, hw + 0.5, hd + 0.7],   // front invisible safety rail
+    ],
+    circles: [],
   }
+
+  const interactables: InteriorInteractable[] = []
+  def.props.forEach((prop, idx) => {
+    addProp(group, prop, def.accentColor)
+    addPropCollider(obstacles, prop)
+    const s = prop.scale ?? 1
+    if (prop.kind === 'chair') {
+      interactables.push({
+        id: `${def.id}_chair_${idx}`,
+        kind: 'seat',
+        label: 'Kursi',
+        x: prop.x,
+        z: prop.z,
+        y: 0.44 * s,
+        rotY: prop.rotY ?? 0,
+        radius: 1.9,
+      })
+    } else if (prop.kind === 'sofa') {
+      interactables.push({
+        id: `${def.id}_sofa_${idx}`,
+        kind: 'seat',
+        label: 'Sofa',
+        x: prop.x,
+        z: prop.z,
+        y: 0.4 * s,
+        rotY: prop.rotY ?? 0,
+        radius: 2.4,
+      })
+    } else if (prop.kind === 'bed') {
+      interactables.push({
+        id: `${def.id}_bed_${idx}`,
+        kind: 'bed',
+        label: 'Tempat Tidur',
+        x: prop.x,
+        z: prop.z,
+        y: 0.72 * s,
+        rotY: prop.rotY ?? 0,
+        radius: 2.5,
+      })
+    }
+  })
 
   // Interior NPCs & animals
   const actors: ActorBody[] = []
@@ -487,25 +688,18 @@ export function buildInteriorRoom(def: BuildingInteriorDef): BuiltInterior {
       (obj.userData.playAction as ((p: string) => boolean) | undefined)?.(a.pose)
     }
     group.add(obj)
+    const radius = a.kind === 'npc' ? 0.45 : a.id === 'cow' ? 0.85 : 0.36
+    // Ensure spawn position is never overlapping a prop collider
+    resolveWorldCollision(obj.position, radius, obstacles)
     animEntries.push({ obj, grazing: a.grazing })
     actors.push({
       object: obj,
       kind: a.kind,
-      radius: a.kind === 'npc' ? 0.45 : a.id === 'cow' ? 0.85 : 0.36,
+      radius,
       mass: a.kind === 'npc' ? 1.2 : a.id === 'cow' ? 3.2 : 0.6,
       canHop: a.id !== 'cow',
       baseY: 0,
     })
-  }
-
-  const obstacles: WorldObstacles = {
-    boxes: [
-      [-hw - 0.5, -hd - 0.5, hw + 0.5, -hd + 0.45], // back wall
-      [-hw - 0.5, -hd, -hw + 0.45, hd + 0.5],       // left wall
-      [hw - 0.45, -hd, hw + 0.5, hd + 0.5],         // right wall
-      [-hw - 0.5, hd + 0.15, hw + 0.5, hd + 0.7],   // front invisible safety rail
-    ],
-    circles: [],
   }
 
   return {
@@ -513,6 +707,7 @@ export function buildInteriorRoom(def: BuildingInteriorDef): BuiltInterior {
     group,
     obstacles,
     actors,
+    interactables,
     spawnPos: [0, hd - 1.15],
     update: (delta: number) => {
       for (const entry of animEntries) {

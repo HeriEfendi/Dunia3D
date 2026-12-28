@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime, type CameraPreset, type CompanionPetKind, type NearbyInteractionTarget, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
+import { WorldRuntime, type CameraPreset, type CompanionPetKind, type MountTarget, type NearbyFurnitureTarget, type NearbyInteractionTarget, type PlayerPosture, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
 import type { BuildingInteriorDef } from './worlds/interiors'
@@ -10,6 +10,9 @@ import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
 import { createRosterCharacter, getAllCharacters, type CharacterRosterEntry } from './worlds/characters/roster'
 import {
+  Armchair,
+  ArrowUpFromLine,
+  BedDouble,
   Camera,
   Cat,
   Check,
@@ -101,6 +104,27 @@ const CAMERA_PRESETS: Array<{ id: CameraPreset; label: string; desc: string; ico
   { id: 'selfie', label: 'Selfie', desc: 'Hadap wajah', icon: User },
 ]
 const activeCameraLabel = computed(() => CAMERA_PRESETS.find((p) => p.id === cameraPreset.value)?.label ?? 'Sedang')
+const playerPosture = ref<PlayerPosture>('standing')
+const nearbyFurniture = ref<NearbyFurnitureTarget | null>(null)
+const postureSpotLabel = ref<string | null>(null)
+const nearbyMount = ref<MountTarget | null>(null)
+const mountedAnimal = ref<MountTarget | null>(null)
+
+function mountAnimal(): void {
+  world?.mountNearbyAnimal()
+}
+
+function dismountAnimal(): void {
+  world?.dismountAnimal()
+}
+
+function useFurniture(): void {
+  world?.useNearbyFurniture()
+}
+
+function standUpPlayer(): void {
+  world?.standUp()
+}
 
 function selectCameraPreset(preset: CameraPreset): void {
   cameraPreset.value = preset
@@ -123,6 +147,20 @@ const isTouchDevice = ref(
 )
 
 const primaryTouchAction = computed(() => {
+  if (mountedAnimal.value) {
+    return { kind: 'dismount' as const, icon: ArrowUpFromLine, label: 'Turun', accent: 'mount' }
+  }
+  if (playerPosture.value === 'sitting') {
+    return { kind: 'stand' as const, icon: ArrowUpFromLine, label: 'Bangun', accent: 'furniture' }
+  }
+  if (playerPosture.value === 'sleeping') {
+    return { kind: 'stand' as const, icon: Sunrise, label: 'Bangun', accent: 'furniture' }
+  }
+  if (nearbyFurniture.value) {
+    return nearbyFurniture.value.kind === 'bed'
+      ? { kind: 'furniture' as const, icon: BedDouble, label: 'Tidur', accent: 'furniture' }
+      : { kind: 'furniture' as const, icon: Armchair, label: 'Duduk', accent: 'furniture' }
+  }
   if (nearbyInteract.value && !dialogue.value) {
     return nearbyInteract.value.kind === 'npc'
       ? { kind: 'npc' as const, icon: MessageCircle, label: 'Sapa', accent: 'talk' }
@@ -139,7 +177,10 @@ const primaryTouchAction = computed(() => {
 
 function onPrimaryTouchAction(): void {
   const act = primaryTouchAction.value.kind
-  if (act === 'npc' || act === 'animal') triggerInteract()
+  if (act === 'dismount') dismountAnimal()
+  else if (act === 'stand') standUpPlayer()
+  else if (act === 'furniture') useFurniture()
+  else if (act === 'npc' || act === 'animal') triggerInteract()
   else if (act === 'enter' || act === 'exit') toggleInterior()
   else {
     showEmoteBar.value = !showEmoteBar.value
@@ -286,6 +327,15 @@ function mountWorld(): void {
   world.setCameraPresetChangeCallback((preset) => {
     cameraPreset.value = preset
   })
+  world.setFurnitureStateCallback((state) => {
+    nearbyFurniture.value = state.nearby
+    playerPosture.value = state.posture
+    postureSpotLabel.value = state.spotLabel
+  })
+  world.setMountStateCallback((state) => {
+    nearbyMount.value = state.nearby
+    mountedAnimal.value = state.mounted
+  })
   world.setTime(worldTime.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
@@ -323,6 +373,21 @@ function onDoorKeyDown(event: KeyboardEvent): void {
   }
   if (key === 'v') {
     cycleCameraPreset()
+    return
+  }
+  if (key === ' ' && playerPosture.value !== 'standing') {
+    event.preventDefault()
+    standUpPlayer()
+    return
+  }
+  if (key === 'g') {
+    if (mountedAnimal.value) dismountAnimal()
+    else if (nearbyMount.value) mountAnimal()
+    return
+  }
+  if (key === 'r') {
+    if (playerPosture.value !== 'standing') standUpPlayer()
+    else if (nearbyFurniture.value) useFurniture()
     return
   }
   if (key === 'f' && nearbyInteract.value) {
@@ -826,12 +891,26 @@ async function save(): Promise<void> {
               >{{ choice.label }}</button>
             </div>
           </div>
-          <div v-if="activeInterior || nearbyDoor || (nearbyInteract && !dialogue)" class="door-prompt">
-            <button v-if="nearbyInteract && !dialogue" class="door-prompt-btn interact" @click="triggerInteract">
+          <div v-if="activeInterior || nearbyDoor || nearbyFurniture || nearbyMount || mountedAnimal || playerPosture !== 'standing' || (nearbyInteract && !dialogue)" class="door-prompt">
+            <button v-if="mountedAnimal" class="door-prompt-btn mount-exit" @click="dismountAnimal">
+              <span class="inline-icon-text"><ArrowUpFromLine :size="15" /> Turun dari {{ mountedAnimal.label }} <kbd>G</kbd></span>
+            </button>
+            <button v-else-if="nearbyMount && playerPosture === 'standing'" class="door-prompt-btn mount" @click="mountAnimal">
+              <span class="inline-icon-text"><Zap :size="15" /> Naik {{ nearbyMount.label }} <kbd>G</kbd></span>
+            </button>
+            <button v-if="playerPosture !== 'standing'" class="door-prompt-btn furniture-wake" @click="standUpPlayer">
+              <span v-if="playerPosture === 'sleeping'" class="inline-icon-text"><Sunrise :size="15" /> Bangun Tidur <kbd>R</kbd></span>
+              <span v-else class="inline-icon-text"><ArrowUpFromLine :size="15" /> Bangun dari {{ postureSpotLabel ?? 'Kursi' }} <kbd>R</kbd></span>
+            </button>
+            <button v-else-if="nearbyFurniture" class="door-prompt-btn furniture" @click="useFurniture">
+              <span v-if="nearbyFurniture.kind === 'bed'" class="inline-icon-text"><BedDouble :size="15" /> Tidur di {{ nearbyFurniture.label }} <kbd>R</kbd></span>
+              <span v-else class="inline-icon-text"><Armchair :size="15" /> Duduk di {{ nearbyFurniture.label }} <kbd>R</kbd></span>
+            </button>
+            <button v-if="nearbyInteract && !dialogue && playerPosture === 'standing'" class="door-prompt-btn interact" @click="triggerInteract">
               <span v-if="nearbyInteract.kind === 'npc'" class="inline-icon-text"><MessageCircle :size="15" /> Sapa {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
               <span v-else class="inline-icon-text"><Hand :size="15" /> Elus {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
             </button>
-            <button v-if="activeInterior || nearbyDoor" class="door-prompt-btn" @click="toggleInterior">
+            <button v-if="(activeInterior || nearbyDoor) && playerPosture === 'standing'" class="door-prompt-btn" @click="toggleInterior">
               <span v-if="activeInterior" class="inline-icon-text"><DoorOpen :size="15" /> Keluar dari {{ activeInterior.label }} <kbd>E</kbd></span>
               <span v-else class="inline-icon-text"><DoorOpen :size="15" /> Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
             </button>

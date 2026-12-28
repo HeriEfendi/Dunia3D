@@ -1079,3 +1079,57 @@
 .camera-option-check {
   color: #4ade80;
 }
+
+/* ---------------- Furniture Sit / Sleep / Wake Buttons ---------------- */
+.door-prompt-btn.furniture {
+  background: rgba(30, 58, 95, 0.88);
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #dbeafe;
+}
+
+.door-prompt-btn.furniture:hover {
+  background: rgba(37, 74, 122, 0.94);
+}
+
+.door-prompt-btn.furniture-wake {
+  background: rgba(120, 53, 15, 0.88);
+  border-color: rgba(252, 211, 77, 0.6);
+  color: #fef3c7;
+}
+
+.door-prompt-btn.furniture-wake:hover {
+  background: rgba(146, 64, 14, 0.94);
+}
+
+.touch-action-orb.furniture {
+  border-color: rgba(125, 211, 252, 0.72);
+  background: rgba(30, 58, 95, 0.66);
+  color: #e0f2fe;
+}
+
+/* ---------------- Animal Riding (Mount / Dismount) Buttons ---------------- */
+.door-prompt-btn.mount {
+  background: rgba(124, 45, 18, 0.88);
+  border-color: rgba(253, 186, 116, 0.6);
+  color: #ffedd5;
+}
+
+.door-prompt-btn.mount:hover {
+  background: rgba(154, 52, 18, 0.94);
+}
+
+.door-prompt-btn.mount-exit {
+  background: rgba(88, 28, 135, 0.88);
+  border-color: rgba(216, 180, 254, 0.6);
+  color: #f3e8ff;
+}
+
+.door-prompt-btn.mount-exit:hover {
+  background: rgba(107, 33, 168, 0.94);
+}
+
+.touch-action-orb.mount {
+  border-color: rgba(253, 186, 116, 0.75);
+  background: rgba(124, 45, 18, 0.66);
+  color: #ffedd5;
+}

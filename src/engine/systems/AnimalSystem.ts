@@ -211,6 +211,7 @@ export function updateAnimals(
 ): void {
   allocateRuminantEatingSlots(animals, dt, time)
   for (const animal of animals) {
+    if (animal.userData.__isMounted) continue
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
     const rig = animal.userData.animation as Partial<CartoonAnimalRig> | undefined
     if (!ai) continue
