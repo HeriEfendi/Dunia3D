@@ -432,24 +432,85 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
   addRoadStrip(detail, 0, 0, 8.4, 106)
   addRoadStrip(detail, 31, 0, 7.4, 106)
 
-  // --- Pancuran Air di Perempatan Utama ([0, 2]) ---
-  const roundCurb = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.9, 0.55, 20), solidMat('#cbd5e1', 0.72))
-  roundCurb.position.set(0, 0.28, 2)
-  roundCurb.castShadow = true
-  detail.add(roundCurb)
-  const roundWater = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 0.18, 18), solidMat('#38bdf8', 0.12, 0.28))
-  roundWater.position.set(0, 0.52, 2)
-  detail.add(roundWater)
-  const roundSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, 2.8, 12), solidMat('#94a3b8', 0.6))
-  roundSpire.position.set(0, 1.8, 2)
-  roundSpire.castShadow = true
-  detail.add(roundSpire)
-  const jetMat = solidMat('#bfefff', 0.18, 0.1)
+  // --- Circular Roundabout Road & Detailed Multi-Tier Fountain ([0, 2]) ---
+  const rbWalk = new THREE.Mesh(new THREE.CylinderGeometry(8.9, 9.0, 0.1, 32), solidMat('#cbd5e1', 0.84))
+  rbWalk.position.set(0, 0.055, 2)
+  rbWalk.receiveShadow = true
+  detail.add(rbWalk)
+  const rbAsphalt = new THREE.Mesh(new THREE.CylinderGeometry(8.0, 8.0, 0.13, 32), solidMat('#4b5563', 0.88))
+  rbAsphalt.position.set(0, 0.068, 2)
+  rbAsphalt.receiveShadow = true
+  detail.add(rbAsphalt)
+  // Dashed circular lane markings so traffic flow around the fountain reads clearly
+  const rbLaneMat = solidMat('#facc15', 0.72)
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2
+    const dash = addCartoonBox(detail, 0.22, 0.03, 1.35, 1, 0.01, rbLaneMat, Math.cos(a) * 5.4, 0.14, 2 + Math.sin(a) * 5.4, false, false)
+    dash.rotation.y = -a
+  }
+
+  // Compact, detailed 3-tier stone fountain (outer radius 2.65m — plenty of road space around it)
+  const ftnStone = solidMat('#e2e8f0', 0.68)
+  const ftnDarkStone = solidMat('#94a3b8', 0.72)
+  const ftnWater = solidMat('#38bdf8', 0.12, 0.3)
+  const ftnBase = new THREE.Mesh(new THREE.CylinderGeometry(2.65, 2.8, 0.32, 24), ftnDarkStone)
+  ftnBase.position.set(0, 0.22, 2)
+  ftnBase.receiveShadow = true
+  ftnBase.castShadow = true
+  detail.add(ftnBase)
+  const ftnRim = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.22, 10, 28), ftnStone)
+  ftnRim.rotation.x = Math.PI / 2
+  ftnRim.position.set(0, 0.44, 2)
+  ftnRim.castShadow = true
+  detail.add(ftnRim)
+  const lowerPool = new THREE.Mesh(new THREE.CylinderGeometry(2.22, 2.22, 0.14, 22), ftnWater)
+  lowerPool.position.set(0, 0.42, 2)
+  detail.add(lowerPool)
+  // 4 subtle flower pots/accents around the base lip
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.24, 8), solidMat('#2ecc71', 0.75))
+    pot.position.set(Math.cos(a) * 2.38, 0.62, 2 + Math.sin(a) * 2.38)
+    detail.add(pot)
+    const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 7), solidMat(i % 2 === 0 ? '#f43f5e' : '#facc15', 0.5))
+    bloom.position.set(Math.cos(a) * 2.38, 0.8, 2 + Math.sin(a) * 2.38)
+    detail.add(bloom)
+  }
+  // Tier 1 pedestal & wide stone bowl
+  const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.52, 0.9, 14), ftnStone)
+  ped1.position.set(0, 0.82, 2)
+  ped1.castShadow = true
+  detail.add(ped1)
+  const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 0.55, 0.34, 18), ftnStone)
+  bowl1.position.set(0, 1.32, 2)
+  bowl1.castShadow = true
+  detail.add(bowl1)
+  const pool1 = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.08, 16), ftnWater)
+  pool1.position.set(0, 1.48, 2)
+  detail.add(pool1)
+  // Tier 2 pedestal & smaller top bowl
+  const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.65, 12), ftnStone)
+  ped2.position.set(0, 1.78, 2)
+  ped2.castShadow = true
+  detail.add(ped2)
+  const bowl2 = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.28, 0.22, 16), ftnStone)
+  bowl2.position.set(0, 2.12, 2)
+  bowl2.castShadow = true
+  detail.add(bowl2)
+  const pool2 = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.06, 14), ftnWater)
+  pool2.position.set(0, 2.22, 2)
+  detail.add(pool2)
+  // Top brass nozzle finial
+  const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 10), solidMat('#d4af37', 0.3, 0.6))
+  nozzle.position.set(0, 2.44, 2)
+  detail.add(nozzle)
+  // 8 animated water jet droplets arcing from top bowl down to lower basin
+  const jetMat = solidMat('#dff6ff', 0.15, 0.1)
   const jetDrops: THREE.Mesh[] = []
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2
-    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), jetMat)
-    drop.position.set(Math.cos(a) * 1.15, 2.8, 2 + Math.sin(a) * 1.15)
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.12, 7, 7), jetMat)
+    drop.position.set(Math.cos(a) * 0.6, 2.4, 2 + Math.sin(a) * 0.6)
     detail.add(drop)
     jetDrops.push(drop)
   }
@@ -516,7 +577,7 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
 
   // Build all 17 city buildings + colliders
   const boxes: Array<[number, number, number, number]> = []
-  const circles: Array<[number, number, number]> = [[0, 2, 4.9]]
+  const circles: Array<[number, number, number]> = [[0, 2, 2.75]]
   for (const spec of CITY_BUILDINGS) {
     addBuildingMesh(detail, spec)
     boxes.push([spec.x - spec.w * 0.5 - 0.35, spec.z - spec.d * 0.5 - 0.35, spec.x + spec.w * 0.5 + 0.35, spec.z + spec.d * 0.5 + 0.35])
@@ -631,13 +692,14 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
       const dt = Math.min(delta, 0.05)
       fxTime += dt
 
-      // Animate fountain water jets & bobbing moored boats
+      // Animate multi-tier fountain water jets & bobbing moored boats
       for (let i = 0; i < jetDrops.length; i++) {
         const drop = jetDrops[i]!
-        const cycle = (fxTime * 1.4 + i * 0.33) % 1
+        const cycle = (fxTime * 1.6 + i * 0.25) % 1
         const a = (i / jetDrops.length) * Math.PI * 2
-        const r = 0.4 + cycle * 2.5
-        drop.position.set(Math.cos(a) * r, 3.0 - (cycle - 0.32) * (cycle - 0.32) * 5.2, 2 + Math.sin(a) * r)
+        const r = 0.2 + cycle * 1.85
+        const y = 2.65 - (cycle - 0.22) * (cycle - 0.22) * 3.8
+        drop.position.set(Math.cos(a) * r, Math.max(0.48, y), 2 + Math.sin(a) * r)
       }
       boatA.position.y = 0.18 + Math.sin(fxTime * 1.7) * 0.06
       boatB.position.y = 0.18 + Math.sin(fxTime * 1.5 + 1.4) * 0.06
