@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
+import { WorldRuntime, type NearbyInteractionTarget, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
 import type { BuildingInteriorDef } from './worlds/interiors'
+import type { NpcDialogueChoice } from './worlds/interactions'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
@@ -42,7 +43,12 @@ const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
 const activeInterior = ref<BuildingInteriorDef | null>(null)
 const nearbyDoor = ref<BuildingInteriorDef | null>(null)
+const nearbyInteract = ref<NearbyInteractionTarget | null>(null)
+const dialogue = ref<{ name: string; text: string; choices: NpcDialogueChoice[] } | null>(null)
+const petToast = ref<{ emoji: string; sound: string; message: string } | null>(null)
 const showCharacterEditor = ref(false)
+let petToastTimer: number | undefined
+let dialogueCloseTimer: number | undefined
 const zoomPercent = ref(100)
 const joystickTransform = ref('translate(0px, 0px)')
 const loadingVisible = ref(true)
@@ -111,6 +117,13 @@ function mountWorld(): void {
   world.setInteriorChangeCallback((state) => {
     activeInterior.value = state.active
     nearbyDoor.value = state.nearby
+    if (state.active) closeDialogue()
+  })
+  world.setInteractionTargetCallback((target) => {
+    nearbyInteract.value = target
+    if (!target && dialogue.value) {
+      closeDialogue()
+    }
   })
   world.setTime(worldTime.value)
   world.teleport(activeLocation.value)
@@ -132,12 +145,68 @@ onBeforeUnmount(() => {
 })
 
 function onDoorKeyDown(event: KeyboardEvent): void {
-  if (event.key.toLowerCase() !== 'e') return
+  const key = event.key.toLowerCase()
   const tag = (event.target as HTMLElement | null)?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-  if (activeInterior.value || nearbyDoor.value) {
-    world?.toggleNearestInterior()
+  if (key === 'escape' && dialogue.value) {
+    closeDialogue()
+    return
   }
+  if (key === 'f' && nearbyInteract.value) {
+    triggerInteract()
+    return
+  }
+  if (key === 'e') {
+    if (activeInterior.value || nearbyDoor.value) {
+      world?.toggleNearestInterior()
+    } else if (nearbyInteract.value) {
+      triggerInteract()
+    }
+  }
+}
+
+function triggerInteract(): void {
+  if (!world) return
+  const result = world.interactWithNearby()
+  if (!result) return
+  if (result.kind === 'npc' && result.dialogue) {
+    if (dialogueCloseTimer) window.clearTimeout(dialogueCloseTimer)
+    dialogue.value = {
+      name: result.name,
+      text: result.dialogue.greeting,
+      choices: result.dialogue.choices,
+    }
+  } else if (result.kind === 'animal' && result.pet) {
+    petToast.value = {
+      emoji: result.pet.emoji,
+      sound: result.pet.sound,
+      message: result.pet.message,
+    }
+    if (petToastTimer) window.clearTimeout(petToastTimer)
+    petToastTimer = window.setTimeout(() => { petToast.value = null }, 2400)
+  }
+}
+
+function chooseDialogueReply(choice: NpcDialogueChoice): void {
+  if (!world || !dialogue.value) return
+  world.replyToNpc(choice)
+  dialogue.value = {
+    ...dialogue.value,
+    text: choice.reply,
+    choices: choice.close ? [] : dialogue.value.choices,
+  }
+  if (choice.close) {
+    if (dialogueCloseTimer) window.clearTimeout(dialogueCloseTimer)
+    dialogueCloseTimer = window.setTimeout(() => {
+      dialogue.value = null
+    }, 1500)
+  }
+}
+
+function closeDialogue(): void {
+  if (dialogueCloseTimer) window.clearTimeout(dialogueCloseTimer)
+  dialogue.value = null
+  world?.endDialogue()
 }
 
 function toggleInterior(): void {
@@ -552,8 +621,31 @@ async function save(): Promise<void> {
           </div>
           <div v-if="mode === 'build'" class="build-hint">{{ armedAsset ? `Klik tanah untuk menaruh ${armedAssetLabel}` : selectedEntity ? `Klik tanah untuk memindahkan ${selectedEntity.id}` : 'Klik objek untuk memilih / pilih aset di panel' }}</div>
           <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
-          <div v-if="activeInterior || nearbyDoor" class="door-prompt">
-            <button class="door-prompt-btn" @click="toggleInterior">
+          <div v-if="petToast" class="pet-toast" role="status" aria-live="polite">
+            <span class="pet-toast-emoji">{{ petToast.emoji }}</span>
+            <span><strong>{{ petToast.sound }}</strong> {{ petToast.message }}</span>
+          </div>
+          <div v-if="dialogue" class="npc-dialogue" role="dialog" :aria-label="`Dialog dengan ${dialogue.name}`">
+            <div class="npc-dialogue-head">
+              <strong>{{ dialogue.name }}</strong>
+              <button class="npc-dialogue-close" aria-label="Tutup dialog" @click="closeDialogue">×</button>
+            </div>
+            <p class="npc-dialogue-text">{{ dialogue.text }}</p>
+            <div v-if="dialogue.choices.length" class="npc-dialogue-choices">
+              <button
+                v-for="(choice, idx) in dialogue.choices"
+                :key="idx"
+                class="npc-choice-btn"
+                @click="chooseDialogueReply(choice)"
+              >{{ choice.label }}</button>
+            </div>
+          </div>
+          <div v-if="activeInterior || nearbyDoor || (nearbyInteract && !dialogue)" class="door-prompt">
+            <button v-if="nearbyInteract && !dialogue" class="door-prompt-btn interact" @click="triggerInteract">
+              <span v-if="nearbyInteract.kind === 'npc'">💬 Sapa {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
+              <span v-else>🤚 Elus {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
+            </button>
+            <button v-if="activeInterior || nearbyDoor" class="door-prompt-btn" @click="toggleInterior">
               <span v-if="activeInterior">← Keluar dari {{ activeInterior.label }} <kbd>E</kbd></span>
               <span v-else>Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
             </button>

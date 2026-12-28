@@ -8,6 +8,21 @@ import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
 import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior } from '../worlds/interiors'
+import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
+
+export interface NearbyInteractionTarget {
+  kind: 'npc' | 'animal'
+  key: string
+  label: string
+  speciesKey?: string
+}
+
+export interface InteractionResult {
+  kind: 'npc' | 'animal'
+  name: string
+  dialogue?: NpcDialogueProfile
+  pet?: AnimalPetReaction
+}
 
 export type RuntimeMode = 'explore' | 'build'
 
@@ -65,6 +80,10 @@ export class WorldRuntime {
   private onChunkStats?: (stats: ChunkStreamStats) => void
   private onZoneChange?: (zoneId: WorldZoneId) => void
   private onInteriorChange?: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void
+  private onInteractTargetChange?: (target: NearbyInteractionTarget | null) => void
+  private nearbyTarget: NearbyInteractionTarget | null = null
+  private nearbyTargetObject: THREE.Object3D | null = null
+  private activeDialogueNpc: THREE.Object3D | null = null
   private activeInterior: BuiltInterior | null = null
   private nearbyDoor: BuildingInteriorDef | null = null
   private savedOutdoorBg: THREE.Color | null = null
@@ -154,6 +173,135 @@ export class WorldRuntime {
 
   setInteriorChangeCallback(cb: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void): void {
     this.onInteriorChange = cb
+  }
+
+  setInteractionTargetCallback(cb: (target: NearbyInteractionTarget | null) => void): void {
+    this.onInteractTargetChange = cb
+  }
+
+  private getAnimalKey(obj: THREE.Object3D): string {
+    if (/^rooster_/i.test(obj.name)) return 'rooster'
+    const sp = obj.userData?.species as string | undefined
+    if (sp) return sp.toLowerCase()
+    const match = obj.name.toLowerCase().match(/cow|buffalo|sheep|goat|horse|dog|cat|rabbit|chicken|rooster|chick|duck|goose/)
+    return match ? match[0]! : 'animal'
+  }
+
+  private updateNearbyTarget(bodies: ActorBody[], maxDist = 3.2): void {
+    if (this.mode !== 'explore') {
+      if (this.nearbyTarget) {
+        this.nearbyTarget = null
+        this.nearbyTargetObject = null
+        this.onInteractTargetChange?.(null)
+      }
+      return
+    }
+    const px = this.player.position.x
+    const pz = this.player.position.z
+    let best: ActorBody | null = null
+    let bestDist = maxDist
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i]!
+      if (b.kind === 'player') continue
+      const bx = b.object.position.x + (b.offsetX ?? 0)
+      const bz = b.object.position.z + (b.offsetZ ?? 0)
+      const d = Math.hypot(px - bx, pz - bz)
+      if (d < bestDist) {
+        bestDist = d
+        best = b
+      }
+    }
+    if (!best) {
+      if (this.nearbyTarget) {
+        this.nearbyTarget = null
+        this.nearbyTargetObject = null
+        this.onInteractTargetChange?.(null)
+      }
+      return
+    }
+    if (best.kind === 'npc') {
+      const label = best.object.name || 'Warga'
+      const key = `npc:${best.object.uuid}`
+      if (this.nearbyTarget?.key !== key) {
+        this.nearbyTarget = { kind: 'npc', key, label }
+        this.nearbyTargetObject = best.object
+        this.onInteractTargetChange?.(this.nearbyTarget)
+      }
+    } else {
+      const speciesKey = this.getAnimalKey(best.object)
+      const reaction = getAnimalPetReaction(speciesKey)
+      const key = `animal:${best.object.uuid}`
+      if (this.nearbyTarget?.key !== key) {
+        this.nearbyTarget = { kind: 'animal', key, label: reaction.label, speciesKey }
+        this.nearbyTargetObject = best.object
+        this.onInteractTargetChange?.(this.nearbyTarget)
+      }
+    }
+  }
+
+  private turnActorTowardPlayer(obj: THREE.Object3D): void {
+    const wp = new THREE.Vector3()
+    obj.getWorldPosition(wp)
+    const dx = this.player.position.x - wp.x
+    const dz = this.player.position.z - wp.z
+    if (Math.hypot(dx, dz) > 0.05) {
+      obj.rotation.y = Math.atan2(dx, dz)
+    }
+  }
+
+  interactWithNearby(): InteractionResult | null {
+    const target = this.nearbyTarget
+    const obj = this.nearbyTargetObject
+    if (!target || !obj) return null
+
+    this.turnActorTowardPlayer(obj)
+    if (target.kind === 'npc') {
+      const dialogue = getNpcDialogueProfile(target.label)
+      this.activeDialogueNpc = obj
+      const playAction = obj.userData?.playAction as ((pose: string) => boolean) | undefined
+      const faceApi = obj.userData?.face as {
+        setExpression?: (id: string) => void
+        startTalking?: (style: string, duration?: number) => void
+      } | undefined
+      playAction?.(dialogue.pose)
+      faceApi?.setExpression?.(dialogue.expression)
+      faceApi?.startTalking?.(dialogue.talkStyle, 2.8)
+      return { kind: 'npc', name: target.label, dialogue }
+    }
+
+    const pet = getAnimalPetReaction(target.speciesKey ?? 'animal')
+    const bump = obj.userData?.__bumpState as { hopVel?: number; tiltX?: number; tiltZ?: number } | undefined
+    if (bump && pet.hopVelocity > 0 && !obj.userData?.waterArea) {
+      bump.hopVel = Math.max(bump.hopVel ?? 0, pet.hopVelocity)
+    }
+    return { kind: 'animal', name: pet.label, pet }
+  }
+
+  replyToNpc(choice: NpcDialogueChoice): void {
+    const obj = this.activeDialogueNpc
+    if (!obj) return
+    this.turnActorTowardPlayer(obj)
+    const playAction = obj.userData?.playAction as ((pose: string) => boolean) | undefined
+    const faceApi = obj.userData?.face as {
+      setExpression?: (id: string) => void
+      startTalking?: (style: string, duration?: number) => void
+      stopTalking?: () => void
+    } | undefined
+    playAction?.(choice.pose)
+    faceApi?.setExpression?.(choice.expression)
+    faceApi?.startTalking?.(choice.talkStyle, choice.close ? 1.4 : 2.6)
+    if (choice.close) {
+      this.activeDialogueNpc = null
+    }
+  }
+
+  endDialogue(): void {
+    const obj = this.activeDialogueNpc
+    if (obj) {
+      const faceApi = obj.userData?.face as { stopTalking?: () => void } | undefined
+      faceApi?.stopTalking?.()
+    }
+    this.activeDialogueNpc = null
   }
 
   enterInterior(id: string): boolean {
@@ -458,6 +606,7 @@ export class WorldRuntime {
         ...this.activeInterior.actors,
       ]
       resolveActorInteractions(interiorBodies, dt)
+      this.updateNearbyTarget(interiorBodies, 3.0)
       resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
       const deltaPos = this.player.position.clone().sub(this.oldPlayerPosition)
       this.controls.target.add(deltaPos)
@@ -545,6 +694,7 @@ export class WorldRuntime {
       }
     }
     resolveActorInteractions(activeBodies, dt)
+    this.updateNearbyTarget(activeBodies, 3.4)
 
     // Swingable pasture gates: push open naturally as player, NPC, or animal passes through
     const gates = this.scene.userData.gates as Array<{
