@@ -373,12 +373,13 @@ body {
 }
 
 .location-list {
+  flex-shrink: 0;
   margin-top: 6px;
   border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
   background: #1d2735;
-  max-height: 220px;
+  max-height: 380px;
   overflow-y: auto;
 }
 

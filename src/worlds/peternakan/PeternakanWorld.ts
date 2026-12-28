@@ -23,7 +23,7 @@ import {
 import { createFarmer } from './characters/FarmerCharacter'
 import { createFemaleVillager } from './characters/female-villager'
 import { buildCharacterFactories } from '../characters/roster'
-import { createTree } from './plants/Tree'
+import { createTree, createTreeVariety } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
 import { registerAnimal, type AnimalRuntimeData } from '../../engine/systems/AnimalSystem'
 import { ChunkStreamer } from '../../engine/systems/ChunkSystem'
@@ -37,6 +37,17 @@ const syncAssetBuilders: Record<string, (entity: WorldEntity) => THREE.Object3D>
   'building.chicken-coop': () => createChickenCoop(),
   'building.windmill': () => createWindmill(),
   'plant.tree.farm': (e) => createTree(e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.oak': (e) => createTreeVariety('oak', e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.apple': (e) => createTreeVariety('apple', e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.orange': (e) => createTreeVariety('orange', e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.mango': (e) => createTreeVariety('mango', e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.palm': (e) => createTreeVariety('palm', e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.sakura': (e) => createTreeVariety('sakura', e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.autumn': (e) => createTreeVariety('autumn', e.scale ?? 1, e.variant ?? 0),
+  'plant.tree.cypress': (e) => createTreeVariety('cypress', e.scale ?? 1, e.variant ?? 0),
+  'plant.plant.bamboo': (e) => createTreeVariety('bamboo', e.scale ?? 1, e.variant ?? 0),
+  'plant.plant.bush': (e) => createTreeVariety('bush', e.scale ?? 1, e.variant ?? 0),
+  'plant.plant.flowers': (e) => createTreeVariety('flowers', e.scale ?? 1, e.variant ?? 0),
   'animal.cartoon.cow': (e) => createCartoonCow(e.seed ?? 1),
   'animal.cartoon.buffalo': (e) => createCartoonBuffalo(e.seed ?? 1),
   'animal.cartoon.sheep': (e) => createCartoonSheep(e.seed ?? 1),

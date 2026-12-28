@@ -10,8 +10,19 @@ export interface PlaceableAssetDef {
 }
 
 export const PETERNAKAN_CATALOG: PlaceableAssetDef[] = [
-  // Tumbuhan
-  { asset: 'plant.tree.farm', label: 'Pohon', category: 'plant', type: 'plant', defaultScale: 1.05, defaultData: { collider: { kind: 'circle', radius: 0.55 } } },
+  // Tumbuhan & Pohon (12 variasi)
+  { asset: 'plant.tree.farm', label: 'Pohon Pinus', category: 'plant', type: 'plant', defaultScale: 1.05, defaultData: { collider: { kind: 'circle', radius: 0.55 } } },
+  { asset: 'plant.tree.oak', label: 'Pohon Rindang', category: 'plant', type: 'plant', defaultScale: 1.05, defaultData: { collider: { kind: 'circle', radius: 0.6 } } },
+  { asset: 'plant.tree.apple', label: 'Pohon Apel', category: 'plant', type: 'plant', defaultScale: 1.0, defaultData: { collider: { kind: 'circle', radius: 0.55 } } },
+  { asset: 'plant.tree.orange', label: 'Pohon Jeruk', category: 'plant', type: 'plant', defaultScale: 1.0, defaultData: { collider: { kind: 'circle', radius: 0.55 } } },
+  { asset: 'plant.tree.mango', label: 'Pohon Mangga', category: 'plant', type: 'plant', defaultScale: 1.08, defaultData: { collider: { kind: 'circle', radius: 0.6 } } },
+  { asset: 'plant.tree.palm', label: 'Pohon Kelapa', category: 'plant', type: 'plant', defaultScale: 1.0, defaultData: { collider: { kind: 'circle', radius: 0.45 } } },
+  { asset: 'plant.tree.sakura', label: 'Pohon Sakura', category: 'plant', type: 'plant', defaultScale: 1.02, defaultData: { collider: { kind: 'circle', radius: 0.55 } } },
+  { asset: 'plant.tree.autumn', label: 'Pohon Maple', category: 'plant', type: 'plant', defaultScale: 1.02, defaultData: { collider: { kind: 'circle', radius: 0.55 } } },
+  { asset: 'plant.tree.cypress', label: 'Pohon Cemara', category: 'plant', type: 'plant', defaultScale: 1.05, defaultData: { collider: { kind: 'circle', radius: 0.45 } } },
+  { asset: 'plant.plant.bamboo', label: 'Rumpun Bambu', category: 'plant', type: 'plant', defaultScale: 1.0, defaultData: { collider: { kind: 'circle', radius: 0.55 } } },
+  { asset: 'plant.plant.bush', label: 'Semak Hias', category: 'plant', type: 'plant', defaultScale: 1.0 },
+  { asset: 'plant.plant.flowers', label: 'Bunga Taman', category: 'plant', type: 'plant', defaultScale: 1.0 },
 
   // Bangunan
   { asset: 'building.barn', label: 'Lumbung', category: 'building', type: 'building', defaultData: { collider: { kind: 'box', halfW: 5, halfD: 4 } } },
