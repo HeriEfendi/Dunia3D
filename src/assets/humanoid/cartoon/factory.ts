@@ -2,6 +2,13 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeFabricMaterial } from '../materials/fabric'
 import type { FabricKind } from '../materials/fabric'
+import {
+  ALL_FACE_EXPRESSION_IDS,
+  TALK_SEQUENCES,
+  type FaceExpressionId,
+  type FaceGender,
+  type TalkSequenceStyle,
+} from './expressions'
 import { getCartoonFaceTextures, type CartoonExpression } from './face'
 
 export type CartoonPose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh'
@@ -11,10 +18,12 @@ export interface CartoonHumanProfile {
   assetId?: string
   scale?: number
   skinColor: string
+  gender?: FaceGender
   hairColor: string
   hairStyle: 'short' | 'long' | 'ponytail' | 'bun'
   eyeColor?: string
   browColor?: string
+  lipColor?: string
   stubble?: boolean
   blush?: boolean
   lashes?: boolean
@@ -306,10 +315,18 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
   headPivot.position.set(0, 0.84, 0)
   torsoPivot.add(headPivot)
 
+  const resolvedGender: FaceGender =
+    profile.gender ??
+    (profile.lashes || profile.hairStyle === 'long' || profile.hairStyle === 'ponytail' || profile.hairStyle === 'bun'
+      ? 'female'
+      : 'male')
+
   const faceTextures = getCartoonFaceTextures({
     skinColor: profile.skinColor,
+    gender: resolvedGender,
     eyeColor: profile.eyeColor,
     browColor: profile.browColor ?? profile.hairColor,
+    lipColor: profile.lipColor,
     stubble: profile.stubble,
     blush: profile.blush,
     lashes: profile.lashes,
@@ -347,7 +364,7 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     addCartoonStrawHat(headPivot, profile.hatColor ?? '#d4b362', profile.hatBandColor ?? '#7d3026')
   }
 
-  // --- LIVELY CARTOON ANIMATION + POSE PRESETS (zero heavy mixer/bones/IK!) ---
+  // --- LIVELY CARTOON ANIMATION + POSE PRESETS + EXPRESSION/LIP-SYNC CONTROL ---
   let time = 0
   let blinkTimer = 2.2 + ((profile.name.length * 0.47) % 2.4)
   let blinkRemaining = 0
@@ -355,17 +372,53 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
   let blend = 0
   let activePose: CartoonPose = 'idle'
   let poseTimer = 0
+  const baseExpression: FaceExpressionId = profile.expression ?? profile.smile ?? 'happy'
+  let currentExpression: FaceExpressionId = baseExpression
+  let talkingStyle: TalkSequenceStyle | null = null
+  let talkingTimer = 0
+  let talkFrameTimer = 0
+  let talkFrameIndex = 0
 
-  const applyPoseFace = (pose: CartoonPose) => {
-    const nextMap =
-      pose === 'laugh' ? faceTextures.expressions.laughing :
-      pose === 'explain' ? faceTextures.expressions.explaining :
-      pose === 'working' ? faceTextures.expressions.working :
-      faceTextures.open
-    if (faceMat.map !== nextMap) {
-      faceMat.map = nextMap
+  const setFaceTexture = (tex: THREE.CanvasTexture) => {
+    if (faceMat.map !== tex) {
+      faceMat.map = tex
       faceMat.needsUpdate = true
     }
+  }
+
+  const setExpression = (id: FaceExpressionId) => {
+    currentExpression = id
+    setFaceTexture(faceTextures.getExpression(id, false))
+  }
+
+  const startTalking = (style: TalkSequenceStyle = 'normal', duration = 0) => {
+    talkingStyle = style
+    talkingTimer = duration
+    talkFrameTimer = 0
+    talkFrameIndex = 0
+    const seq = TALK_SEQUENCES[style]
+    const first = seq[0]
+    if (first) setFaceTexture(faceTextures.getExpression(first, false))
+  }
+
+  const stopTalking = () => {
+    talkingStyle = null
+    talkingTimer = 0
+    setFaceTexture(faceTextures.getExpression(currentExpression, false))
+  }
+
+  const applyPoseFace = (pose: CartoonPose) => {
+    if (pose === 'explain') {
+      startTalking('normal', 0)
+      return
+    }
+    talkingStyle = null
+    talkingTimer = 0
+    const nextId: FaceExpressionId =
+      pose === 'laugh' ? 'laughing' :
+      pose === 'working' ? 'working' :
+      currentExpression
+    setFaceTexture(faceTextures.getExpression(nextId, false))
   }
 
   const playPose = (poseName: string): boolean => {
@@ -381,6 +434,15 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     poseTimer = mapped === 'idle' ? 0 : 2.6
     applyPoseFace(mapped)
     return true
+  }
+
+  root.userData.face = {
+    gender: resolvedGender,
+    getExpression: () => currentExpression,
+    setExpression,
+    listExpressions: () => [...ALL_FACE_EXPRESSION_IDS],
+    startTalking,
+    stopTalking,
   }
 
   root.userData.animation = {
@@ -399,21 +461,37 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
         }
       }
 
-      // Smooth blink (skip while laughing with shut crescent eyes)
-      if (activePose === 'idle') {
+      // Lip-sync cycle while talking (from startTalking() or 'explain'/'talk' pose)
+      if (talkingStyle) {
+        if (talkingTimer > 0) {
+          talkingTimer = Math.max(0, talkingTimer - delta)
+          if (talkingTimer === 0) {
+            stopTalking()
+          }
+        }
+        if (talkingStyle) {
+          talkFrameTimer -= delta
+          if (talkFrameTimer <= 0) {
+            const seq = TALK_SEQUENCES[talkingStyle]
+            const exprId = seq[talkFrameIndex % seq.length]!
+            talkFrameIndex = (talkFrameIndex + 1) % seq.length
+            talkFrameTimer = 0.13 + (talkFrameIndex % 3) * 0.04
+            setFaceTexture(faceTextures.getExpression(exprId, false))
+          }
+        }
+      } else if (activePose === 'idle') {
+        // Smooth blink on idle expression
         if (blinkRemaining > 0) {
           blinkRemaining -= delta
-          if (blinkRemaining <= 0 && faceMat.map !== faceTextures.open) {
-            faceMat.map = faceTextures.open
-            faceMat.needsUpdate = true
+          if (blinkRemaining <= 0) {
+            setFaceTexture(faceTextures.getExpression(currentExpression, false))
           }
         } else {
           blinkTimer -= delta
           if (blinkTimer <= 0) {
             blinkRemaining = 0.13
             blinkTimer = 2.8 + Math.random() * 2.6
-            faceMat.map = faceTextures.blink
-            faceMat.needsUpdate = true
+            setFaceTexture(faceTextures.getExpression(currentExpression, true))
           }
         }
       }
