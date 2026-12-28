@@ -278,6 +278,46 @@
   background: rgba(7, 11, 18, 0.36);
 }
 
+.inline-icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.drawer-save-btn {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(46, 204, 113, 0.5);
+  background: rgba(46, 204, 113, 0.18);
+  color: #a8f5c6;
+  font: 700 12px 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+
+.drawer-save-btn.dirty {
+  border-color: rgba(243, 156, 18, 0.6);
+  background: rgba(243, 156, 18, 0.22);
+  color: #ffd588;
+}
+
+.pet-toast-emoji {
+  display: inline-flex;
+  align-items: center;
+  color: #ff8fb3;
+}
+
+.compact-char-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .ui-switch-row {
   display: flex;
   align-items: center;

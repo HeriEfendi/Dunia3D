@@ -9,6 +9,39 @@ import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
 import { createRosterCharacter, getAllCharacters, type CharacterRosterEntry } from './worlds/characters/roster'
+import {
+  Camera,
+  Cat,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Dog,
+  DoorOpen,
+  Dumbbell,
+  Footprints,
+  Hand,
+  Heart,
+  Laugh,
+  MapPin,
+  Menu,
+  MessageCircle,
+  Moon,
+  PawPrint,
+  Pencil,
+  Rabbit,
+  Save,
+  Smile,
+  Sparkles,
+  Sun,
+  Sunrise,
+  Sunset,
+  Volume2,
+  VolumeX,
+  Eye,
+  X,
+  Zap,
+} from '@lucide/vue'
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import MiniMap from './components/MiniMap.vue'
 import { WorldAudioSystem } from './engine/systems/AudioSystem'
@@ -61,16 +94,16 @@ const isTouchDevice = ref(
 const primaryTouchAction = computed(() => {
   if (nearbyInteract.value && !dialogue.value) {
     return nearbyInteract.value.kind === 'npc'
-      ? { kind: 'npc' as const, icon: '💬', label: 'Sapa', accent: 'talk' }
-      : { kind: 'animal' as const, icon: '🤚', label: 'Elus', accent: 'pet' }
+      ? { kind: 'npc' as const, icon: MessageCircle, label: 'Sapa', accent: 'talk' }
+      : { kind: 'animal' as const, icon: Hand, label: 'Elus', accent: 'pet' }
   }
   if (activeInterior.value) {
-    return { kind: 'exit' as const, icon: '🚪', label: 'Keluar', accent: 'door' }
+    return { kind: 'exit' as const, icon: DoorOpen, label: 'Keluar', accent: 'door' }
   }
   if (nearbyDoor.value) {
-    return { kind: 'enter' as const, icon: '🚪', label: 'Masuk', accent: 'door' }
+    return { kind: 'enter' as const, icon: DoorOpen, label: 'Masuk', accent: 'door' }
   }
-  return { kind: 'emote' as const, icon: '😊', label: 'Emote', accent: 'default' }
+  return { kind: 'emote' as const, icon: Smile, label: 'Emote', accent: 'default' }
 })
 
 function onPrimaryTouchAction(): void {
@@ -100,11 +133,11 @@ const photoMode = ref(false)
 const showEmoteBar = ref(false)
 const showPetBar = ref(false)
 const companionPet = ref<CompanionPetKind>('none')
-const PET_OPTIONS: Array<{ id: CompanionPetKind; emoji: string; label: string }> = [
-  { id: 'none', emoji: '✕', label: 'Off' },
-  { id: 'dog', emoji: '🐶', label: 'Anjing' },
-  { id: 'cat', emoji: '🐱', label: 'Kucing' },
-  { id: 'rabbit', emoji: '🐰', label: 'Kelinci' },
+const PET_OPTIONS: Array<{ id: CompanionPetKind; icon: typeof PawPrint; label: string }> = [
+  { id: 'none', icon: X, label: 'Off' },
+  { id: 'dog', icon: Dog, label: 'Anjing' },
+  { id: 'cat', icon: Cat, label: 'Kucing' },
+  { id: 'rabbit', icon: Rabbit, label: 'Kelinci' },
 ]
 
 function selectCompanionPet(kind: CompanionPetKind): void {
@@ -112,15 +145,15 @@ function selectCompanionPet(kind: CompanionPetKind): void {
   world?.setCompanionPet(kind)
   showPetBar.value = false
 }
-const QUICK_EMOTES: Array<{ id: string; emoji: string; label: string; pose: string; expression: string; talkStyle?: string }> = [
-  { id: 'greet', emoji: '👋', label: 'Sapa', pose: 'greet', expression: 'happy' },
-  { id: 'laugh', emoji: '😂', label: 'Ketawa', pose: 'laugh', expression: 'laughing' },
-  { id: 'talk', emoji: '💬', label: 'Ngomong', pose: 'explain', expression: 'explaining', talkStyle: 'happy' },
-  { id: 'work', emoji: '💪', label: 'Kerja', pose: 'working', expression: 'working' },
-  { id: 'shy', emoji: '😊', label: 'Malu', pose: 'idle', expression: 'shy' },
-  { id: 'love', emoji: '😍', label: 'Cinta', pose: 'greet', expression: 'love' },
-  { id: 'wink', emoji: '😉', label: 'Kedip', pose: 'greet', expression: 'wink' },
-  { id: 'surprised', emoji: '😮', label: 'Kaget', pose: 'idle', expression: 'surprised' },
+const QUICK_EMOTES: Array<{ id: string; icon: typeof Smile; label: string; pose: string; expression: string; talkStyle?: string }> = [
+  { id: 'greet', icon: Hand, label: 'Sapa', pose: 'greet', expression: 'happy' },
+  { id: 'laugh', icon: Laugh, label: 'Ketawa', pose: 'laugh', expression: 'laughing' },
+  { id: 'talk', icon: MessageCircle, label: 'Ngomong', pose: 'explain', expression: 'explaining', talkStyle: 'happy' },
+  { id: 'work', icon: Dumbbell, label: 'Kerja', pose: 'working', expression: 'working' },
+  { id: 'shy', icon: Smile, label: 'Malu', pose: 'idle', expression: 'shy' },
+  { id: 'love', icon: Heart, label: 'Cinta', pose: 'greet', expression: 'love' },
+  { id: 'wink', icon: Eye, label: 'Kedip', pose: 'greet', expression: 'wink' },
+  { id: 'surprised', icon: Zap, label: 'Kaget', pose: 'idle', expression: 'surprised' },
 ]
 
 function toggleAudio(): void {
@@ -583,12 +616,12 @@ async function save(): Promise<void> {
         <div class="sidebar-head"><div><span class="eyebrow accent">{{ mode === 'build' ? 'BANGUN DUNIA' : 'JELAJAHI' }}</span><h1>{{ mode === 'build' ? 'Builder Mode' : 'Dunia terbuka' }}</h1></div></div>
 
         <template v-if="mode === 'explore'">
-          <div class="location-card"><div class="location-preview"><span>✦</span><span>WORLD / 01</span></div><div class="location-info"><span class="eyebrow">LOKASI SEKARANG</span><h2>{{ activeLocation.name }}</h2><p>{{ activeLocation.description }}</p></div></div>
-          <button class="travel-trigger" @click="showLocations = !showLocations"><span class="pin-icon">⌖</span><span><strong>Pindah lokasi</strong><small>Pilih tempat di dunia</small></span><span class="chevron">{{ showLocations ? '⌃' : '⌄' }}</span></button>
+          <div class="location-card"><div class="location-preview"><span><Sparkles :size="14" /></span><span>WORLD / 01</span></div><div class="location-info"><span class="eyebrow">LOKASI SEKARANG</span><h2>{{ activeLocation.name }}</h2><p>{{ activeLocation.description }}</p></div></div>
+          <button class="travel-trigger" @click="showLocations = !showLocations"><span class="pin-icon"><MapPin :size="16" /></span><span><strong>Pindah lokasi</strong><small>Pilih tempat di dunia</small></span><span class="chevron"><ChevronUp v-if="showLocations" :size="16" /><ChevronDown v-else :size="16" /></span></button>
           <div v-if="showLocations" class="location-list">
             <div v-for="location in project.locations" :key="location.id" class="location-row">
-              <button class="location-option" :class="{ selected: activeLocation.id === location.id }" @click="travel(location.id)"><span class="location-dot" :class="{ active: activeZoneId === location.id }"></span><span><strong>{{ location.name }} <em v-if="ZONE_IDS.has(location.id)" class="zone-pill" :class="{ live: activeZoneId === location.id }">{{ activeZoneId === location.id ? 'Aktif' : 'Siluet' }}</em></strong><small>{{ location.description }}</small></span><span v-if="activeLocation.id === location.id" class="check">✓</span></button>
-              <button v-if="project.locations.length > 1" class="location-remove" title="Hapus lokasi" @click="removeLocation(location.id)">×</button>
+              <button class="location-option" :class="{ selected: activeLocation.id === location.id }" @click="travel(location.id)"><span class="location-dot" :class="{ active: activeZoneId === location.id }"></span><span><strong>{{ location.name }} <em v-if="ZONE_IDS.has(location.id)" class="zone-pill" :class="{ live: activeZoneId === location.id }">{{ activeZoneId === location.id ? 'Aktif' : 'Siluet' }}</em></strong><small>{{ location.description }}</small></span><span v-if="activeLocation.id === location.id" class="check"><Check :size="15" /></span></button>
+              <button v-if="project.locations.length > 1" class="location-remove" title="Hapus lokasi" @click="removeLocation(location.id)"><X :size="14" /></button>
             </div>
           </div>
         </template>
@@ -652,11 +685,15 @@ async function save(): Promise<void> {
         <div class="sidebar-head section-title"><div><span class="eyebrow">RUANG KERJA</span><h2>Mode</h2></div></div>
         <button class="mode-item" :class="{ active: mode === 'explore' }" @click="setMode('explore')"><span class="mode-icon">◉</span><span><strong>Jelajahi</strong><small>Berjalan di dunia</small></span><span class="mode-arrow">↗</span></button>
         <button class="mode-item" :class="{ active: mode === 'build' }" @click="setMode('build')"><span class="mode-icon">＋</span><span><strong>Bangun</strong><small>Tambah, geser, hapus</small></span><span class="mode-arrow">↗</span></button>
-        <button class="mode-item" disabled><span class="mode-icon">◷</span><span><strong>Kreator</strong><small>Segera hadir</small></span></button>
+        <button class="mode-item" disabled><span class="mode-icon"><Clock :size="16" /></span><span><strong>Kreator</strong><small>Segera hadir</small></span></button>
         <div class="ui-switch-row">
           <span>Tampilan: <strong>{{ uiMode === 'compact' ? 'Ringkas' : 'Klasik' }}</strong></span>
           <button @click="toggleUiMode">{{ uiMode === 'compact' ? 'Pakai Klasik' : 'Pakai Ringkas' }}</button>
         </div>
+        <button class="drawer-save-btn" :class="{ dirty: saveState === 'Belum disimpan' }" @click="save">
+          <Save :size="15" />
+          <span>Simpan dunia</span>
+        </button>
         <div class="sidebar-footer"><span class="status-pulse"></span><span>Semesta lokal</span><span class="version">ALPHA 0.2</span></div>
       </aside>
       <div v-if="sidebarOpen" class="compact-drawer-backdrop" @click="sidebarOpen = false"></div>
@@ -665,7 +702,7 @@ async function save(): Promise<void> {
         <div ref="viewport" class="viewport" :class="{ 'build-cursor': mode === 'build' && armedAsset }" aria-label="Viewport dunia 3D">
           <div class="compact-hud-top">
             <div class="compact-cluster">
-              <button class="compact-icon-btn" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :title="sidebarOpen ? 'Tutup menu' : 'Buka menu'" @click="sidebarOpen = !sidebarOpen">☰</button>
+              <button class="compact-icon-btn" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :title="sidebarOpen ? 'Tutup menu' : 'Buka menu'" @click="sidebarOpen = !sidebarOpen"><Menu :size="18" /></button>
               <button class="compact-btn compact-location-btn" :title="activeLocation.description" @click="openLocationsDrawer">
                 <span class="compact-brand-mark">D</span>
                 <span class="compact-location-text">{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</span>
@@ -676,27 +713,26 @@ async function save(): Promise<void> {
                 <select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)">
                   <option v-for="char in characterList" :key="char.id" :value="char.id">{{ char.label }}</option>
                 </select>
-                <button class="compact-char-edit" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true">✎</button>
+                <button class="compact-char-edit" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true"><Pencil :size="14" /></button>
               </div>
-              <button class="compact-btn accent" :class="{ dirty: saveState === 'Belum disimpan' }" :title="saveState" @click="save">
-                <i class="compact-dot"></i>
-                <span class="compact-save-text">Simpan</span>
-              </button>
               <button class="compact-icon-btn compact-reset-btn" title="Atur ulang tampilan" @click="travel(activeLocation.id)">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </button>
-              <button class="compact-icon-btn" :title="audioEnabled ? 'Matikan suara alam & efek' : 'Aktifkan suara alam & efek'" @click="toggleAudio">{{ audioEnabled ? '🔊' : '🔇' }}</button>
-              <button class="compact-icon-btn" title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode">📷</button>
+              <button class="compact-icon-btn" :title="audioEnabled ? 'Matikan suara alam & efek' : 'Aktifkan suara alam & efek'" @click="toggleAudio">
+                <Volume2 v-if="audioEnabled" :size="18" />
+                <VolumeX v-else :size="18" />
+              </button>
+              <button class="compact-icon-btn" title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode"><Camera :size="18" /></button>
             </div>
           </div>
           <div class="viewport-top">
-            <button class="sidebar-toggle" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :aria-label="sidebarOpen ? 'Sembunyikan menu samping' : 'Tampilkan menu samping'" @click="sidebarOpen = !sidebarOpen">{{ sidebarOpen ? '☰ Tutup' : '☰ Menu' }}</button>
+            <button class="sidebar-toggle" :aria-expanded="sidebarOpen" aria-controls="world-sidebar" :aria-label="sidebarOpen ? 'Sembunyikan menu samping' : 'Tampilkan menu samping'" @click="sidebarOpen = !sidebarOpen"><Menu :size="15" /> {{ sidebarOpen ? 'Tutup' : 'Menu' }}</button>
             <div class="scene-breadcrumb"><span>Peternakan</span><span>/</span><strong>{{ mode === 'build' ? (armedAsset ? `Taruh: ${armedAssetLabel}` : 'Mode Bangun') : activeLocation.name }}</strong></div>
             <div class="scene-tools">
               <button title="Atur ulang tampilan" @click="travel(activeLocation.id)">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </button>
-              <button title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode">📷</button>
+              <button title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode"><Camera :size="16" /></button>
             </div>
           </div>
           <div v-if="mode === 'explore'" class="character-picker">
@@ -706,18 +742,18 @@ async function save(): Promise<void> {
                 <option v-for="char in characterList" :key="char.id" :value="char.id">{{ char.label }} · {{ char.role }}</option>
               </select>
             </label>
-            <button class="character-edit-btn" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true">✎ Kustom</button>
+            <button class="character-edit-btn" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true"><Pencil :size="13" /> Kustom</button>
           </div>
           <div v-if="mode === 'build'" class="build-hint">{{ armedAsset ? `Klik tanah untuk menaruh ${armedAssetLabel}` : selectedEntity ? `Klik tanah untuk memindahkan ${selectedEntity.id}` : 'Klik objek untuk memilih / pilih aset di panel' }}</div>
-          <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
+          <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon"><MapPin :size="15" /></span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
           <div v-if="petToast" class="pet-toast" role="status" aria-live="polite">
-            <span class="pet-toast-emoji">{{ petToast.emoji }}</span>
+            <span class="pet-toast-emoji"><Heart :size="16" fill="currentColor" /></span>
             <span><strong>{{ petToast.sound }}</strong> {{ petToast.message }}</span>
           </div>
           <div v-if="dialogue" class="npc-dialogue" role="dialog" :aria-label="`Dialog dengan ${dialogue.name}`">
             <div class="npc-dialogue-head">
               <strong>{{ dialogue.name }}</strong>
-              <button class="npc-dialogue-close" aria-label="Tutup dialog" @click="closeDialogue">×</button>
+              <button class="npc-dialogue-close" aria-label="Tutup dialog" @click="closeDialogue"><X :size="14" /></button>
             </div>
             <p class="npc-dialogue-text">{{ dialogue.text }}</p>
             <div v-if="dialogue.choices.length" class="npc-dialogue-choices">
@@ -731,12 +767,12 @@ async function save(): Promise<void> {
           </div>
           <div v-if="activeInterior || nearbyDoor || (nearbyInteract && !dialogue)" class="door-prompt">
             <button v-if="nearbyInteract && !dialogue" class="door-prompt-btn interact" @click="triggerInteract">
-              <span v-if="nearbyInteract.kind === 'npc'">💬 Sapa {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
-              <span v-else>🤚 Elus {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
+              <span v-if="nearbyInteract.kind === 'npc'" class="inline-icon-text"><MessageCircle :size="15" /> Sapa {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
+              <span v-else class="inline-icon-text"><Hand :size="15" /> Elus {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
             </button>
             <button v-if="activeInterior || nearbyDoor" class="door-prompt-btn" @click="toggleInterior">
-              <span v-if="activeInterior">← Keluar dari {{ activeInterior.label }} <kbd>E</kbd></span>
-              <span v-else>Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
+              <span v-if="activeInterior" class="inline-icon-text"><DoorOpen :size="15" /> Keluar dari {{ activeInterior.label }} <kbd>E</kbd></span>
+              <span v-else class="inline-icon-text"><DoorOpen :size="15" /> Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
             </button>
           </div>
           <MiniMap
@@ -748,8 +784,8 @@ async function save(): Promise<void> {
             @select-zone="travel"
           />
           <div v-if="photoMode" class="photo-mode-bar">
-            <button class="photo-bar-btn" title="Simpan tangkapan layar PNG" @click="takeScreenshot">📸 Simpan Foto</button>
-            <button class="photo-bar-btn exit" @click="togglePhotoMode">✕ Keluar Mode Foto</button>
+            <button class="photo-bar-btn inline-icon-text" title="Simpan tangkapan layar PNG" @click="takeScreenshot"><Camera :size="16" /> Simpan Foto</button>
+            <button class="photo-bar-btn exit inline-icon-text" @click="togglePhotoMode"><X :size="16" /> Keluar Mode Foto</button>
           </div>
           <div v-if="mode === 'explore' && !photoMode" class="emote-dock">
             <div v-if="showPetBar" class="emote-popover pet-popover">
@@ -761,7 +797,7 @@ async function save(): Promise<void> {
                 :title="`Ajak ${p.label}`"
                 @click="selectCompanionPet(p.id)"
               >
-                <span>{{ p.emoji }}</span>
+                <component :is="p.icon" :size="18" />
                 <small>{{ p.label }}</small>
               </button>
             </div>
@@ -773,13 +809,13 @@ async function save(): Promise<void> {
                 :title="em.label"
                 @click="triggerEmote(em)"
               >
-                <span>{{ em.emoji }}</span>
+                <component :is="em.icon" :size="18" />
                 <small>{{ em.label }}</small>
               </button>
             </div>
             <div class="dock-toggle-row">
-              <button class="compact-icon-btn emote-toggle" :class="{ active: showPetBar || companionPet !== 'none' }" title="Hewan pengikut (Follow Pet)" @click="showPetBar = !showPetBar; if (showPetBar) showEmoteBar = false">🐾</button>
-              <button class="compact-icon-btn emote-toggle" :class="{ active: showEmoteBar }" title="Emote & ekspresi cepat" @click="showEmoteBar = !showEmoteBar; if (showEmoteBar) showPetBar = false">😊</button>
+              <button class="compact-icon-btn emote-toggle" :class="{ active: showPetBar || companionPet !== 'none' }" title="Hewan pengikut (Follow Pet)" @click="showPetBar = !showPetBar; if (showPetBar) showEmoteBar = false"><PawPrint :size="18" /></button>
+              <button class="compact-icon-btn emote-toggle" :class="{ active: showEmoteBar }" title="Emote & ekspresi cepat" @click="showEmoteBar = !showEmoteBar; if (showEmoteBar) showPetBar = false"><Smile :size="18" /></button>
             </div>
           </div>
           <div class="touch-joystick" :class="{ 'is-active': joystickActive, 'is-touch-visible': isTouchDevice && mode === 'explore' && !photoMode }" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
@@ -789,14 +825,14 @@ async function save(): Promise<void> {
               :class="{ active: showPetBar || companionPet !== 'none' }"
               title="Hewan pengikut"
               @click="showPetBar = !showPetBar; if (showPetBar) showEmoteBar = false"
-            >🐾</button>
+            ><PawPrint :size="18" /></button>
             <button
               v-if="nearbyInteract && (activeInterior || nearbyDoor)"
               class="touch-orb secondary door"
               :title="activeInterior ? 'Keluar' : 'Masuk'"
               @click="toggleInterior"
             >
-              <span>🚪</span>
+              <DoorOpen :size="20" />
               <small>{{ activeInterior ? 'Keluar' : 'Masuk' }}</small>
             </button>
             <button
@@ -806,7 +842,7 @@ async function save(): Promise<void> {
               title="Lari cepat"
               @click="toggleTouchSprint"
             >
-              <span>🏃</span>
+              <Footprints :size="20" />
               <small>{{ touchSprint ? 'Jalan' : 'Lari' }}</small>
             </button>
             <button
@@ -815,11 +851,11 @@ async function save(): Promise<void> {
               :aria-label="primaryTouchAction.label"
               @click="onPrimaryTouchAction"
             >
-              <span>{{ primaryTouchAction.icon }}</span>
+              <component :is="primaryTouchAction.icon" :size="26" />
               <small>{{ primaryTouchAction.label }}</small>
             </button>
           </div>
-          <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
+          <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)"><Sunrise :size="14" /></button><button title="Siang" @click="setWorldTime(12)"><Sun :size="14" /></button><button title="Sore" @click="setWorldTime(17.5)"><Sunset :size="14" /></button><button title="Malam" @click="setWorldTime(21.5)"><Moon :size="14" /></button></div></div>
           <div class="viewport-bottom">
             <div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div>
           </div>

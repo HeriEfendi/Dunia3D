@@ -1,9 +1,11 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue'
+import { Map as MapIcon, X } from '@lucide/vue'
 import { WORLD_ZONES, type WorldZoneId } from '../worlds/zones'
 
 export default defineComponent({
   name: 'MiniMap',
+  components: { MapIcon, X },
   props: {
     playerX: { type: Number, default: 0 },
     playerZ: { type: Number, default: 0 },
@@ -45,7 +47,10 @@ export default defineComponent({
       class="minimap-toggle"
       :title="collapsed ? 'Tampilkan peta mini' : 'Sembunyikan peta mini'"
       @click="collapsed = !collapsed"
-    >{{ collapsed ? '🗺' : '×' }}</button>
+    >
+      <MapIcon v-if="collapsed" :size="16" />
+      <X v-else :size="13" />
+    </button>
     <div v-if="!collapsed" class="minimap-card">
       <svg viewBox="0 0 120 120" class="minimap-svg" role="img" aria-label="Peta mini 6 zona">
         <!-- subtle compass rings -->
