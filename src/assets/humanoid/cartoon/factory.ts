@@ -318,14 +318,20 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
   })
   const faceMat = new THREE.MeshStandardMaterial({
     map: faceTextures.open,
+    transparent: true,
+    alphaTest: 0.02,
+    depthWrite: false,
     roughness: 0.48,
     metalness: 0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   })
   // Head block (segments = 2 for smooth pillowy cartoon cheeks!)
   addBox(headPivot, 0.40, 0.39, 0.38, 2, 0.10, skin, 0, 0, 0)
-  // Face decal plane cleanly offset in front (+Z) so zero z-fighting
-  const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.31), faceMat)
-  facePlane.position.set(0, -0.01, 0.193)
+  // Transparent face decal sized to sit cleanly inside the flat front face (0.20 × 0.19)
+  const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.25), faceMat)
+  facePlane.position.set(0, 0.01, 0.1905)
   facePlane.receiveShadow = true
   headPivot.add(facePlane)
 

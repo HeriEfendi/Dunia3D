@@ -42,17 +42,22 @@ function drawFace(
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D context is unavailable')
 
-  ctx.fillStyle = options.skinColor
-  ctx.fillRect(0, 0, size, size)
+  // Transparent decal so face features blend seamlessly onto the rounded head surface
+  ctx.clearRect(0, 0, size, size)
 
-  // Soft warm lower jaw shading for subtle stubble
+  // Soft warm lower jaw shading for subtle stubble (fades out at edges)
   if (options.stubble) {
-    const grad = ctx.createLinearGradient(0, size * 0.56, 0, size)
-    grad.addColorStop(0, 'rgba(60, 48, 40, 0)')
-    grad.addColorStop(0.35, options.stubbleColor ?? 'rgba(60, 48, 40, 0.24)')
-    grad.addColorStop(1, options.stubbleColor ?? 'rgba(60, 48, 40, 0.34)')
+    const grad = ctx.createRadialGradient(
+      size * 0.5, size * 0.78, size * 0.08,
+      size * 0.5, size * 0.78, size * 0.34,
+    )
+    grad.addColorStop(0, options.stubbleColor ?? 'rgba(60, 48, 40, 0.26)')
+    grad.addColorStop(0.65, options.stubbleColor ?? 'rgba(60, 48, 40, 0.14)')
+    grad.addColorStop(1, 'rgba(60, 48, 40, 0)')
     ctx.fillStyle = grad
-    ctx.fillRect(size * 0.08, size * 0.58, size * 0.84, size * 0.42)
+    ctx.beginPath()
+    ctx.ellipse(size * 0.5, size * 0.78, size * 0.34, size * 0.20, 0, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   // Toy-style warm rosy cheeks
