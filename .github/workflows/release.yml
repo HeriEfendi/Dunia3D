@@ -81,6 +81,40 @@ jobs:
       - run: npm ci
       - name: Initialize Android project
         run: npx tauri android init
+      - name: Configure landscape fullscreen AndroidManifest
+        run: |
+          MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            sed -i 's/<activity /<activity android:screenOrientation="sensorLandscape" android:resizeableActivity="false" /' "$MANIFEST"
+            echo "Updated AndroidManifest.xml to sensorLandscape"
+          fi
+          MAIN_KT="$(find src-tauri/gen/android/app/src/main/java -name 'MainActivity.kt' | head -n 1)"
+          if [ -n "$MAIN_KT" ] && ! grep -q "SYSTEM_UI_FLAG_IMMERSIVE_STICKY" "$MAIN_KT"; then
+            python3 - "$MAIN_KT" << 'EOF'
+          import sys
+          p = sys.argv[1]
+          src = open(p).read()
+          hook = """
+            override fun onResume() {
+              super.onResume()
+              @Suppress("DEPRECATION")
+              window.decorView.systemUiVisibility = (
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                  or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                  or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                  or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                  or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                  or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+              )
+            }
+          """
+          idx = src.rfind("}")
+          if idx != -1:
+              src = src[:idx] + hook + "\n}\n"
+              open(p, "w").write(src)
+              print("Patched immersive fullscreen into", p)
+          EOF
+          fi
       - name: Build Android APK (arm64-v8a)
         run: npx tauri android build --apk --target aarch64 --ci
       - name: Align, sign, and verify APK

@@ -69,6 +69,7 @@ export class WorldRuntime {
   private readonly selectionRing: THREE.Mesh
   activeCharacterId = 'farmer'
   private readonly touchInput = new THREE.Vector2()
+  private touchSprint = false
   private pointerDown: [number, number, number] | null = null
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
@@ -490,7 +491,7 @@ export class WorldRuntime {
     let isMoving = false
     if (dist > 0.65) {
       isMoving = true
-      const speed = Math.min(dist * 2.4, this.keys.has('shift') ? 4.4 : 2.95)
+      const speed = Math.min(dist * 2.4, (this.keys.has('shift') || this.touchSprint) ? 4.4 : 2.95)
       const step = Math.min(dist - 0.5, speed * dt)
       if (step > 0) {
         pet.position.x += (dx / dist) * step
@@ -613,6 +614,8 @@ export class WorldRuntime {
 
   setMoveInput(x: number, y: number): void { this.touchInput.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1)) }
 
+  setSprint(active: boolean): void { this.touchSprint = active }
+
   zoom(factor: number): void {
     const offset = this.camera.position.clone().sub(this.controls.target)
     const nextLength = THREE.MathUtils.clamp(offset.length() * factor, this.controls.minDistance, this.controls.maxDistance)
@@ -700,7 +703,7 @@ export class WorldRuntime {
     const moving = direction.lengthSq() > 0
     if (moving) {
       this.oldPlayerPosition.copy(this.player.position)
-      this.player.position.addScaledVector(direction, dt * (this.keys.has('shift') ? 4 : 2.6))
+      this.player.position.addScaledVector(direction, dt * ((this.keys.has('shift') || this.touchSprint) ? 4 : 2.6))
       const baseObstacles = this.scene.userData.obstacles as WorldObstacles | undefined
       const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
       const activeZone = zoneManager?.getActiveZoneId() ?? 'farmstead'
@@ -742,7 +745,7 @@ export class WorldRuntime {
       animator?: { hasClipDriver?: boolean }
       update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
-    animation?.update?.(dt, moving, moving && this.keys.has('shift'))
+    animation?.update?.(dt, moving, moving && (this.keys.has('shift') || this.touchSprint))
     if (this.activeInterior) {
       this.activeInterior.update(dt)
       this.updateCompanionPet(dt)
