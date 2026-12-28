@@ -304,6 +304,66 @@ export class WorldRuntime {
     this.activeDialogueNpc = null
   }
 
+  triggerPlayerEmote(emote: { pose: string; expression: string; talkStyle?: string }): void {
+    const character = this.player.children[0]
+    if (!character) return
+    const playAction = character.userData?.playAction as ((pose: string) => boolean) | undefined
+    const faceApi = character.userData?.face as {
+      setExpression?: (id: string) => void
+      startTalking?: (style: string, duration?: number) => void
+      stopTalking?: () => void
+    } | undefined
+    playAction?.(emote.pose)
+    if (emote.talkStyle) {
+      faceApi?.startTalking?.(emote.talkStyle, 2.2)
+    } else {
+      faceApi?.stopTalking?.()
+      faceApi?.setExpression?.(emote.expression)
+    }
+
+    // Nearby friendly NPCs mirror greet/laugh/explain emotes for lively content recording
+    const mirrorPose =
+      emote.pose === 'greet' ? 'greet' :
+      emote.pose === 'laugh' ? 'laugh' :
+      emote.pose === 'explain' ? 'greet' :
+      null
+    if (!mirrorPose) return
+
+    const npcs: THREE.Object3D[] = []
+    if (this.activeInterior) {
+      for (const a of this.activeInterior.actors) {
+        if (a.kind === 'npc') npcs.push(a.object)
+      }
+    } else {
+      const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+      if (!zoneManager || zoneManager.getActiveZoneId() === 'farmstead') {
+        const list = this.scene.userData.npcs as THREE.Object3D[] | undefined
+        if (list) npcs.push(...list)
+      } else {
+        for (const a of zoneManager.getActiveActors()) {
+          if (a.kind === 'npc') npcs.push(a.object)
+        }
+      }
+    }
+
+    const wp = new THREE.Vector3()
+    for (const npc of npcs) {
+      npc.getWorldPosition(wp)
+      if (Math.hypot(wp.x - this.player.position.x, wp.z - this.player.position.z) <= 6.0) {
+        this.turnActorTowardPlayer(npc)
+        const nPlay = npc.userData?.playAction as ((p: string) => boolean) | undefined
+        const nFace = npc.userData?.face as { setExpression?: (id: string) => void } | undefined
+        nPlay?.(mirrorPose)
+        nFace?.setExpression?.(mirrorPose === 'laugh' ? 'laughing' : 'happy')
+      }
+    }
+  }
+
+  captureScreenshot(): string {
+    this.renderer.render(this.scene, this.camera)
+    return this.renderer.domElement.toDataURL('image/png')
+  }
+
   enterInterior(id: string): boolean {
     if (this.activeInterior) return false
     const def = getInteriorDef(id)

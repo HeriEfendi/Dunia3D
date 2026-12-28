@@ -57,6 +57,41 @@ const loadingLabel = ref('Menyiapkan dunia')
 const loadingFailures = ref(0)
 const sidebarOpen = ref(false)
 const showTimePopover = ref(false)
+const photoMode = ref(false)
+const showEmoteBar = ref(false)
+const QUICK_EMOTES: Array<{ id: string; emoji: string; label: string; pose: string; expression: string; talkStyle?: string }> = [
+  { id: 'greet', emoji: '👋', label: 'Sapa', pose: 'greet', expression: 'happy' },
+  { id: 'laugh', emoji: '😂', label: 'Ketawa', pose: 'laugh', expression: 'laughing' },
+  { id: 'talk', emoji: '💬', label: 'Ngomong', pose: 'explain', expression: 'explaining', talkStyle: 'happy' },
+  { id: 'work', emoji: '💪', label: 'Kerja', pose: 'working', expression: 'working' },
+  { id: 'shy', emoji: '😊', label: 'Malu', pose: 'idle', expression: 'shy' },
+  { id: 'love', emoji: '😍', label: 'Cinta', pose: 'greet', expression: 'love' },
+  { id: 'wink', emoji: '😉', label: 'Kedip', pose: 'greet', expression: 'wink' },
+  { id: 'surprised', emoji: '😮', label: 'Kaget', pose: 'idle', expression: 'surprised' },
+]
+
+function triggerEmote(emote: { pose: string; expression: string; talkStyle?: string }): void {
+  world?.triggerPlayerEmote(emote)
+}
+
+function togglePhotoMode(): void {
+  photoMode.value = !photoMode.value
+  if (photoMode.value) {
+    sidebarOpen.value = false
+    showTimePopover.value = false
+    showEmoteBar.value = false
+    closeDialogue()
+  }
+}
+
+function takeScreenshot(): void {
+  if (!world) return
+  const dataUrl = world.captureScreenshot()
+  const link = document.createElement('a')
+  link.href = dataUrl
+  link.download = `dunia3d-${Date.now()}.png`
+  link.click()
+}
 const uiMode = ref<'compact' | 'classic'>(
   typeof window !== 'undefined' && window.localStorage?.getItem('dunia3d.uiMode') === 'classic'
     ? 'classic'
@@ -471,7 +506,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <main class="app-shell" :data-ui="uiMode">
+  <main class="app-shell" :data-ui="uiMode" :class="{ 'photo-mode': photoMode }">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Dunia 3D beranda"><span class="brand-mark">D</span><span>Dunia<span class="brand-light">3D</span></span></a>
       <span class="topbar-divider" aria-hidden="true"></span>
@@ -593,6 +628,7 @@ async function save(): Promise<void> {
               <button class="compact-icon-btn compact-reset-btn" title="Atur ulang tampilan" @click="travel(activeLocation.id)">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </button>
+              <button class="compact-icon-btn" title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode">📷</button>
               <button class="compact-icon-btn" title="Tampilan penuh" @click="toggleFullscreen">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
               </button>
@@ -605,6 +641,7 @@ async function save(): Promise<void> {
               <button title="Atur ulang tampilan" @click="travel(activeLocation.id)">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </button>
+              <button title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode">📷</button>
               <button title="Tampilan penuh" @click="toggleFullscreen">
                 <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
               </button>
@@ -649,6 +686,25 @@ async function save(): Promise<void> {
               <span v-if="activeInterior">← Keluar dari {{ activeInterior.label }} <kbd>E</kbd></span>
               <span v-else>Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
             </button>
+          </div>
+          <div v-if="photoMode" class="photo-mode-bar">
+            <button class="photo-bar-btn" title="Simpan tangkapan layar PNG" @click="takeScreenshot">📸 Simpan Foto</button>
+            <button class="photo-bar-btn exit" @click="togglePhotoMode">✕ Keluar Mode Foto</button>
+          </div>
+          <div v-if="mode === 'explore' && !photoMode" class="emote-dock">
+            <div v-if="showEmoteBar" class="emote-popover">
+              <button
+                v-for="em in QUICK_EMOTES"
+                :key="em.id"
+                class="emote-btn"
+                :title="em.label"
+                @click="triggerEmote(em)"
+              >
+                <span>{{ em.emoji }}</span>
+                <small>{{ em.label }}</small>
+              </button>
+            </div>
+            <button class="compact-icon-btn emote-toggle" :class="{ active: showEmoteBar }" title="Emote & ekspresi cepat" @click="showEmoteBar = !showEmoteBar">😊</button>
           </div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>

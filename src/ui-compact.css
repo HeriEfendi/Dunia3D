@@ -554,6 +554,115 @@
   background: rgba(46, 204, 113, 0.28);
 }
 
+/* ---------------- Quick Emote Bar ---------------- */
+.emote-dock {
+  position: absolute;
+  z-index: 16;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(58px, calc(env(safe-area-inset-bottom) + 52px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.emote-toggle {
+  font-size: 17px;
+  border-radius: 50%;
+}
+
+.emote-toggle.active {
+  border-color: rgba(241, 196, 15, 0.7);
+  background: rgba(68, 56, 26, 0.9);
+}
+
+.emote-popover {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(56px, 1fr));
+  gap: 5px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 25, 36, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.44);
+}
+
+.emote-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #eef4fb;
+  cursor: pointer;
+}
+
+.emote-btn:hover {
+  background: rgba(46, 204, 113, 0.2);
+  border-color: rgba(46, 204, 113, 0.5);
+}
+
+.emote-btn span {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.emote-btn small {
+  font: 600 9.5px 'DM Sans', sans-serif;
+  color: #cddbeb;
+}
+
+/* ---------------- Photo Mode ---------------- */
+.app-shell.photo-mode .compact-hud-top,
+.app-shell.photo-mode .viewport-top,
+.app-shell.photo-mode .viewport-bottom,
+.app-shell.photo-mode .character-picker,
+.app-shell.photo-mode .location-toast,
+.app-shell.photo-mode .touch-joystick,
+.app-shell.photo-mode .time-controls,
+.app-shell.photo-mode .door-prompt,
+.app-shell.photo-mode .npc-dialogue,
+.app-shell.photo-mode .crosshair,
+.app-shell.photo-mode .sidebar,
+.app-shell.photo-mode .topbar,
+.app-shell.photo-mode .world-footer {
+  display: none !important;
+}
+
+.photo-mode-bar {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.photo-bar-btn {
+  border: 1px solid rgba(46, 204, 113, 0.65);
+  background: rgba(18, 28, 38, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #a8f5c6;
+  border-radius: 99px;
+  padding: 9px 16px;
+  font: 700 12.5px 'DM Sans', sans-serif;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+}
+
+.photo-bar-btn.exit {
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #f1f6fc;
+}
+
 .door-prompt-btn {
   display: inline-flex;
   align-items: center;
