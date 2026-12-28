@@ -9,7 +9,13 @@ import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSiding
 import { createGrassTextures } from '../../assets/environment'
 import { addCanopyClusters, createBushCluster, createFlaredTrunk } from '../../assets/plants'
 import type { ActorBody } from '../../engine/systems/CollisionSystem'
-import { createRosterCharacter } from '../characters/roster'
+import {
+  PROFESSION_OUTFITS,
+  applyOutfitPreset,
+  createCartoonHuman,
+  type CartoonHairStyle,
+  type CartoonHumanProfile,
+} from '../../assets/humanoid'
 import { createZoneSilhouette } from './silhouette'
 import type { WorldZoneDef, ZoneRuntimeEntry } from './types'
 
@@ -40,10 +46,13 @@ export interface CityBuildingSpec {
     | 'office'
     | 'school'
     | 'cafe'
+    | 'restaurant'
+    | 'traditional_shop'
+    | 'modern_store'
 }
 
 /**
- * Single source of truth for all 14 enterable buildings in Kota Dunia3D.
+ * Single source of truth for all 17 enterable buildings in Kota Dunia3D.
  * Zone center is [180, 0]. Footprint spans roughly 148×118 m (~3.5× main farmstead).
  */
 export const CITY_BUILDINGS: CityBuildingSpec[] = [
@@ -55,7 +64,10 @@ export const CITY_BUILDINGS: CityBuildingSpec[] = [
 
   // Mid-North Culture & Education Row (z = -12)
   { id: 'city_museum', label: 'Museum Kota', x: -44, z: -10, w: 16, d: 12, h: 6.8, wallColor: '#f3ead8', roofColor: '#9c7d56', accentColor: '#d4af37', kind: 'museum' },
+  { id: 'city_restaurant', label: 'Restoran Kota', x: -20, z: -10, w: 12, d: 10, h: 5.6, wallColor: '#fff1e0', roofColor: '#c0392b', accentColor: '#e67e22', kind: 'restaurant' },
+  { id: 'city_traditional_shop', label: 'Toko Tradisional', x: 20, z: -10, w: 12, d: 10, h: 5.2, wallColor: '#ecd2a8', roofColor: '#8d4925', accentColor: '#d35400', kind: 'traditional_shop' },
   { id: 'city_school', label: 'Sekolah', x: 38, z: -10, w: 18, d: 12, h: 6.4, wallColor: '#fde8c8', roofColor: '#c0392b', accentColor: '#2980b9', kind: 'school' },
+  { id: 'city_modern_store', label: 'Toko Modern', x: 58, z: -10, w: 13, d: 11, h: 6.2, wallColor: '#f1f5f9', roofColor: '#1e3a5f', accentColor: '#0ea5e9', kind: 'modern_store' },
 
   // Central Plaza Shops (flanking the fountain square at z = +16)
   { id: 'city_souvenir', label: 'Toko Suvenir', x: -22, z: 14, w: 11, d: 9.5, h: 5.2, wallColor: '#fce4ec', roofColor: '#d81b60', accentColor: '#f1c40f', kind: 'souvenir' },
@@ -75,9 +87,9 @@ function makeOrganicCityGround(): THREE.Mesh {
   const points = 28
   for (let i = 0; i <= points; i++) {
     const a = (i / points) * Math.PI * 2
-    const wobble = 1 + 0.08 * Math.sin(a * 2 + 0.5) + 0.06 * Math.cos(a * 3 - 0.8) + 0.03 * Math.sin(a * 5)
-    const x = Math.cos(a) * 76 * wobble
-    const y = Math.sin(a) * 62 * wobble
+    const wobble = 1 + 0.07 * Math.sin(a * 2 + 0.5) + 0.05 * Math.cos(a * 3 - 0.8) + 0.03 * Math.sin(a * 5)
+    const x = Math.cos(a) * 90 * wobble
+    const y = Math.sin(a) * 76 * wobble
     if (i === 0) shape.moveTo(x, y)
     else shape.lineTo(x, y)
   }
@@ -119,7 +131,7 @@ function addRoadStrip(parent: THREE.Object3D, x: number, z: number, w: number, d
   }
 }
 
-function addCityCar(parent: THREE.Object3D, x: number, z: number, rotY: number, color: string): void {
+function addCityCar(parent: THREE.Object3D, x: number, z: number, rotY: number, color: string): THREE.Group {
   const g = new THREE.Group()
   g.position.set(x, 0.12, z)
   g.rotation.y = rotY
@@ -137,6 +149,89 @@ function addCityCar(parent: THREE.Object3D, x: number, z: number, rotY: number, 
     w.castShadow = true
     g.add(w)
   }
+  return g
+}
+
+function addCityBench(parent: THREE.Object3D, x: number, z: number, rotY = 0): void {
+  const g = new THREE.Group()
+  g.position.set(x, 0.12, z)
+  g.rotation.y = rotY
+  parent.add(g)
+  const wood = solidMat('#9c6b3d', 0.72)
+  const iron = solidMat('#334155', 0.5, 0.4)
+  addCartoonBox(g, 2.0, 0.1, 0.56, 1, 0.02, wood, 0, 0.46, 0)
+  addCartoonBox(g, 2.0, 0.44, 0.08, 1, 0.02, wood, 0, 0.74, -0.24)
+  for (const lx of [-0.78, 0.78]) {
+    addCartoonBox(g, 0.1, 0.46, 0.46, 1, 0.02, iron, lx, 0.23, 0)
+  }
+}
+
+function addPierBoat(parent: THREE.Object3D, x: number, y: number, z: number, rotY: number, hullColor: string): THREE.Group {
+  const g = new THREE.Group()
+  g.position.set(x, y, z)
+  g.rotation.y = rotY
+  parent.add(g)
+  const hull = solidMat(hullColor, 0.62)
+  const deck = solidMat('#d7b68a', 0.72)
+  addCartoonBox(g, 2.2, 0.62, 5.4, 1, 0.16, hull, 0, 0.25, 0)
+  addCartoonBox(g, 1.88, 0.14, 4.8, 1, 0.05, deck, 0, 0.52, 0)
+  addCartoonBox(g, 1.4, 1.15, 1.5, 1, 0.1, solidMat('#f8fafc', 0.5), 0, 1.08, -0.6)
+  return g
+}
+
+function createOutfitNpc(
+  name: string,
+  outfitId: string | 'student_boy' | 'student_girl',
+  gender: 'male' | 'female',
+  hairStyle: CartoonHairStyle,
+  hairColor: string,
+  skinColor: string,
+  scale = 1.0,
+): THREE.Group {
+  const base: CartoonHumanProfile = {
+    name,
+    gender,
+    hairStyle,
+    hairColor,
+    skinColor,
+    scale,
+    expression: 'happy',
+    shirtColor: '#f8fafc',
+    pantsColor: '#1e3a5f',
+    handStyle: 'mitten',
+  }
+  if (outfitId === 'student_boy') {
+    return createCartoonHuman({
+      ...base,
+      shirtColor: '#f8fafc',
+      shirtKind: 'plain',
+      pantsColor: '#1d4ed8',
+      pantsKind: 'plain',
+      beltColor: '#1e293b',
+      shoesColor: '#1f2937',
+      scarf: true,
+      scarfColor: '#1d4ed8',
+      hat: 'none',
+    })
+  }
+  if (outfitId === 'student_girl') {
+    return createCartoonHuman({
+      ...base,
+      shirtColor: '#f8fafc',
+      shirtKind: 'plain',
+      pantsColor: '#dc2626',
+      pantsKind: 'plain',
+      beltColor: '#7f1d1d',
+      shoesColor: '#1f2937',
+      scarf: true,
+      scarfColor: '#dc2626',
+      lashes: true,
+      blush: true,
+      hat: 'none',
+    })
+  }
+  const preset = PROFESSION_OUTFITS.find((p) => p.id === outfitId)
+  return createCartoonHuman(preset ? applyOutfitPreset(base, preset) : base)
 }
 
 function addStreetLamp(parent: THREE.Object3D, x: number, z: number): void {
@@ -206,19 +301,35 @@ function addBuildingMesh(parent: THREE.Object3D, spec: CityBuildingSpec): void {
     }
 
     // Distinct architectural roofs & landmark silhouettes
-    if (spec.kind === 'school' || spec.kind === 'carpentry' || spec.kind === 'souvenir') {
+    if (spec.kind === 'school' || spec.kind === 'carpentry' || spec.kind === 'souvenir' || spec.kind === 'traditional_shop') {
       addGableWall(g, [[-spec.w / 2, 0], [spec.w / 2, 0], [0, 2.3]], spec.d, spec.h + 0.16, wallMat)
       addPitchedRoof(g, {
         halfSpan: spec.w / 2,
         rise: 2.3,
         depth: spec.d,
         yBase: spec.h + 0.16,
-        overhangX: 0.45,
-        overhangZ: 0.5,
+        overhangX: spec.kind === 'traditional_shop' ? 0.7 : 0.45,
+        overhangZ: spec.kind === 'traditional_shop' ? 0.75 : 0.5,
         roofMat,
         fasciaMat: trimMat,
         ridgeMat: accentMat,
       })
+    } else if (spec.kind === 'restaurant') {
+      // Warm bistro flat roof + striped patio canopy
+      addCartoonBox(g, spec.w + 0.5, 0.5, spec.d + 0.5, 1, 0.06, roofMat, 0, spec.h + 0.38, 0)
+      const awning = addCartoonBox(g, spec.w - 0.8, 0.28, 2.2, 1, 0.05, accentMat, 0, 3.25, spec.d * 0.5 + 1.1)
+      awning.rotation.x = 0.22
+      for (const sx of [-3.6, -1.2, 1.2, 3.6]) {
+        const stripe = addCartoonBox(g, 0.9, 0.3, 2.24, 1, 0.04, trimMat, sx, 3.27, spec.d * 0.5 + 1.1, false, false)
+        stripe.rotation.x = 0.22
+      }
+      addCartoonBox(g, 1.1, 2.2, 1.1, 1, 0.08, solidMat('#475569', 0.65), -3.2, spec.h + 1.4, -2.5)
+    } else if (spec.kind === 'modern_store') {
+      // Sleek modern glass-front minimarket with glowing accent band
+      addCartoonBox(g, spec.w + 0.6, 0.6, spec.d + 0.6, 1, 0.06, roofMat, 0, spec.h + 0.4, 0)
+      addCartoonBox(g, spec.w + 0.72, 0.48, 0.32, 1, 0.04, accentMat, 0, spec.h - 0.4, spec.d * 0.5 + 0.22, false, false)
+      addCartoonBox(g, spec.w - 1.6, 2.4, 0.14, 1, 0.04, glassMat, 0, 1.55, spec.d * 0.5 + 0.08, false, false)
+      addCartoonBox(g, spec.w - 2.0, 0.65, 1.6, 1, 0.05, accentMat, 0, 3.25, spec.d * 0.5 + 0.8)
     } else if (spec.kind === 'space_center') {
       // Rooftop white observatory dome + vertical rocket outside pad
       const dome = new THREE.Mesh(
@@ -314,52 +425,110 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
   detail.add(makeOrganicCityGround())
 
   // Main city road network (east-west avenues + north-south boulevards)
-  addRoadStrip(detail, 0, -24, 128, 7.6)
-  addRoadStrip(detail, 0, 2, 128, 8.2)
-  addRoadStrip(detail, 0, 26, 128, 7.6)
-  addRoadStrip(detail, -31, 0, 7.4, 96)
-  addRoadStrip(detail, 0, 0, 8.4, 96)
-  addRoadStrip(detail, 31, 0, 7.4, 96)
+  addRoadStrip(detail, 0, -24, 148, 7.6)
+  addRoadStrip(detail, 0, 2, 148, 8.2)
+  addRoadStrip(detail, 0, 26, 148, 7.6)
+  addRoadStrip(detail, -31, 0, 7.4, 106)
+  addRoadStrip(detail, 0, 0, 8.4, 106)
+  addRoadStrip(detail, 31, 0, 7.4, 106)
 
-  // Central Town Square Park & Fountain (centered around [0, -10])
-  addCartoonBox(detail, 26, 0.14, 14, 1, 0.08, solidMat('#e2e8f0', 0.82), 0, 0.07, -10, false, true)
-  const fountainRim = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.75, 18), solidMat('#cbd5e1', 0.72))
-  fountainRim.position.set(0, 0.42, -10)
-  fountainRim.castShadow = true
-  detail.add(fountainRim)
-  const fountainWater = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.18, 16), solidMat('#38bdf8', 0.14, 0.25))
-  fountainWater.position.set(0, 0.76, -10)
-  detail.add(fountainWater)
-  const fountainSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.2, 10), solidMat('#94a3b8', 0.65))
-  fountainSpout.position.set(0, 1.5, -10)
-  detail.add(fountainSpout)
+  // --- Pancuran Air di Perempatan Utama ([0, 2]) ---
+  const roundCurb = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.9, 0.55, 20), solidMat('#cbd5e1', 0.72))
+  roundCurb.position.set(0, 0.28, 2)
+  roundCurb.castShadow = true
+  detail.add(roundCurb)
+  const roundWater = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 0.18, 18), solidMat('#38bdf8', 0.12, 0.28))
+  roundWater.position.set(0, 0.52, 2)
+  detail.add(roundWater)
+  const roundSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, 2.8, 12), solidMat('#94a3b8', 0.6))
+  roundSpire.position.set(0, 1.8, 2)
+  roundSpire.castShadow = true
+  detail.add(roundSpire)
+  const jetMat = solidMat('#bfefff', 0.18, 0.1)
+  const jetDrops: THREE.Mesh[] = []
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2
+    const drop = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), jetMat)
+    drop.position.set(Math.cos(a) * 1.15, 2.8, 2 + Math.sin(a) * 1.15)
+    detail.add(drop)
+    jetDrops.push(drop)
+  }
 
-  // Street lamps & parked cars
+  // --- Taman Kota (central lush green park at [0, -11]) ---
+  addCartoonBox(detail, 26, 0.12, 13, 1, 0.08, solidMat('#69c977', 0.85), 0, 0.06, -11, false, true)
+  addCartoonBox(detail, 4.6, 0.15, 13, 1, 0.04, solidMat('#e2e8f0', 0.82), 0, 0.08, -11, false, true)
+  addCartoonBox(detail, 25, 0.15, 3.8, 1, 0.04, solidMat('#e2e8f0', 0.82), 0, 0.08, -11, false, true)
+  // Park Gazebo
+  const gazeboWood = solidMat('#8f5d32', 0.7)
+  for (const [gx, gz] of [[-2.0, -2.0], [2.0, -2.0], [-2.0, 2.0], [2.0, 2.0]] as const) {
+    addCartoonBox(detail, 0.22, 3.1, 0.22, 1, 0.04, gazeboWood, gx, 1.55, -11 + gz)
+  }
+  const gazRoof = new THREE.Mesh(new THREE.ConeGeometry(3.8, 1.9, 6), solidMat('#2e86c1', 0.5))
+  gazRoof.position.set(0, 3.9, -11)
+  gazRoof.castShadow = true
+  detail.add(gazRoof)
+  addCityBench(detail, -8.5, -14.2, 0)
+  addCityBench(detail, 8.5, -14.2, 0)
+  addCityBench(detail, -8.5, -7.8, Math.PI)
+  addCityBench(detail, 8.5, -7.8, Math.PI)
+  addCityTree(detail, -10.5, -15.2, 0.85)
+  addCityTree(detail, 10.5, -15.2, 0.85)
+  const flowerA = createBushCluster(0.95, '#e74c3c')
+  flowerA.position.set(-5.8, 0.12, -14.8)
+  detail.add(flowerA)
+  const flowerB = createBushCluster(0.95, '#f1c40f')
+  flowerB.position.set(5.8, 0.12, -14.8)
+  detail.add(flowerB)
+
+  // --- Dermaga Kota (south waterfront bay & wooden pier at z = +54..+74) ---
+  const waterMat = solidMat('#1e88e5', 0.14, 0.28)
+  const sea = new THREE.Mesh(new THREE.BoxGeometry(118, 0.2, 22), waterMat)
+  sea.position.set(0, 0.08, 63)
+  detail.add(sea)
+  const dockWood = solidMat('#8d623b', 0.72)
+  addCartoonBox(detail, 26, 0.45, 4.2, 1, 0.06, dockWood, 0, 0.36, 52.5)
+  // Pier boardwalk jutting out into the water
+  addCartoonBox(detail, 7.2, 0.4, 15.5, 1, 0.06, dockWood, 0, 0.42, 61.5)
+  for (const [px, pz] of [[-3.4, 56], [3.4, 56], [-3.4, 62], [3.4, 62], [-3.4, 68], [3.4, 68]] as const) {
+    addCartoonBox(detail, 0.45, 1.55, 0.45, 1, 0.05, solidMat('#5d3a1f', 0.76), px, 0.85, pz)
+  }
+  addStreetLamp(detail, -2.8, 57)
+  addStreetLamp(detail, 2.8, 67)
+  const boatA = addPierBoat(detail, -10.5, 0.18, 61.5, 0.08, '#c0392b')
+  const boatB = addPierBoat(detail, 10.5, 0.18, 62.5, -0.1, '#2e86c1')
+
+  // Street lamps
   for (const [lx, lz] of [
     [-16, -20], [16, -20], [-16, 6], [16, 6], [-16, 22], [16, 22], [-44, 6], [44, 6],
   ] as const) {
     addStreetLamp(detail, lx, lz)
   }
-  addCityCar(detail, -12, 2, Math.PI / 2, '#e74c3c')
-  addCityCar(detail, 14, 2, -Math.PI / 2, '#3498db')
-  addCityCar(detail, -31, 18, 0, '#f1c40f')
-  addCityCar(detail, 31, -28, Math.PI, '#2ecc71')
-  addCityCar(detail, 8, 26, Math.PI / 2, '#9b59b6')
 
-  // Build all 14 city buildings + colliders
+  // Animated moving cars along avenues & outer ring
+  const movingCars: Array<{ obj: THREE.Group; wp: Array<[number, number]>; idx: number; speed: number }> = [
+    { obj: addCityCar(detail, -40, 26, Math.PI / 2, '#e74c3c'), wp: [[-56, 26], [56, 26], [56, -24], [-56, -24]], idx: 1, speed: 6.2 },
+    { obj: addCityCar(detail, 40, -24, -Math.PI / 2, '#3498db'), wp: [[56, -24], [-56, -24], [-56, 26], [56, 26]], idx: 1, speed: 5.8 },
+    { obj: addCityCar(detail, -56, 2, Math.PI / 2, '#f1c40f'), wp: [[-60, 2], [-7, 2], [-7, -24], [-60, -24]], idx: 1, speed: 5.4 },
+    { obj: addCityCar(detail, 56, 2, -Math.PI / 2, '#2ecc71'), wp: [[60, 2], [7, 2], [7, 26], [60, 26]], idx: 1, speed: 5.6 },
+  ]
+  addCityCar(detail, -31, 18, 0, '#9b59b6')
+  addCityCar(detail, 31, -28, Math.PI, '#f97316')
+
+  // Build all 17 city buildings + colliders
   const boxes: Array<[number, number, number, number]> = []
-  const circles: Array<[number, number, number]> = [[0, -10, 3.6]]
+  const circles: Array<[number, number, number]> = [[0, 2, 4.9]]
   for (const spec of CITY_BUILDINGS) {
     addBuildingMesh(detail, spec)
     boxes.push([spec.x - spec.w * 0.5 - 0.35, spec.z - spec.d * 0.5 - 0.35, spec.x + spec.w * 0.5 + 0.35, spec.z + spec.d * 0.5 + 0.35])
   }
 
-  // Trees strictly along the outer rim of the city
+  // Trees strictly along the outer rim of the city (avoiding the south waterfront)
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2
-    const wobble = 1 + 0.08 * Math.sin(a * 2 + 0.5) + 0.06 * Math.cos(a * 3 - 0.8) + 0.03 * Math.sin(a * 5)
-    const tx = Math.cos(a) * 69 * wobble
-    const tz = Math.sin(a) * 56 * wobble
+    if (Math.sin(a) > 0.65) continue // keep south waterfront pier open
+    const wobble = 1 + 0.07 * Math.sin(a * 2 + 0.5) + 0.05 * Math.cos(a * 3 - 0.8) + 0.03 * Math.sin(a * 5)
+    const tx = Math.cos(a) * 81 * wobble
+    const tz = Math.sin(a) * 68 * wobble
     addCityTree(detail, tx, tz, 1.05 + (i % 3) * 0.16)
     circles.push([tx, tz, 0.65])
     if (i % 2 === 0) {
@@ -369,7 +538,7 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
     }
   }
 
-  // Living city cast: 10 strolling/working NPCs + city cat & dog
+  // Living city cast: 20 NPCs dressed for their exact neighborhood + pets
   interface CityActor {
     obj: THREE.Object3D
     wp: Array<[number, number]>
@@ -379,27 +548,45 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
     pose: string
     phase: number
   }
-  const npcDefs: Array<{ id: string; wp: Array<[number, number]>; speed: number; pose: string }> = [
-    { id: 'engineer', wp: [[-20, -28], [-38, -28], [-22, -24]], speed: 1.5, pose: 'explain' },
-    { id: 'buyer', wp: [[-10, -2], [10, -2], [12, 8], [-12, 8]], speed: 1.45, pose: 'greet' },
-    { id: 'vendor', wp: [[-22, 20], [-14, 20], [-22, 22]], speed: 1.25, pose: 'explain' },
-    { id: 'driver', wp: [[16, 31], [4, 28], [26, 28]], speed: 1.55, pose: 'working' },
-    { id: 'miller', wp: [[-12, 31], [-28, 30], [-4, 30]], speed: 1.35, pose: 'working' },
-    { id: 'villager', wp: [[36, -24], [24, -24], [38, -20]], speed: 1.3, pose: 'greet' },
-    { id: 'gardener', wp: [[22, 20], [32, 20], [18, 22]], speed: 1.3, pose: 'laugh' },
-    { id: 'beekeeper', wp: [[8, -28], [20, -28], [4, -25]], speed: 1.35, pose: 'explain' },
-    { id: 'farmer', wp: [[-44, -2], [-34, -2], [-44, 4]], speed: 1.25, pose: 'greet' },
-    { id: 'rice_farmer', wp: [[42, 26], [34, 28], [46, 30]], speed: 1.4, pose: 'working' },
+  const npcDefs: Array<{ obj: THREE.Group; wp: Array<[number, number]>; speed: number; pose: string; baseY?: number }> = [
+    // Hospital: Doctor & Nurse
+    { obj: createOutfitNpc('dr. Andi', 'doctor', 'male', 'side_part', '#2b2019', '#efc098'), wp: [[6, -29], [14, -29], [8, -26]], speed: 1.35, pose: 'explain' },
+    { obj: createOutfitNpc('Perawat Siti', 'nurse', 'female', 'bun', '#3b251c', '#f0c098'), wp: [[12, -29], [4, -28], [10, -25]], speed: 1.3, pose: 'greet' },
+    // Lab & Space Center: Scientists & Pilot
+    { obj: createOutfitNpc('Prof. Bima', 'scientist', 'male', 'short', '#54463c', '#e6b48c'), wp: [[-20, -29], [-14, -29], [-24, -27]], speed: 1.25, pose: 'explain' },
+    { obj: createOutfitNpc('Dr. Rara', 'scientist', 'female', 'bob', '#2f1f18', '#f0c098'), wp: [[-42, -29], [-36, -29], [-46, -27]], speed: 1.3, pose: 'working' },
+    { obj: createOutfitNpc('Kapten Reza', 'pilot', 'male', 'pompadour', '#1f1b18', '#e5b186'), wp: [[-48, -29], [-52, -27], [-40, -29]], speed: 1.4, pose: 'greet' },
+    // School: Teacher + 3 Students (smaller scale, white-blue / white-red uniforms)
+    { obj: createOutfitNpc('Bu Guru Dewi', 'teacher', 'female', 'ponytail', '#3b251c', '#f1c29b'), wp: [[36, -18], [44, -18], [38, -20]], speed: 1.25, pose: 'explain' },
+    { obj: createOutfitNpc('Adit', 'student_boy', 'male', 'spiky', '#1f1b18', '#e8b588', 0.8), wp: [[34, -16], [42, -16], [36, -19]], speed: 1.55, pose: 'laugh' },
+    { obj: createOutfitNpc('Nadia', 'student_girl', 'female', 'twin_tails', '#2f1f18', '#f0c098', 0.78), wp: [[40, -16], [45, -18], [34, -18]], speed: 1.5, pose: 'greet' },
+    { obj: createOutfitNpc('Fajar', 'student_boy', 'male', 'buzz', '#2a221e', '#d9a074', 0.8), wp: [[46, -16], [41, -19], [46, -20]], speed: 1.6, pose: 'laugh' },
+    // Restaurant, Cafe, Souvenir, Traditional & Modern Shops
+    { obj: createOutfitNpc('Koki Hendra', 'chef', 'male', 'side_part', '#2b2019', '#e8b588'), wp: [[-20, -17], [-16, -17], [-24, -17]], speed: 1.25, pose: 'greet' },
+    { obj: createOutfitNpc('Bu Rina', 'merchant', 'female', 'bun', '#3b261d', '#efc098'), wp: [[20, -17], [16, -17], [24, -17]], speed: 1.2, pose: 'explain' },
+    { obj: createOutfitNpc('Kasir Lina', 'merchant', 'female', 'long', '#2f1f18', '#f1c29b'), wp: [[56, -17], [52, -17], [60, -17]], speed: 1.25, pose: 'greet' },
+    { obj: createOutfitNpc('Pengunjung Tino', 'teacher', 'male', 'curly', '#432f24', '#d89b6e'), wp: [[-22, 20], [-14, 20], [-22, 22]], speed: 1.35, pose: 'laugh' },
+    { obj: createOutfitNpc('Barista Tari', 'chef', 'female', 'braid', '#3b251c', '#f0c098'), wp: [[22, 20], [18, 20], [26, 20]], speed: 1.25, pose: 'greet' },
+    // Industrial District: Factory, Warehouse, Garage, Construction
+    { obj: createOutfitNpc('Mandor Anton', 'construction', 'male', 'short', '#362d28', '#dfaa7e'), wp: [[42, 31], [36, 31], [48, 30]], speed: 1.35, pose: 'working' },
+    { obj: createOutfitNpc('Mekanik Yudi', 'mechanic', 'male', 'buzz', '#1f1b18', '#d89b6e'), wp: [[16, 31], [12, 30], [22, 30]], speed: 1.4, pose: 'working' },
+    { obj: createOutfitNpc('Sopir Riko', 'driver', 'male', 'spiky', '#1f1b18', '#d89b6e'), wp: [[-12, 31], [-22, 30], [-4, 30]], speed: 1.45, pose: 'working' },
+    // City Park & Intersection Patrol
+    { obj: createOutfitNpc('Pak Polisi', 'police', 'male', 'short', '#2a221e', '#e5b186'), wp: [[-8, -11], [8, -11], [8, -6], [-8, -6]], speed: 1.35, pose: 'greet' },
+    // Waterfront Pier: 2 Fishermen
+    { obj: createOutfitNpc('Nelayan Darto', 'fisherman', 'male', 'curly', '#3b251c', '#c6885b'), wp: [[-1.5, 56], [-1.5, 65], [1.5, 64]], speed: 1.15, pose: 'working', baseY: 0.62 },
+    { obj: createOutfitNpc('Nelayan Wati', 'fisherman', 'female', 'ponytail', '#2f1f18', '#d9a074'), wp: [[8, 52.5], [-8, 52.5], [0, 52.5]], speed: 1.2, pose: 'greet', baseY: 0.58 },
   ]
   const cityActors: CityActor[] = []
   const actorBodies: ActorBody[] = []
 
   for (let i = 0; i < npcDefs.length; i++) {
     const d = npcDefs[i]!
-    const npc = createRosterCharacter(d.id)
-    npc.position.set(d.wp[0]![0], 0.12, d.wp[0]![1])
+    const baseY = d.baseY ?? 0.12
+    const npc = d.obj
+    npc.position.set(d.wp[0]![0], baseY, d.wp[0]![1])
     detail.add(npc)
-    cityActors.push({ obj: npc, wp: d.wp, idx: 0, wait: 1.2 + i * 0.4, speed: d.speed, pose: d.pose, phase: i })
+    cityActors.push({ obj: npc, wp: d.wp, idx: 0, wait: 0.9 + (i % 5) * 0.45, speed: d.speed, pose: d.pose, phase: i })
     actorBodies.push({
       object: npc,
       offsetX: def.center[0],
@@ -408,11 +595,11 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
       radius: 0.45,
       mass: 1.2,
       canHop: true,
-      baseY: 0.12,
+      baseY,
     })
   }
   const cityDog = createCartoonDog(1)
-  cityDog.position.set(-4, 0.12, -16)
+  cityDog.position.set(-4, 0.12, -11)
   detail.add(cityDog)
   actorBodies.push({ object: cityDog, offsetX: def.center[0], offsetZ: def.center[1], kind: 'animal', radius: 0.38, mass: 0.65, canHop: true, baseY: 0.12 })
 
@@ -430,6 +617,7 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ])
   silhouette.position.set(def.center[0], 0, def.center[1])
 
+  let fxTime = 0
   return {
     id: def.id,
     detail,
@@ -441,6 +629,39 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
     actors: actorBodies,
     update: (delta: number) => {
       const dt = Math.min(delta, 0.05)
+      fxTime += dt
+
+      // Animate fountain water jets & bobbing moored boats
+      for (let i = 0; i < jetDrops.length; i++) {
+        const drop = jetDrops[i]!
+        const cycle = (fxTime * 1.4 + i * 0.33) % 1
+        const a = (i / jetDrops.length) * Math.PI * 2
+        const r = 0.4 + cycle * 2.5
+        drop.position.set(Math.cos(a) * r, 3.0 - (cycle - 0.32) * (cycle - 0.32) * 5.2, 2 + Math.sin(a) * r)
+      }
+      boatA.position.y = 0.18 + Math.sin(fxTime * 1.7) * 0.06
+      boatB.position.y = 0.18 + Math.sin(fxTime * 1.5 + 1.4) * 0.06
+
+      // Animate city traffic smoothly along road loops
+      for (const car of movingCars) {
+        const [tx, tz] = car.wp[car.idx]!
+        const dx = tx - car.obj.position.x
+        const dz = tz - car.obj.position.z
+        const dist = Math.hypot(dx, dz)
+        if (dist < 0.8) {
+          car.idx = (car.idx + 1) % car.wp.length
+        } else {
+          const step = Math.min(dist, car.speed * dt)
+          car.obj.position.x += (dx / dist) * step
+          car.obj.position.z += (dz / dist) * step
+          const targetYaw = Math.atan2(dx, dz)
+          let diff = targetYaw - car.obj.rotation.y
+          while (diff > Math.PI) diff -= Math.PI * 2
+          while (diff < -Math.PI) diff += Math.PI * 2
+          car.obj.rotation.y += diff * Math.min(1, dt * 8)
+        }
+      }
+
       for (const a of cityActors) {
         a.phase += dt
         const anim = a.obj.userData?.animation as { update?: (d: number, m: boolean) => void } | undefined

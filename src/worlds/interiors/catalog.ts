@@ -444,6 +444,51 @@ const CITY_INTERIOR_TEMPLATES: Record<string, Omit<BuildingInteriorDef, 'id' | '
     ],
     actors: [{ kind: 'npc', id: 'farmer', x: 0, z: -0.2, rotY: 0.2, pose: 'working' }],
   },
+  restaurant: {
+    width: 10.0, depth: 7.8, height: 3.9, wallColor: '#fff1e0', floorColor: '#a67449', trimColor: '#8d2f23', accentColor: '#e67e22',
+    props: [
+      { kind: 'market_counter', x: 0, z: -2.4, color: '#c0392b' },
+      { kind: 'table', x: -2.8, z: 0.4, color: '#8f5d32', scale: 0.9 },
+      { kind: 'table', x: 2.8, z: 0.4, color: '#8f5d32', scale: 0.9 },
+      { kind: 'table', x: 0, z: 1.6, color: '#8f5d32', scale: 0.9 },
+      { kind: 'rug', x: 0, z: 0.6, color: '#c0392b', scale: 1.15 },
+      { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [
+      { kind: 'npc', id: 'vendor', x: 0, z: -3.1, rotY: 0.05, pose: 'greet' },
+      { kind: 'npc', id: 'buyer', x: -2.0, z: 1.1, rotY: -0.7, pose: 'laugh' },
+    ],
+  },
+  traditional_shop: {
+    width: 9.2, depth: 7.2, height: 3.7, wallColor: '#f2dcb8', floorColor: '#9e7246', trimColor: '#6f4321', accentColor: '#d35400',
+    props: [
+      { kind: 'bamboo_mat', x: 0, z: 0.6, scale: 1.05 },
+      { kind: 'market_counter', x: 0, z: -1.8, color: '#8d4925' },
+      { kind: 'sacks', x: -3.0, z: -1.4 },
+      { kind: 'sacks', x: 3.0, z: -1.4 },
+      { kind: 'crate', x: -3.0, z: 1.4 },
+      { kind: 'crate', x: 3.0, z: 1.4 },
+      { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [
+      { kind: 'npc', id: 'villager', x: 0, z: -2.5, rotY: 0.1, pose: 'explain' },
+    ],
+  },
+  modern_store: {
+    width: 10.2, depth: 8.0, height: 4.0, wallColor: '#f1f5f9', floorColor: '#dbe4ec', trimColor: '#1e3a5f', accentColor: '#0ea5e9',
+    props: [
+      { kind: 'market_counter', x: -2.6, z: -2.2, color: '#0ea5e9' },
+      { kind: 'bookshelf', x: 2.8, z: -2.2 },
+      { kind: 'bookshelf', x: 3.8, z: 0.6, rotY: -Math.PI / 2 },
+      { kind: 'crate', x: -3.2, z: 1.2 },
+      { kind: 'desk', x: -0.4, z: 1.4, rotY: 0 },
+      { kind: 'lamp', x: 0, z: -0.2 },
+    ],
+    actors: [
+      { kind: 'npc', id: 'buyer', x: -2.6, z: -2.9, rotY: 0.1, pose: 'greet' },
+      { kind: 'npc', id: 'engineer', x: 1.6, z: 0.4, rotY: -0.6, pose: 'explain' },
+    ],
+  },
 }
 
 for (const spec of CITY_BUILDINGS) {

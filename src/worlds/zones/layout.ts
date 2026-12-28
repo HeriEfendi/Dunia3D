@@ -65,7 +65,7 @@ export const WORLD_ZONES: WorldZoneDef[] = [
   {
     id: 'city',
     name: 'Kota Dunia3D',
-    description: 'Kota besar berisi 14 bangunan: RS, laboratorium, sekolah, museum, pabrik, pusat antariksa & lainnya.',
+    description: 'Kota besar berisi 17 bangunan: RS, lab, restoran, toko tradisional & modern, sekolah, museum, pabrik, pusat antariksa & lainnya.',
     center: [180, 0],
     spawnOffset: [0, 12],
     accentColor: '#9b59b6',
