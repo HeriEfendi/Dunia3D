@@ -190,4 +190,47 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   }
   for (let x = 3; x < 23; x += 2) { fenceSegment(x, -10, x + 2, -10); fenceSegment(x + 2, 10, x, 10) }
   for (let z = -10; z < 10; z += 2) { fenceSegment(23, z, 23, z + 2); if (z !== 0 && z !== 2) fenceSegment(3, z + 2, 3, z) }
+
+  // Double swinging wooden pasture gate spanning the opening (x = 3, z = 0..4)
+  const gateTimber = getWoodSidingMaterial(0xdcb47e, 1.5, 1, false)
+  const gates: Array<{
+    pivot: THREE.Group
+    hingeX: number
+    hingeZ: number
+    side: 1 | -1
+    angle: number
+    targetAngle: number
+  }> = []
+
+  for (const [hingeZ, dir] of [[0, 1], [4, -1]] as const) {
+    // Sturdy end post on each side of the gate opening
+    box(scene, [0.22, 1.38, 0.22], fenceMat, [3, 0.69, hingeZ])
+    box(scene, [0.26, 0.08, 0.26], capMat, [3, 1.40, hingeZ])
+
+    const pivot = new THREE.Group()
+    pivot.position.set(3, 0, hingeZ)
+    scene.add(pivot)
+
+    const leafLen = 1.92
+    const midZ = dir * (leafLen * 0.5 + 0.04)
+    // Iron hinges
+    for (const hy of [0.36, 0.94]) {
+      box(pivot, [0.12, 0.1, 0.24], iron, [0, hy, dir * 0.12])
+    }
+    // Top, middle, bottom horizontal rails
+    box(pivot, [0.09, 0.12, leafLen], gateTimber, [0, 1.02, midZ])
+    box(pivot, [0.08, 0.1, leafLen], gateTimber, [0, 0.64, midZ])
+    box(pivot, [0.09, 0.12, leafLen], gateTimber, [0, 0.28, midZ])
+    // End vertical stiles
+    box(pivot, [0.1, 0.88, 0.1], gateTimber, [0, 0.65, dir * 0.10])
+    box(pivot, [0.1, 0.88, 0.1], gateTimber, [0, 0.65, dir * (leafLen - 0.02)])
+    // Diagonal brace
+    const brace = box(pivot, [0.07, 0.09, 1.92], gateTimber, [0, 0.65, midZ])
+    brace.rotation.x = dir * 0.38
+    // Latch handle near center meet
+    box(pivot, [0.16, 0.14, 0.08], iron, [0, 0.88, dir * (leafLen - 0.04)])
+
+    gates.push({ pivot, hingeX: 3, hingeZ, side: dir, angle: 0, targetAngle: 0 })
+  }
+  scene.userData.gates = gates
 }

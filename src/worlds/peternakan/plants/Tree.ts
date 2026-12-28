@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mesh } from '../../../assets/core'
 import { getBarkMaterial } from '../../../assets/buildings'
-import { addCanopyClusters, createFlaredTrunk, createScallopedCone } from '../../../assets/plants'
+import { addCanopyClusters, createBushCluster, createFlaredTrunk, createPalmTree, createScallopedCone } from '../../../assets/plants'
 
 const pineMaterials = [0x229954, 0x27ae60, 0x2ecc71, 0x52d679].map(
   (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.56, metalness: 0 }),
@@ -101,41 +101,9 @@ export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): TH
     case 'autumn':
       buildBroadleaf(g, autumnMaterials, getBarkMaterial(0x6d4b33))
       return g
-    case 'palm': {
-      const trunkA = new THREE.MeshStandardMaterial({ color: 0x8f633a, roughness: 0.78 })
-      const trunkB = new THREE.MeshStandardMaterial({ color: 0x6d4827, roughness: 0.82 })
-      const leafA = new THREE.MeshStandardMaterial({ color: 0x258e49, roughness: 0.65 })
-      const leafB = new THREE.MeshStandardMaterial({ color: 0x3cc068, roughness: 0.62 })
-      const cocoMat = new THREE.MeshStandardMaterial({ color: 0x5d3a1f, roughness: 0.72 })
-      const height = 5.2
-      const segs = 5
-      const segH = height / segs
-      let cx = 0
-      let cy = 0
-      for (let i = 0; i < segs; i++) {
-        const t = i / segs
-        const r = 0.28 - t * 0.1
-        const seg = mesh(g, new THREE.CylinderGeometry(r * 0.92, r, segH + 0.08, 8), i % 2 === 0 ? trunkA : trunkB, [cx + Math.sin(t * Math.PI * 0.5) * 0.12, cy + segH * 0.5, 0])
-        seg.rotation.z = -Math.sin(t * Math.PI * 0.5) * 0.16
-        cx += Math.sin(t * Math.PI * 0.5) * 0.14
-        cy += segH * 0.96
-      }
-      for (const [ox, oz] of [[0.2, 0.15], [-0.18, 0.14], [0.02, -0.22]] as const) {
-        mesh(g, new THREE.SphereGeometry(0.16, 8, 8), cocoMat, [cx + ox, cy - 0.18, oz])
-      }
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2 + variant * 0.4
-        const frond = new THREE.Group()
-        frond.position.set(cx, cy + 0.05, 0)
-        frond.rotation.y = -a
-        g.add(frond)
-        const inner = mesh(frond, new THREE.BoxGeometry(1.45, 0.12, 0.56), i % 2 === 0 ? leafA : leafB, [0.72, 0.06, 0])
-        inner.rotation.z = 0.14
-        const outer = mesh(frond, new THREE.BoxGeometry(1.35, 0.09, 0.42), i % 2 === 0 ? leafA : leafB, [1.9, -0.22, 0])
-        outer.rotation.z = -0.34
-      }
+    case 'palm':
+      g.add(createPalmTree(5.2, variant * 0.4))
       return g
-    }
     case 'cypress': {
       g.add(createFlaredTrunk(1.6, 0.16, 0.26, bark))
       const levels: Array<[number, number, number, number]> = [
@@ -170,19 +138,9 @@ export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): TH
       }
       return g
     }
-    case 'bush': {
-      addCanopyClusters(
-        g,
-        [
-          { pos: [0, 0.48, 0], scale: [0.75, 0.54, 0.72], matIndex: 0 },
-          { pos: [-0.52, 0.38, 0.28], scale: [0.54, 0.44, 0.5], matIndex: 1 },
-          { pos: [0.52, 0.4, -0.22], scale: [0.52, 0.42, 0.5], matIndex: 2 },
-          { pos: [0.12, 0.36, 0.5], scale: [0.46, 0.38, 0.44], matIndex: 1 },
-        ],
-        bushMaterials,
-      )
+    case 'bush':
+      g.add(createBushCluster(1.25))
       return g
-    }
     case 'flowers': {
       addCanopyClusters(
         g,

@@ -7,6 +7,7 @@ import { resolveActorInteractions, resolveWorldCollision, type ActorBody, type W
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
+import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior } from '../worlds/interiors'
 
 export type RuntimeMode = 'explore' | 'build'
 
@@ -63,6 +64,13 @@ export class WorldRuntime {
   private frameCounter = 0
   private onChunkStats?: (stats: ChunkStreamStats) => void
   private onZoneChange?: (zoneId: WorldZoneId) => void
+  private onInteriorChange?: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void
+  private activeInterior: BuiltInterior | null = null
+  private nearbyDoor: BuildingInteriorDef | null = null
+  private savedOutdoorBg: THREE.Color | null = null
+  private savedOutdoorFog: THREE.Fog | null = null
+  private hiddenForInterior: THREE.Object3D[] = []
+  private cachedInteriors = new Map<string, BuiltInterior>()
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
@@ -142,6 +150,71 @@ export class WorldRuntime {
       zoneManager.setOnChange((zoneId) => this.onZoneChange?.(zoneId))
       cb(zoneManager.getActiveZoneId())
     }
+  }
+
+  setInteriorChangeCallback(cb: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void): void {
+    this.onInteriorChange = cb
+  }
+
+  enterInterior(id: string): boolean {
+    if (this.activeInterior) return false
+    const def = getInteriorDef(id)
+    if (!def) return false
+    let built = this.cachedInteriors.get(id)
+    if (!built) {
+      built = buildInteriorRoom(def)
+      this.cachedInteriors.set(id, built)
+    }
+    this.savedOutdoorBg = this.scene.background instanceof THREE.Color ? this.scene.background.clone() : null
+    this.savedOutdoorFog = this.scene.fog instanceof THREE.Fog ? this.scene.fog : null
+    this.hiddenForInterior = []
+    for (const child of this.scene.children) {
+      if (child === this.player || child.type === 'HemisphereLight' || child.type === 'DirectionalLight') continue
+      if (child.visible) {
+        child.visible = false
+        this.hiddenForInterior.push(child)
+      }
+    }
+    this.scene.background = new THREE.Color('#232d3b')
+    this.scene.fog = null
+    this.scene.add(built.group)
+    this.activeInterior = built
+    this.nearbyDoor = null
+    this.player.position.set(built.spawnPos[0], 0, built.spawnPos[1])
+    this.player.rotation.y = Math.PI
+    this.movePath = []
+    this.controls.target.set(0, 1.3, -0.4)
+    this.camera.position.set(0, 5.4, built.def.depth * 0.5 + 5.6)
+    this.controls.update()
+    this.onInteriorChange?.({ active: def, nearby: null })
+    return true
+  }
+
+  exitInterior(): boolean {
+    if (!this.activeInterior) return false
+    const def = this.activeInterior.def
+    this.scene.remove(this.activeInterior.group)
+    for (const child of this.hiddenForInterior) {
+      child.visible = true
+    }
+    this.hiddenForInterior = []
+    if (this.savedOutdoorBg) this.scene.background = this.savedOutdoorBg
+    this.scene.fog = this.savedOutdoorFog
+    this.activeInterior = null
+    this.player.position.set(def.exitPos[0], 0, def.exitPos[1])
+    this.player.rotation.y = 0
+    this.movePath = []
+    this.controls.target.set(def.exitPos[0], 1.5, def.exitPos[1])
+    this.camera.position.set(def.exitPos[0] + 10, 10, def.exitPos[1] + 13)
+    this.controls.update()
+    this.onInteriorChange?.({ active: null, nearby: null })
+    return true
+  }
+
+  toggleNearestInterior(): boolean {
+    if (this.activeInterior) return this.exitInterior()
+    if (this.nearbyDoor) return this.enterInterior(this.nearbyDoor.id)
+    return false
   }
 
   getActiveZoneId(): WorldZoneId {
@@ -339,7 +412,9 @@ export class WorldRuntime {
       const baseObstacles = this.scene.userData.obstacles as WorldObstacles | undefined
       const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
       const activeZone = zoneManager?.getActiveZoneId() ?? 'farmstead'
-      if (baseObstacles) {
+      if (this.activeInterior) {
+        resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
+      } else if (baseObstacles) {
         const satObs = zoneManager?.getAllSatelliteObstacles()
         const dynamic: WorldObstacles = activeZone === 'farmstead'
           ? {
@@ -376,9 +451,33 @@ export class WorldRuntime {
       update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
     animation?.update?.(dt, moving, moving && this.keys.has('shift'))
+    if (this.activeInterior) {
+      this.activeInterior.update(dt)
+      const interiorBodies: ActorBody[] = [
+        { object: this.player, kind: 'player', radius: 0.48, mass: 1.5, canHop: false, baseY: 0 },
+        ...this.activeInterior.actors,
+      ]
+      resolveActorInteractions(interiorBodies, dt)
+      resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
+      const deltaPos = this.player.position.clone().sub(this.oldPlayerPosition)
+      this.controls.target.add(deltaPos)
+      this.camera.position.add(deltaPos)
+      this.controls.update()
+      this.renderer.render(this.scene, this.camera)
+      return
+    }
+
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     zoneManager?.update(dt, this.player.position.x, this.player.position.z)
     const inFarmstead = !zoneManager || zoneManager.getActiveZoneId() === 'farmstead'
+    // Detect nearby enterable building doorway
+    const nextDoor = this.mode === 'explore'
+      ? findNearestDoor(zoneManager?.getActiveZoneId() ?? 'farmstead', this.player.position.x, this.player.position.z)
+      : null
+    if (nextDoor?.id !== this.nearbyDoor?.id) {
+      this.nearbyDoor = nextDoor
+      this.onInteriorChange?.({ active: null, nearby: nextDoor })
+    }
     this.frameCounter = (this.frameCounter + 1) & 3
     if (inFarmstead) npcs?.forEach((npc) => {
       const routine = npc.userData.routineUpdate as ((delta: number) => void) | undefined
@@ -446,6 +545,34 @@ export class WorldRuntime {
       }
     }
     resolveActorInteractions(activeBodies, dt)
+
+    // Swingable pasture gates: push open naturally as player, NPC, or animal passes through
+    const gates = this.scene.userData.gates as Array<{
+      pivot: THREE.Group
+      hingeX: number
+      hingeZ: number
+      side: 1 | -1
+      angle: number
+      targetAngle: number
+    }> | undefined
+    if (inFarmstead && gates?.length) {
+      for (const gate of gates) {
+        let openTarget = 0
+        for (let i = 0; i < activeBodies.length; i++) {
+          const b = activeBodies[i]!
+          const bx = b.object.position.x + (b.offsetX ?? 0)
+          const bz = b.object.position.z + (b.offsetZ ?? 0)
+          if (Math.abs(bx - 3) < 2.2 && bz > -0.8 && bz < 4.8) {
+            const pushDir = bx >= 3 ? -1 : 1
+            openTarget = pushDir * gate.side * (Math.PI * 0.48)
+            break
+          }
+        }
+        gate.targetAngle = openTarget
+        gate.angle += (gate.targetAngle - gate.angle) * Math.min(1, dt * (openTarget !== 0 ? 7.5 : 3.2))
+        gate.pivot.rotation.y = gate.angle
+      }
+    }
     if (!animation?.animator?.hasClipDriver) {
       const phase = elapsed * 8
       animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {

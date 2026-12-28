@@ -13,7 +13,7 @@ import {
 } from '../../assets/animals/cartoon'
 import { createRosterCharacter } from '../characters/roster'
 import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSidingMaterial } from '../../assets/buildings'
-import { addCanopyClusters, createFlaredTrunk } from '../../assets/plants'
+import { addCanopyClusters, createBushCluster, createFlaredTrunk, createPalmTree } from '../../assets/plants'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
 import { makeFabricMaterial } from '../../assets/humanoid'
 import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
@@ -277,13 +277,9 @@ function addRockCluster(parent: THREE.Object3D, x: number, z: number, scale = 1)
 }
 
 function addBushCluster(parent: THREE.Object3D, x: number, z: number, scale = 1, color = '#2f9e52'): void {
-  const leafA = solidMat(color, 0.76)
-  const leafB = solidMat('#45b864', 0.74)
-  addCanopyClusters(parent, [
-    { pos: [x, 0.4 * scale, z], scale: [0.58 * scale, 0.42 * scale, 0.55 * scale], matIndex: 0 },
-    { pos: [x + 0.38 * scale, 0.32 * scale, z + 0.22 * scale], scale: [0.42 * scale, 0.34 * scale, 0.4 * scale], matIndex: 1 },
-    { pos: [x - 0.34 * scale, 0.3 * scale, z - 0.16 * scale], scale: [0.38 * scale, 0.3 * scale, 0.38 * scale], matIndex: 1 },
-  ], [leafA, leafB])
+  const bush = createBushCluster(scale, color)
+  bush.position.set(x, 0, z)
+  parent.add(bush)
 }
 
 function addLanternPost(parent: THREE.Object3D, x: number, z: number): void {
@@ -347,49 +343,9 @@ function addToyTruck(parent: THREE.Object3D, x: number, z: number, rotY: number,
 }
 
 function addPalmTree(parent: THREE.Object3D, x: number, z: number, height = 5.2): void {
-  const g = new THREE.Group()
-  g.position.set(x, 0, z)
-  parent.add(g)
-  const trunkMat = solidMat('#8f633a', 0.78)
-  const ringMat = solidMat('#6d4827', 0.82)
-  const leafDark = solidMat('#258e49', 0.66)
-  const leafLight = solidMat('#3cc068', 0.62)
-  const cocoMat = solidMat('#5d3a1f', 0.72)
-
-  // Segmented slightly curved coconut trunk
-  const segs = 5
-  const segH = height / segs
-  let curX = 0
-  let curY = 0
-  for (let i = 0; i < segs; i++) {
-    const t = i / segs
-    const r = 0.28 - t * 0.1
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, segH + 0.08, 8), i % 2 === 0 ? trunkMat : ringMat)
-    const lean = Math.sin(t * Math.PI * 0.5) * 0.24
-    seg.position.set(curX + lean * 0.5, curY + segH * 0.5, 0)
-    seg.rotation.z = -lean * 0.65
-    seg.castShadow = true
-    g.add(seg)
-    curX += lean * 0.55
-    curY += segH * 0.96
-  }
-  // Coconuts tucked under the crown
-  for (const [cx, cz] of [[0.2, 0.15], [-0.18, 0.14], [0.02, -0.22]] as const) {
-    addCartoonBox(g, 0.28, 0.3, 0.28, 2, 0.12, cocoMat, curX + cx, curY - 0.18, cz, false, false)
-  }
-  // 7 drooping layered fronds
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2
-    const m = i % 2 === 0 ? leafDark : leafLight
-    const frond = new THREE.Group()
-    frond.position.set(curX, curY + 0.05, 0)
-    frond.rotation.y = -a
-    g.add(frond)
-    const inner = addCartoonBox(frond, 1.45, 0.14, 0.58, 1, 0.05, m, 0.72, 0.06, 0)
-    inner.rotation.z = 0.14
-    const outer = addCartoonBox(frond, 1.35, 0.1, 0.44, 1, 0.04, m, 1.9, -0.22, 0)
-    outer.rotation.z = -0.34
-  }
+  const palm = createPalmTree(height)
+  palm.position.set(x, 0, z)
+  parent.add(palm)
 }
 
 function offsetObstacles(center: [number, number], local: WorldObstacles): WorldObstacles {

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { WorldRuntime, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
+import type { BuildingInteriorDef } from './worlds/interiors'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
@@ -39,6 +40,8 @@ const worldTime = ref(15)
 const characterList = ref<CharacterRosterEntry[]>(getAllCharacters())
 const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
+const activeInterior = ref<BuildingInteriorDef | null>(null)
+const nearbyDoor = ref<BuildingInteriorDef | null>(null)
 const showCharacterEditor = ref(false)
 const zoomPercent = ref(100)
 const joystickTransform = ref('translate(0px, 0px)')
@@ -105,12 +108,17 @@ function mountWorld(): void {
       project.value.activeLocationId = zoneId
     }
   })
+  world.setInteriorChangeCallback((state) => {
+    activeInterior.value = state.active
+    nearbyDoor.value = state.nearby
+  })
   world.setTime(worldTime.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
 }
 
 onMounted(async () => {
+  window.addEventListener('keydown', onDoorKeyDown)
   if (!viewport.value) return
   try {
     const saved = await loadProject(project.value.id, PETERNAKAN_ENTITIES)
@@ -118,7 +126,23 @@ onMounted(async () => {
   } catch { saveState.value = 'Penyimpanan belum tersedia' }
   mountWorld()
 })
-onBeforeUnmount(() => world?.dispose())
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onDoorKeyDown)
+  world?.dispose()
+})
+
+function onDoorKeyDown(event: KeyboardEvent): void {
+  if (event.key.toLowerCase() !== 'e') return
+  const tag = (event.target as HTMLElement | null)?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  if (activeInterior.value || nearbyDoor.value) {
+    world?.toggleNearestInterior()
+  }
+}
+
+function toggleInterior(): void {
+  world?.toggleNearestInterior()
+}
 
 function markDirty(): void {
   project.value.chunks = buildChunksFromEntities(project.value.entities, undefined, project.value.chunks)
@@ -528,6 +552,12 @@ async function save(): Promise<void> {
           </div>
           <div v-if="mode === 'build'" class="build-hint">{{ armedAsset ? `Klik tanah untuk menaruh ${armedAssetLabel}` : selectedEntity ? `Klik tanah untuk memindahkan ${selectedEntity.id}` : 'Klik objek untuk memilih / pilih aset di panel' }}</div>
           <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon">⌖</span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
+          <div v-if="activeInterior || nearbyDoor" class="door-prompt">
+            <button class="door-prompt-btn" @click="toggleInterior">
+              <span v-if="activeInterior">← Keluar dari {{ activeInterior.label }} <kbd>E</kbd></span>
+              <span v-else>Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
+            </button>
+          </div>
           <div class="touch-joystick" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)">☼</button><button title="Siang" @click="setWorldTime(12)">◉</button><button title="Sore" @click="setWorldTime(17.5)">◷</button><button title="Malam" @click="setWorldTime(21.5)">☾</button></div></div>
           <div class="viewport-bottom">

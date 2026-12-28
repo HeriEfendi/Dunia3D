@@ -19,7 +19,7 @@ export const PETERNAKAN_STATIC_OBSTACLES: WorldObstacles = {
     [3, 9.85, 23, 10.15],     // Fence south
     [22.85, -10, 23.15, 10],  // Fence east
     [2.85, -10, 3.15, 0],     // Fence west (north segment)
-    [2.85, 2, 3.15, 10],      // Fence west (south segment)
+    [2.85, 4, 3.15, 10],      // Fence west (south segment, matches visual gate opening z=0..4)
   ],
   circles: [
     [-19, -13, 1.9],          // Silo
