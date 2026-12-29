@@ -180,6 +180,7 @@ export class WorldRuntime {
   private fpsFrames = 0
   private fpsLastTime = performance.now()
   private currentFps = 0
+  private lightCullTimer = 0
   private onChunkStats?: (stats: ChunkStreamStats) => void
   private onZoneChange?: (zoneId: WorldZoneId) => void
   private onInteriorChange?: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void
@@ -332,6 +333,7 @@ export class WorldRuntime {
     const profile = QUALITY_PROFILES[quality]
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, profile.pixelRatioCap))
     this.renderer.shadowMap.enabled = profile.shadows
+    this.renderer.shadowMap.autoUpdate = quality === 'high'
     const dayNightState = this.scene.userData.dayNight as DayNightState | undefined
     if (dayNightState?.sun) {
       dayNightState.sun.castShadow = profile.shadows
@@ -697,6 +699,9 @@ export class WorldRuntime {
   }
 
   captureScreenshot(): string {
+    if (this.graphicsQuality === 'medium' && (this.frameCounter & 1) === 0) {
+      this.renderer.shadowMap.needsUpdate = true
+    }
     this.renderer.render(this.scene, this.camera)
     return this.renderer.domElement.toDataURL('image/png')
   }
@@ -898,6 +903,30 @@ export class WorldRuntime {
     const cloudMaterial = this.scene.userData.cloudMaterial as THREE.MeshBasicMaterial | undefined
     if (dayNight && cloudMaterial) updateDayNight(this.scene, this.renderer, { ...dayNight, cloudMaterial }, this.currentTime)
     applyNightEmissives(this.scene, isNight)
+    this.updateNearestOutdoorLights(isNight)
+    this.renderer.shadowMap.needsUpdate = true
+  }
+
+  private updateNearestOutdoorLights(isNight: boolean): void {
+    const lights = this.scene.userData.outdoorLights as THREE.PointLight[] | undefined
+    if (!lights?.length) return
+    if (!isNight) {
+      for (const l of lights) l.intensity = 0
+      return
+    }
+    const maxActive = 5
+    const px = this.player.position.x
+    const pz = this.player.position.z
+    const ranked = lights.map((light) => ({
+      light,
+      distSq: (light.position.x - px) ** 2 + (light.position.z - pz) ** 2,
+    }))
+    ranked.sort((a, b) => a.distSq - b.distSq)
+    for (let i = 0; i < ranked.length; i++) {
+      const entry = ranked[i]!
+      entry.light.intensity =
+        i < maxActive ? ((entry.light.userData.nightIntensity as number | undefined) ?? 5.8) : 0
+    }
   }
 
   private readonly dayCloudColor = new THREE.Color(0xf5f9fc)
@@ -1758,7 +1787,10 @@ export class WorldRuntime {
         this.oldPlayerPosition.copy(this.player.position)
       }
       this.controls.update()
-      this.renderer.render(this.scene, this.camera)
+      if (this.graphicsQuality === 'medium' && (this.frameCounter & 1) === 0) {
+      this.renderer.shadowMap.needsUpdate = true
+    }
+    this.renderer.render(this.scene, this.camera)
       return
     }
 
@@ -1953,6 +1985,13 @@ export class WorldRuntime {
       })
     }
     const isNightNow = Boolean(this.scene.userData.isNight)
+    if (isNightNow) {
+      this.lightCullTimer += dt
+      if (this.lightCullTimer >= 0.25) {
+        this.lightCullTimer = 0
+        this.updateNearestOutdoorLights(true)
+      }
+    }
     if (inFarmstead && animals) {
       updateAnimals(
         animals,
@@ -2014,6 +2053,9 @@ export class WorldRuntime {
       this.targetGoal.set(this.player.position.x, this.player.position.y + 1.2, this.player.position.z)
       this.controls.target.lerp(this.targetGoal, 0.08)
       this.controls.update()
+    }
+    if (this.graphicsQuality === 'medium' && (this.frameCounter & 1) === 0) {
+      this.renderer.shadowMap.needsUpdate = true
     }
     this.renderer.render(this.scene, this.camera)
   }

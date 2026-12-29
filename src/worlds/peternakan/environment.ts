@@ -7,8 +7,8 @@ import {
   getStoneMaterial,
   getWoodSidingMaterial,
 } from '../../assets/buildings'
+import { createScallopedCone } from '../../assets/plants'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
-import { createTree as createEnvironmentTree } from './plants/Tree'
 
 function addMergedMesh(
   scene: THREE.Scene,
@@ -85,10 +85,12 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   // Forest branch passes west of the barn/silo and terminates in a dense tree line.
   addRoadBranch([new THREE.Vector2(-3, 2), new THREE.Vector2(-22, 1), new THREE.Vector2(-34, -12), new THREE.Vector2(-55, -30), new THREE.Vector2(-88, -56), new THREE.Vector2(-112, -82)])
 
-  // Distant forest destination: dense reusable farm trees, with staggered rows for depth.
+  // Distant forest destination: 28 trees rendered via InstancedMesh (~6 draw calls instead of ~168).
   // Buildings added below form the town destination at the end of the east branch.
-  const townMaterials = [0x3498db, 0xf1c40f, 0x2ecc71, 0xe67e22, 0xecf0f1].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.52 }))
-  const windowMat = new THREE.MeshStandardMaterial({ color: 0xa6e1fa, emissive: 0x2980b9, emissiveIntensity: 0.25, roughness: 0.18 })
+  const townMaterials = [0x3498db, 0xf1c40f, 0x2ecc71, 0xe67e22, 0xecf0f1].map(
+    (color) => new THREE.MeshLambertMaterial({ color }),
+  )
+  const windowMat = new THREE.MeshLambertMaterial({ color: 0xa6e1fa, emissive: 0x2980b9, emissiveIntensity: 0.28 })
   const townWindowGeos: THREE.BufferGeometry[] = []
   const tmpMat4 = new THREE.Matrix4()
   for (let i = 0; i < 11; i++) {
@@ -110,12 +112,63 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
     scene.add(building)
   }
   addMergedMesh(scene, townWindowGeos, windowMat, false, false)
-  for (let row = 0; row < 4; row++) for (let col = 0; col < 7; col++) {
-    const x = -110 + col * 7 + (row % 2) * 3
-    const z = -76 - row * 8
-    const tree = createEnvironmentTree(1.0 + ((row * 3 + col) % 4) * 0.18, row * 7 + col)
-    tree.position.set(x, 0, z)
-    scene.add(tree)
+
+  const forestCount = 4 * 7
+  const forestBarkMat = new THREE.MeshLambertMaterial({ color: 0x8c5a34 })
+  const forestCanopyMats = [0x229954, 0x27ae60, 0x2ecc71, 0x52d679].map(
+    (color) => new THREE.MeshLambertMaterial({ color }),
+  )
+  const forestTrunkGeo = new THREE.CylinderGeometry(0.20, 0.34, 2.35, 7)
+  const forestTiers: Array<[number, number, number, number, number, number]> = [
+    [2.25, 2.15, 1.95, 7, 0.14, 0],
+    [3.15, 1.78, 1.75, 6, 0.12, 1],
+    [3.98, 1.40, 1.62, 7, 0.10, 2],
+    [4.74, 1.02, 1.42, 6, 0.08, 2],
+    [5.38, 0.66, 1.25, 5, 0.05, 3],
+  ]
+  const forestTrunkIM = new THREE.InstancedMesh(forestTrunkGeo, forestBarkMat, forestCount)
+  forestTrunkIM.castShadow = false
+  forestTrunkIM.receiveShadow = false
+  const forestTierIMs = forestTiers.map(([, r, h, lobes, droop, mIdx]) => {
+    const geo = createScallopedCone(r, h, 10, lobes, droop)
+    const im = new THREE.InstancedMesh(geo, forestCanopyMats[mIdx]!, forestCount)
+    im.castShadow = false
+    im.receiveShadow = false
+    return im
+  })
+  const instEuler = new THREE.Euler()
+  const instQuat = new THREE.Quaternion()
+  const instPos = new THREE.Vector3()
+  const instScale = new THREE.Vector3()
+  let fi = 0
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 7; col++) {
+      const x = -110 + col * 7 + (row % 2) * 3
+      const z = -76 - row * 8
+      const s = 1.0 + ((row * 3 + col) % 4) * 0.18
+      const variant = row * 7 + col
+      const spinOffset = (variant * 0.73) % (Math.PI * 2)
+      instScale.set(s, s, s)
+      instPos.set(x, 1.175 * s, z)
+      instQuat.identity()
+      forestTrunkIM.setMatrixAt(fi, tmpMat4.compose(instPos, instQuat, instScale))
+      for (let t = 0; t < forestTiers.length; t++) {
+        const ty = forestTiers[t]![0]
+        instPos.set(x, ty * s, z)
+        instEuler.set(0, spinOffset + t * 0.68, 0)
+        instQuat.setFromEuler(instEuler)
+        forestTierIMs[t]!.setMatrixAt(fi, tmpMat4.compose(instPos, instQuat, instScale))
+      }
+      fi++
+    }
+  }
+  forestTrunkIM.instanceMatrix.needsUpdate = true
+  forestTrunkIM.computeBoundingSphere()
+  scene.add(forestTrunkIM)
+  for (const im of forestTierIMs) {
+    im.instanceMatrix.needsUpdate = true
+    im.computeBoundingSphere()
+    scene.add(im)
   }
 
   // Pond with deep center ring, varied natural boulders, lily pads, and bank reeds.

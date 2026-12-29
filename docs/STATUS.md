@@ -125,4 +125,9 @@ Terakhir diperbarui: 2026-12-29
   - `camera.far` dipendekkan (`1200 → 380`) dan `SkyDome` disesuaikan (`520 → 340`); `antialias` otomatis dimatikan pada perangkat DPR `>= 1.5` atau layar sentuh.
   - `sun.shadow.camera` dipersempit (`[-62..62] → [-42..42]`, `far: 160`); bayangan dimatikan pada objek kecil & bangunan kota jauh.
   - `mergeGeometries` (`addMergedMesh`) di [environment.ts](file:///home/lenovo/www/Dunia3D/src/worlds/peternakan/environment.ts) menggabungkan **pagar putih**, **batu tepi kolam**, **teratai/alang-alang**, dan **jendela kota jauh** sehingga memangkas ratusan draw calls menjadi hanya beberapa draw call.
+- **Optimasi lanjutan (Poin 6–8)**:
+  - **28 pohon hutan ujung jalan** di [environment.ts](file:///home/lenovo/www/Dunia3D/src/worlds/peternakan/environment.ts) diubah ke `THREE.InstancedMesh` (~**6 draw call** total dengan `computeBoundingSphere()`, menggantikan ~168 draw call).
+  - Hutan jauh & 11 bangunan kota jauh memakai **`MeshLambertMaterial`** hemat daya (tanpa kalkulasi PBR penuh per piksel).
+  - **`shadowMap.autoUpdate`** di [WorldRuntime.ts](file:///home/lenovo/www/Dunia3D/src/engine/WorldRuntime.ts) kini adaptif: `true` pada **Tinggi**, update per **2 frame** (`needsUpdate`) pada **Sedang**, dan **mati** pada **Rendah** (langsung diperbarui saat `setTime`).
+  - **Poin 9 — Batas Lampu Malam**: `updateNearestOutdoorLights()` di [WorldRuntime.ts](file:///home/lenovo/www/Dunia3D/src/engine/WorldRuntime.ts) hanya mengaktifkan **maksimal 5 `PointLight` luar ruangan terdekat** dari pemain (dicek tiap `0.25 s`), sementara semua bohlam lentera tetap menyala hangat secara visual.
 - **Fitur yang sudah ada namun sebelumnya belum tercatat di dokumen**: Kota Dunia3D (17 bangunan), interior enterable, interaksi furniture (duduk/tidur) & tunggangan hewan, `AudioSystem`, `MiniMap`, `CharacterEditorModal`, 7 preset kamera, dan artikulasi lutut humanoid.
