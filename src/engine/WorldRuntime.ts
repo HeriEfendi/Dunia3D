@@ -10,7 +10,7 @@ import type { WorldZoneId, ZoneManager } from '../worlds/zones'
 import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior, type InteriorInteractable } from '../worlds/interiors'
 import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
-import { createCartoonVehicle, STARTER_VEHICLES, type VehicleKind } from '../assets/vehicles/cartoon'
+import { type VehicleKind } from '../assets/vehicles/cartoon'
 
 export type CompanionPetKind = 'none' | 'dog' | 'cat' | 'rabbit'
 
@@ -186,7 +186,6 @@ export class WorldRuntime {
     label: string
     isVehicle: boolean
   } | null = null
-  private readonly vehicles: THREE.Group[] = []
   private onMountStateChange?: (state: MountState) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
@@ -232,13 +231,6 @@ export class WorldRuntime {
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)
     this.scene.add(this.player)
-    for (const vSpec of STARTER_VEHICLES) {
-      const vObj = createCartoonVehicle(vSpec.kind, vSpec.color)
-      vObj.position.set(vSpec.x, 0, vSpec.z)
-      vObj.rotation.y = vSpec.rotY
-      this.scene.add(vObj)
-      this.vehicles.push(vObj)
-    }
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('resize', this.onResize)
@@ -998,9 +990,19 @@ export class WorldRuntime {
         if (knee) knee.rotation.x = 0
       })
     }
+    const parkedPos: [number, number, number] = [
+      Number(m.object.position.x.toFixed(2)),
+      0,
+      Number(m.object.position.z.toFixed(2)),
+    ]
+    const parkedEntityId = m.object.userData.entityId as string | undefined
+    const wasVehicle = m.isVehicle
     this.oldPlayerPosition.copy(this.player.position)
     this.mountedAnimal = null
     this.emitMountState()
+    if (wasVehicle && parkedEntityId) {
+      this.buildCallbacks.onMove?.(parkedEntityId, parkedPos)
+    }
     return true
   }
 
@@ -1282,7 +1284,8 @@ export class WorldRuntime {
       } else if (baseObstacles) {
         const mountedObj = this.mountedAnimal?.object
         const satObs = zoneManager?.getAllSatelliteObstacles()
-        const vehicleCircles = this.vehicles
+        const liveVehicles = (this.scene.userData.vehicles as THREE.Group[] | undefined) ?? []
+        const vehicleCircles = liveVehicles
           .filter((v) => v !== mountedObj)
           .map((v) => [v.position.x, v.position.z, (v.userData.colliderRadius as number | undefined) ?? 1.25] as [number, number, number])
         const dynamic: WorldObstacles = activeZone === 'farmstead'
@@ -1566,7 +1569,8 @@ export class WorldRuntime {
     if (!this.mountedAnimal && this.playerPosture === 'standing') {
       let bestMount: { object: THREE.Object3D; species: MountSpecies; label: string; isVehicle: boolean } | null = null
       let bestDist = Infinity
-      for (const v of this.vehicles) {
+      const liveVehicles = (this.scene.userData.vehicles as THREE.Group[] | undefined) ?? []
+      for (const v of liveVehicles) {
         const d = Math.hypot(this.player.position.x - v.position.x, this.player.position.z - v.position.z)
         if (d <= 4.0 && d < bestDist) {
           bestDist = d

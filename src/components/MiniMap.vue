@@ -29,12 +29,12 @@ export default defineComponent({
   },
   methods: {
     toMap(wx: number, wz: number): { x: number; y: number } {
-      // World spans roughly x: [-105, 255], z: [-105, 95] (includes Kota Dunia3D at [180, 0])
-      const x = 42 + wx * 0.27
-      const y = 62 + wz * 0.27
+      // World spans x: [-72, 180], z: [-76, 62] (7 zones including Kota Dunia3D at [180, 0])
+      const x = 60 + (wx - 54) * 0.3
+      const y = 60 + (wz + 7) * 0.3
       return {
-        x: Math.max(10, Math.min(110, x)),
-        y: Math.max(10, Math.min(110, y)),
+        x: Math.max(12, Math.min(108, x)),
+        y: Math.max(12, Math.min(108, y)),
       }
     },
   },
@@ -52,7 +52,7 @@ export default defineComponent({
       <X v-else :size="13" />
     </button>
     <div v-if="!collapsed" class="minimap-card">
-      <svg viewBox="0 0 120 120" class="minimap-svg" role="img" aria-label="Peta mini 6 zona">
+      <svg viewBox="0 0 120 120" class="minimap-svg" role="img" aria-label="Peta mini 7 zona">
         <!-- subtle compass rings -->
         <circle cx="60" cy="60" r="54" fill="rgba(16,24,34,0.75)" stroke="rgba(255,255,255,0.14)" stroke-width="1" />
         <line x1="60" y1="8" x2="60" y2="112" stroke="rgba(255,255,255,0.06)" stroke-width="1" />

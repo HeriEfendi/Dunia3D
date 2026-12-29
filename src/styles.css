@@ -472,18 +472,19 @@ body {
 }
 
 .builder-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
 .builder-tabs button {
+  flex: 1 1 auto;
   border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--bg-panel-elev);
   color: #c9d7e7;
   font: 600 9.5px 'DM Sans', sans-serif;
-  padding: 6px 2px;
+  padding: 6px 6px;
   cursor: pointer;
   transition: all 0.14s ease;
 }
@@ -965,21 +966,31 @@ body {
 
 .time-presets {
   display: flex;
-  gap: 2px;
+  gap: 4px;
 }
 
 .time-presets button {
-  width: 24px;
-  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: #d6e4f2;
+  font: 600 11px 'DM Sans', sans-serif;
   cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .time-presets button:hover {
   background: rgba(255, 255, 255, 0.14);
+}
+
+.time-presets button.active {
+  background: rgba(241, 196, 15, 0.22);
+  color: #fde68a;
 }
 
 .viewport-bottom {

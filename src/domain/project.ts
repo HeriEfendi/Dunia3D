@@ -1,4 +1,9 @@
-export type EntityKind = 'building' | 'plant' | 'animal' | 'npc'
+export type EntityKind = 'building' | 'plant' | 'animal' | 'npc' | 'vehicle'
+
+export interface SerializedCharacterState {
+  overrides: Record<string, unknown>
+  custom: unknown[]
+}
 
 export interface WaterArea {
   x: number
@@ -8,6 +13,8 @@ export interface WaterArea {
 
 export interface WorldEntityData {
   species?: string
+  vehicleKind?: string
+  color?: string
   region?: [number, number, number, number]
   waterArea?: WaterArea
   speed?: number
@@ -54,6 +61,7 @@ export interface WorldProject {
   locations: WorldLocation[]
   chunks: WorldChunk[]
   entities: WorldEntity[]
+  characters?: SerializedCharacterState
 }
 
 export const WORLD_FORMAT = 'dunia3d-world' as const
@@ -201,7 +209,17 @@ export function migrateWorldProject(raw: unknown, fallbackEntities: WorldEntity[
       const cloned = structuredClone(fallbackEntities)
       return { ...project, locations, chunks: buildChunksFromEntities(cloned), entities: cloned }
     }
-    return { ...project, locations }
+    const entities = [...project.entities]
+    let chunks = project.chunks
+    // Backfill starter vehicles once for existing v2 saves created before vehicles became entities
+    if (!entities.some((e) => e.type === 'vehicle')) {
+      const starterVehicles = fallbackEntities.filter((e) => e.type === 'vehicle')
+      if (starterVehicles.length) {
+        entities.push(...structuredClone(starterVehicles))
+        chunks = buildChunksFromEntities(entities, WORLD_CHUNK_SIZE, chunks)
+      }
+    }
+    return { ...project, locations, entities, chunks }
   }
 
   return undefined

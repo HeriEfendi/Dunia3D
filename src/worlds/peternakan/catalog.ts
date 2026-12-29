@@ -3,7 +3,7 @@ import type { EntityKind, WorldEntityData } from '../../domain/project'
 export interface PlaceableAssetDef {
   asset: string
   label: string
-  category: 'plant' | 'building' | 'animal'
+  category: 'plant' | 'building' | 'animal' | 'vehicle'
   type: EntityKind
   defaultScale?: number
   defaultData?: WorldEntityData
@@ -45,6 +45,13 @@ export const PETERNAKAN_CATALOG: PlaceableAssetDef[] = [
   { asset: 'animal.cartoon.chick', label: 'Anak Ayam', category: 'animal', type: 'animal', defaultData: { species: 'chick', speed: 1.5, hop: true } },
   { asset: 'animal.cartoon.duck', label: 'Bebek', category: 'animal', type: 'animal', defaultData: { species: 'duck', speed: 0.65, hop: false } },
   { asset: 'animal.cartoon.goose', label: 'Angsa', category: 'animal', type: 'animal', defaultData: { species: 'goose', speed: 0.55, hop: false } },
+
+  // Kendaraan (5 variasi)
+  { asset: 'vehicle.cartoon.tractor', label: 'Traktor', category: 'vehicle', type: 'vehicle', defaultData: { vehicleKind: 'tractor', color: '#16a34a', collider: { kind: 'circle', radius: 1.25 } } },
+  { asset: 'vehicle.cartoon.car', label: 'Mobil', category: 'vehicle', type: 'vehicle', defaultData: { vehicleKind: 'car', color: '#2563eb', collider: { kind: 'circle', radius: 1.35 } } },
+  { asset: 'vehicle.cartoon.pickup', label: 'Pickup', category: 'vehicle', type: 'vehicle', defaultData: { vehicleKind: 'pickup', color: '#dc2626', collider: { kind: 'circle', radius: 1.4 } } },
+  { asset: 'vehicle.cartoon.scooter', label: 'Skuter', category: 'vehicle', type: 'vehicle', defaultData: { vehicleKind: 'scooter', color: '#f59e0b', collider: { kind: 'circle', radius: 0.72 } } },
+  { asset: 'vehicle.cartoon.atv', label: 'ATV', category: 'vehicle', type: 'vehicle', defaultData: { vehicleKind: 'atv', color: '#0284c7', collider: { kind: 'circle', radius: 0.95 } } },
 ]
 
 export function findCatalogAsset(assetId: string): PlaceableAssetDef | undefined {

@@ -8,7 +8,7 @@ import type { NpcDialogueChoice } from './worlds/interactions'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
 import { PETERNAKAN_ENTITIES } from './worlds/peternakan/manifest'
 import { findCatalogAsset, PETERNAKAN_CATALOG } from './worlds/peternakan/catalog'
-import { createRosterCharacter, getAllCharacters, type CharacterRosterEntry } from './worlds/characters/roster'
+import { createRosterCharacter, exportCharacterState, getAllCharacters, importCharacterState, type CharacterRosterEntry } from './worlds/characters/roster'
 import {
   Armchair,
   ArrowUpFromLine,
@@ -41,7 +41,6 @@ import {
   Sparkles,
   Sun,
   Sunrise,
-  Sunset,
   User,
   Video,
   Volume2,
@@ -76,7 +75,7 @@ const showLocations = ref(false)
 const mode = ref<RuntimeMode>('explore')
 const armedAsset = ref<string | null>(null)
 const selectedEntityId = ref<string | null>(null)
-const catalogFilter = ref<'all' | 'animal' | 'plant' | 'building'>('all')
+const catalogFilter = ref<'all' | 'animal' | 'plant' | 'building' | 'vehicle'>('all')
 const newLocationName = ref('')
 const buildMessage = ref('')
 const chunkStats = ref<ChunkStreamStats | null>(null)
@@ -350,7 +349,17 @@ onMounted(async () => {
   if (!viewport.value) return
   try {
     const saved = await loadProject(project.value.id, PETERNAKAN_ENTITIES)
-    if (saved && validateWorldProject(saved).length === 0) project.value = saved
+    if (saved && validateWorldProject(saved).length === 0) {
+      project.value = saved
+      if (saved.characters) {
+        importCharacterState(saved.characters as Parameters<typeof importCharacterState>[0])
+        characterList.value = getAllCharacters()
+      } else {
+        project.value.characters = exportCharacterState()
+      }
+    } else {
+      project.value.characters = exportCharacterState()
+    }
   } catch { saveState.value = 'Penyimpanan belum tersedia' }
   mountWorld()
 })
@@ -583,6 +592,7 @@ function removeLocation(id: string): void {
 }
 
 function exportJson(): void {
+  project.value.characters = exportCharacterState()
   const json = serializeWorldProject(project.value)
   const blob = new Blob([json], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
@@ -610,6 +620,10 @@ async function onImportFile(event: Event): Promise<void> {
     return
   }
   project.value = parsed
+  if (parsed.characters) {
+    importCharacterState(parsed.characters as Parameters<typeof importCharacterState>[0])
+    characterList.value = getAllCharacters()
+  }
   selectedEntityId.value = null
   armedAsset.value = null
   loadingVisible.value = true
@@ -658,6 +672,8 @@ async function switchCharacter(id: string): Promise<void> {
 
 async function onCharacterSaved(entry: CharacterRosterEntry): Promise<void> {
   characterList.value = getAllCharacters()
+  project.value.characters = exportCharacterState()
+  markDirty()
   if (world) {
     world.registerCharacterFactory(entry.id, () => createRosterCharacter(entry.id))
     characterLoading.value = true
@@ -670,6 +686,8 @@ async function onCharacterSaved(entry: CharacterRosterEntry): Promise<void> {
 
 async function onCharacterDeleted(deletedId: string): Promise<void> {
   characterList.value = getAllCharacters()
+  project.value.characters = exportCharacterState()
+  markDirty()
   if (activeCharacter.value === deletedId) {
     const fallback = characterList.value[0]?.id ?? 'farmer'
     await switchCharacter(fallback)
@@ -691,6 +709,7 @@ function releaseJoystick(): void { joystickActive.value = false; joystickTransfo
 async function save(): Promise<void> {
   saveState.value = 'Menyimpan…'
   try {
+    project.value.characters = exportCharacterState()
     project.value.chunks = buildChunksFromEntities(project.value.entities, undefined, project.value.chunks)
     await saveProject(project.value)
     saveState.value = 'Tersimpan di perangkat'
@@ -736,6 +755,7 @@ async function save(): Promise<void> {
               <button :class="{ active: catalogFilter === 'animal' }" @click="catalogFilter = 'animal'">Hewan</button>
               <button :class="{ active: catalogFilter === 'plant' }" @click="catalogFilter = 'plant'">Pohon</button>
               <button :class="{ active: catalogFilter === 'building' }" @click="catalogFilter = 'building'">Bangun</button>
+              <button :class="{ active: catalogFilter === 'vehicle' }" @click="catalogFilter = 'vehicle'">Kendaraan</button>
             </div>
             <div class="catalog-grid">
               <button
@@ -995,7 +1015,7 @@ async function save(): Promise<void> {
               <small>{{ primaryTouchAction.label }}</small>
             </button>
           </div>
-          <div class="time-controls"><span class="time-label">{{ String(Math.floor(worldTime) % 24).padStart(2, '0') }}:{{ String(Math.round((worldTime % 1) * 60)).padStart(2, '0') }}</span><input v-model.number="worldTime" aria-label="Waktu dunia" type="range" min="0" max="24" step="0.25" @input="setWorldTime(worldTime)"/><div class="time-presets"><button title="Pagi" @click="setWorldTime(7)"><Sunrise :size="14" /></button><button title="Siang" @click="setWorldTime(12)"><Sun :size="14" /></button><button title="Sore" @click="setWorldTime(17.5)"><Sunset :size="14" /></button><button title="Malam" @click="setWorldTime(21.5)"><Moon :size="14" /></button></div></div>
+          <div class="time-controls"><span class="time-label">{{ worldTime < 6 || worldTime >= 18.5 ? 'Malam' : 'Siang' }}</span><div class="time-presets"><button :class="{ active: worldTime >= 6 && worldTime < 18.5 }" title="Siang" @click="setWorldTime(12)"><Sun :size="14" /> <span>Siang</span></button><button :class="{ active: worldTime < 6 || worldTime >= 18.5 }" title="Malam" @click="setWorldTime(21.5)"><Moon :size="14" /> <span>Malam</span></button></div></div>
           <div class="viewport-bottom">
             <div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div>
           </div>

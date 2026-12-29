@@ -36,16 +36,21 @@
 - [x] Pisahkan scene menjadi sistem dunia dan entitas yang dapat diserialisasi (`dunia3d-world` v2, manifest 98 entitas ber-ID stabil, migrasi v1→v2, chunk index 32 m, obstacle turunan)
 
 ## Tahap 2 — Dunia yang bisa dibangun
-- [x] Pemilihan, penempatan, pemindahan, rotasi, dan penghapusan objek (Builder Mode + katalog 19 aset + ring seleksi + sinkron kolisi live)
-- [x] Karakter/hewan sebagai entitas bertipe dengan ID stabil (`dunia3d-world` v2, `createEntityId`, `scene.userData.entityOps`)
-- [x] Simpan/muat perubahan dunia dan titik lokasi (Dexie + tambah/hapus titik lokasi kustom)
-- [x] Impor/ekspor proyek JSON berversi (`serializeWorldProject` / `parseWorldProjectJson` dengan validasi & migrasi otomatis)
+- [x] Pemilihan, penempatan, pemindahan, rotasi, dan penghapusan objek (Builder Mode + katalog 24+ aset termasuk 5 kendaraan + ring seleksi + sinkron kolisi live)
+- [x] Karakter/hewan/kendaraan sebagai entitas bertipe dengan ID stabil (`dunia3d-world` v2, `createEntityId`, `scene.userData.entityOps`)
+- [x] Simpan/muat perubahan dunia, kendaraan, karakter kustom, dan titik lokasi (Dexie + tambah/hapus titik lokasi kustom)
+- [x] Impor/ekspor proyek JSON berversi (`serializeWorldProject` / `parseWorldProjectJson` dengan validasi, migrasi otomatis, & karakter kustom)
+- [ ] Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), snap-to-grid, dan duplikat entitas di Builder Mode
 
 ## Tahap 3 — Dunia ekspansif
 - [x] Skema chunk dan indeks entitas (`WorldChunk` berversi, `WORLD_CHUNK_SIZE = 32` m, `ChunkStreamer`)
 - [x] Streaming chunk sekitar pemain/lokasi (load radius `1`, unload radius `2` dengan hysteresis, `O(1)` saat tetap di chunk yang sama)
 - [x] Persistensi perubahan chunk dan migrasi format (Dexie v2 tabel `chunks` + increment `version` per chunk berubah + migrasi otomatis `v1 → v2`)
-- [ ] Pengujian performa pada perangkat target (HP Android via Tauri 2)
+- [x] Preset waktu 2 mode nyaman (Siang lembut tidak terlalu terik & Malam) + MiniMap 7 zona (termasuk Kota Dunia3D)
+- [ ] Cleanup GPU interior cache/`heartTexture` di `WorldRuntime.dispose()` & refactor file monolith besar (`WorldRuntime.ts`, `builders.ts`, `CharacterEditorModal.vue`, `App.vue`)
+- [ ] Efek partikel ringan (debu langkah, kunang-kunang, percikan air mancur), lampu otomatis malam, & mini aktivitas santai
+- [ ] Automated test (migrasi skema, validasi JSON, `ChunkSystem`, `NavigationSystem`, `CollisionSystem`)
+- [ ] Code-splitting zona berat & pengujian performa pada perangkat target (HP Android via Tauri 2)
 
 ## Tahap 4 — Konten berbantuan AI
 - [ ] CLI untuk validasi, inspeksi, dan perubahan proyek

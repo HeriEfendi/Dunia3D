@@ -23,6 +23,7 @@ import {
 import { createFarmer } from './characters/FarmerCharacter'
 import { createFemaleVillager } from './characters/female-villager'
 import { buildCharacterFactories } from '../characters/roster'
+import { createCartoonVehicle } from '../../assets/vehicles/cartoon'
 import { createTree, createTreeVariety } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
 import { registerAnimal, type AnimalRuntimeData } from '../../engine/systems/AnimalSystem'
@@ -61,6 +62,11 @@ const syncAssetBuilders: Record<string, (entity: WorldEntity) => THREE.Object3D>
   'animal.cartoon.cat': (e) => createCartoonCat(e.seed ?? 72),
   'animal.cartoon.goat': (e) => createCartoonGoat(e.seed ?? 80),
   'animal.cartoon.rabbit': (e) => createCartoonRabbit(e.seed ?? 0),
+  'vehicle.cartoon.tractor': (e) => createCartoonVehicle('tractor', e.data?.color),
+  'vehicle.cartoon.car': (e) => createCartoonVehicle('car', e.data?.color),
+  'vehicle.cartoon.pickup': (e) => createCartoonVehicle('pickup', e.data?.color),
+  'vehicle.cartoon.scooter': (e) => createCartoonVehicle('scooter', e.data?.color),
+  'vehicle.cartoon.atv': (e) => createCartoonVehicle('atv', e.data?.color),
 }
 
 interface EntityObstacleEntry {
@@ -87,6 +93,11 @@ function rebuildObstacles(scene: THREE.Scene, colliderMap: Map<string, EntityObs
 }
 
 function recordEntityCollider(entity: WorldEntity, colliderMap: Map<string, EntityObstacleEntry>): void {
+  // Vehicle colliders are computed dynamically from live vehicle positions in WorldRuntime
+  if (entity.type === 'vehicle') {
+    colliderMap.delete(entity.id)
+    return
+  }
   const col = entity.data?.collider
   if (!col) {
     colliderMap.delete(entity.id)
@@ -122,9 +133,9 @@ export interface WorldEntityOps {
 export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, project?: WorldProject): void {
   scene.background = new THREE.Color('#dff2fc')
   scene.fog = new THREE.Fog('#d2ebf9', 95, 310)
-  const hemisphere = new THREE.HemisphereLight(0xe6f4ff, 0x8cc47d, 1.75)
+  const hemisphere = new THREE.HemisphereLight(0xe6f4ff, 0x8cc47d, 1.35)
   scene.add(hemisphere)
-  const sun = new THREE.DirectionalLight(0xfffaf2, 1.65)
+  const sun = new THREE.DirectionalLight(0xfff5e8, 1.15)
   sun.position.set(32, 52, 46)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
@@ -134,14 +145,14 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 220 })
   scene.add(sun)
   // Soft cool fill light from the opposite angle so character faces stay bright and clear
-  const fill = new THREE.DirectionalLight(0xe8f4ff, 0.95)
+  const fill = new THREE.DirectionalLight(0xe2f0ff, 0.72)
   fill.position.set(-42, 26, -34)
   scene.add(fill)
-  // Gradient sky dome matching fresh azure-to-mist horizon
+  // Gradient sky dome matching calm daylight horizon
   const skyUniforms = {
-    uTop: { value: new THREE.Color(0x63b3ed) },
-    uMid: { value: new THREE.Color(0x9bd2f7) },
-    uHorizon: { value: new THREE.Color(0xd9effb) },
+    uTop: { value: new THREE.Color(0x6baee0) },
+    uMid: { value: new THREE.Color(0xa2d0ee) },
+    uHorizon: { value: new THREE.Color(0xd6eaf5) },
   }
   const skyDome = new THREE.Mesh(
     new THREE.SphereGeometry(520, 24, 16),
@@ -195,6 +206,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   const colliderMap = new Map<string, EntityObstacleEntry>()
   const animals: THREE.Group[] = []
   const npcs: THREE.Group[] = []
+  const vehicles: THREE.Group[] = []
 
   const spawn = (entity: WorldEntity): THREE.Object3D | null => {
     if (entityIndex.has(entity.id)) return entityIndex.get(entity.id) ?? null
@@ -218,7 +230,12 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
       registerAnimal(object, region, entity.data?.speed ?? 0.9, entity.data?.hop ?? false, entity.seed ?? 1)
       animals.push(object)
     }
-    farmsteadDetail.add(object)
+    if (entity.type === 'vehicle' && object instanceof THREE.Group) {
+      scene.add(object)
+      vehicles.push(object)
+    } else {
+      farmsteadDetail.add(object)
+    }
     entityIndex.set(entity.id, object)
     rebuildObstacles(scene, colliderMap)
     return object
@@ -256,6 +273,8 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
     if (aIdx >= 0) animals.splice(aIdx, 1)
     const nIdx = npcs.indexOf(object as THREE.Group)
     if (nIdx >= 0) npcs.splice(nIdx, 1)
+    const vIdx = vehicles.indexOf(object as THREE.Group)
+    if (vIdx >= 0) vehicles.splice(vIdx, 1)
     ;(object.userData.dispose as (() => void) | undefined)?.()
     rebuildObstacles(scene, colliderMap)
     return true
@@ -265,7 +284,11 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
     entities.filter((e) => e.type !== 'npc'),
     {
       loadEntity: (entity) => { spawn(entity) },
-      unloadEntity: (entityId) => { remove(entityId) },
+      unloadEntity: (entityId) => {
+        const obj = entityIndex.get(entityId)
+        if (obj?.userData.__isMounted) return
+        remove(entityId)
+      },
     },
     { loadRadius: 1, unloadRadius: 2 },
   )
@@ -413,6 +436,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
 
   scene.userData.animals = animals
   scene.userData.npcs = npcs
+  scene.userData.vehicles = vehicles
   scene.userData.entities = entityIndex
   scene.userData.dayNight = { sun, hemisphere, lamp, fill, skyUniforms }
   scene.userData.zoneManager = new ZoneManager(scene, {

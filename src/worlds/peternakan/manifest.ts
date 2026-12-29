@@ -1,5 +1,6 @@
 import type { WaterArea, WorldEntity } from '../../domain/project'
 import type { WorldObstacles } from '../../engine/systems/CollisionSystem'
+import { STARTER_VEHICLES, VEHICLE_SPECS } from '../../assets/vehicles/cartoon'
 
 export const PETERNAKAN_POND: WaterArea = { x: 13, z: -20, radius: 4.5 }
 const PASTURE_REGION: [number, number, number, number] = [5, 21, -8, 8]
@@ -197,4 +198,18 @@ export const PETERNAKAN_ENTITIES: WorldEntity[] = [
     position: [-7, 0, 13],
     rotationY: Math.PI,
   },
+
+  // Vehicles (serializable & editable in Builder Mode)
+  ...STARTER_VEHICLES.map((v, i): WorldEntity => ({
+    id: `vehicle.${v.kind}.${i + 1}`,
+    type: 'vehicle',
+    asset: `vehicle.cartoon.${v.kind}`,
+    position: [v.x, 0, v.z],
+    rotationY: v.rotY,
+    data: {
+      vehicleKind: v.kind,
+      color: v.color,
+      collider: { kind: 'circle', radius: VEHICLE_SPECS[v.kind].colliderRadius },
+    },
+  })),
 ]

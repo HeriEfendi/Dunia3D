@@ -1,6 +1,6 @@
 # Status Proyek
 
-Terakhir diperbarui: 2026-12-22
+Terakhir diperbarui: 2026-12-29
 
 ## Sudah disepakati
 - Target browser, Android, Linux, Windows, dan macOS; tanpa Electron.
@@ -97,11 +97,18 @@ Terakhir diperbarui: 2026-12-22
 - Build memberi peringatan bundle JavaScript >500 kB; pantau dan pecah bundle saat fitur bertambah.
 - Instalasi melaporkan 3 moderate audit findings; tinjau terpisah sebelum rilis.
 
-## Direncanakan / belum tersedia
-- Streaming chunk sungguhan dan persistensi entitas per chunk.
-- Mode membangun/menyunting objek dan karakter.
-- Impor aset realistis, rigging/animasi, kolisi dan navigasi.
-- CLI AI, validasi skema, serta generasi konten.
-- Rekam/ekspor video dan timeline kamera.
-- Pengujian pipeline Tauri pada runner GitHub Actions dan distribusi bertanda tangan (Android/macOS).
-- Pengujian navigasi/collision di browser dan perangkat sentuh nyata.
+## Direncanakan / backlog bertahap (tercatat 2026-12-29)
+- **Mode Kreator Video / Foto**: panduan rasio 9:16 (Shorts/Reels) & 16:9, rekam video WebM (`canvas.captureStream()` + `MediaRecorder`), dan timeline/keyframe kamera sederhana.
+- **Mode Bangun lanjutan**: Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), snap-to-grid, dan duplikat entitas.
+- **Refactor & pemeliharaan**: pecah file monolith besar (`WorldRuntime.ts`, `builders.ts`, `CharacterEditorModal.vue`, `App.vue`) dan bersihkan cache GPU (`cachedInteriors`, `heartTexture`) pada `WorldRuntime.dispose()`.
+- **Efek atmosfer & aktivitas**: partikel ringan (debu langkah, kunang-kunang malam, percikan air mancur kota), lampu jalan/jendela/kendaraan otomatis saat malam, serta mini aktivitas santai (memberi makan ternak, panen, antar barang).
+- **Automated testing**: unit test untuk migrasi skema `v1 → v2`, validasi JSON, `ChunkSystem`, `NavigationSystem`, dan `CollisionSystem`.
+- **CLI AI (Tahap 4)**: skrip validasi proyek, preview/diff perintah aman, dan generasi scene berbasis seed.
+- **Optimasi & distribusi**: code-splitting zona berat (mis. Kota Dunia3D), pengujian pipeline Tauri pada runner GitHub Actions, signing Android/macOS, serta uji navigasi/collision di perangkat sentuh nyata.
+
+## Pembaruan terbaru (2026-12-29)
+- **Preset waktu disederhanakan (Siang & Malam)**: [App.vue](file:///home/lenovo/www/Dunia3D/src/App.vue) hanya menampilkan 2 tombol preset (`Siang` `12:00` dan `Malam` `21:30`), sementara [DayNightCycle.ts](file:///home/lenovo/www/Dunia3D/src/engine/systems/DayNightCycle.ts) & [PeternakanWorld.ts](file:///home/lenovo/www/Dunia3D/src/worlds/peternakan/PeternakanWorld.ts) meredam pencahayaan siang (`sun` `1.15`, `hemisphere` `1.35`, `fill` `0.72`, `exposure` `0.96`) agar tidak terlalu terik.
+- **Kendaraan serializable & Builder Mode**: tipe entitas `'vehicle'` ditambahkan di [project.ts](file:///home/lenovo/www/Dunia3D/src/domain/project.ts), `STARTER_VEHICLES` dipindah ke [manifest.ts](file:///home/lenovo/www/Dunia3D/src/worlds/peternakan/manifest.ts), 5 kendaraan ditambahkan ke katalog [catalog.ts](file:///home/lenovo/www/Dunia3D/src/worlds/peternakan/catalog.ts), builder & lifecycle masuk ke [PeternakanWorld.ts](file:///home/lenovo/www/Dunia3D/src/worlds/peternakan/PeternakanWorld.ts) (dengan guard `__isMounted` agar tidak ter-unload saat dikendarai), serta posisi parkir terakhir disimpan saat turun (`dismountAnimal`) di [WorldRuntime.ts](file:///home/lenovo/www/Dunia3D/src/engine/WorldRuntime.ts). Project v2 lama yang belum punya entitas kendaraan otomatis di-backfill saat `migrateWorldProject`.
+- **Karakter kustom ikut proyek**: `characters?: SerializedCharacterState` ditambahkan ke `WorldProject` ([project.ts](file:///home/lenovo/www/Dunia3D/src/domain/project.ts)); [roster.ts](file:///home/lenovo/www/Dunia3D/src/worlds/characters/roster.ts) menyediakan `exportCharacterState()` dan `importCharacterState()`; [App.vue](file:///home/lenovo/www/Dunia3D/src/App.vue) menyinkronkan karakter kustom/override pada saat load, save (Dexie), edit/hapus karakter, serta ekspor/impor `.dunia3d.json`.
+- **MiniMap diperbarui**: [MiniMap.vue](file:///home/lenovo/www/Dunia3D/src/components/MiniMap.vue) diubah menjadi `Peta mini 7 zona` dan proyeksi `toMap()` disesuaikan agar ketujuh zona (termasuk Kota Dunia3D di `[180, 0]`) berada proporsional di dalam lingkaran peta.
+- **Fitur yang sudah ada namun sebelumnya belum tercatat di dokumen**: Kota Dunia3D (17 bangunan), interior enterable, interaksi furniture (duduk/tidur) & tunggangan hewan, `AudioSystem`, `MiniMap`, `CharacterEditorModal`, 7 preset kamera, dan artikulasi lutut humanoid.

@@ -13,17 +13,17 @@ export interface DayNightState {
   }
 }
 
-const dayTop = new THREE.Color(0x69b6ec)
-const dayMid = new THREE.Color(0x9ed5f7)
-const dayHorizon = new THREE.Color(0xdff2fc)
+const dayTop = new THREE.Color(0x6baee0)
+const dayMid = new THREE.Color(0xa2d0ee)
+const dayHorizon = new THREE.Color(0xd6eaf5)
 
 const nightTop = new THREE.Color(0x0d1b38)
 const nightMid = new THREE.Color(0x162a4f)
 const nightHorizon = new THREE.Color(0x223b66)
 
 /**
- * Clean 2-mode lighting: maximized crisp natural Day (balanced so faces under
- * hats/shadows stay bright and clear) and cozy readable twilight Night.
+ * Clean 2-mode lighting: comfortable soft Day (not overly harsh/bright)
+ * and cozy readable twilight Night.
  */
 export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, state: DayNightState, hour: number): void {
   const isNight = hour < 6 || hour >= 18.5
@@ -51,18 +51,17 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     return
   }
 
-  // Mode Siang (maximized): soft directional sun + generous cool fill & bounce
-  // so faces never look harsh, washed out, or dark beneath shadows/hats.
+  // Mode Siang (nyaman / tidak terlalu terik): cahaya lembut agar warna dan wajah tetap jelas.
   state.sun.position.set(32, 52, 46)
-  state.sun.intensity = 1.65
-  state.sun.color.set(0xfffaf2)
-  state.hemisphere.intensity = 1.75
+  state.sun.intensity = 1.15
+  state.sun.color.set(0xfff5e8)
+  state.hemisphere.intensity = 1.35
   if (state.fill) {
-    state.fill.intensity = 0.95
-    state.fill.color.set(0xe8f4ff)
+    state.fill.intensity = 0.72
+    state.fill.color.set(0xe2f0ff)
   }
   state.lamp.intensity = 0
-  renderer.toneMappingExposure = 1.06
+  renderer.toneMappingExposure = 0.96
 
   scene.background = dayHorizon.clone()
   if (scene.fog) scene.fog.color.copy(dayHorizon)
@@ -71,5 +70,5 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     state.skyUniforms.uMid.value.copy(dayMid)
     state.skyUniforms.uHorizon.value.copy(dayHorizon)
   }
-  state.cloudMaterial.color.set(0xffffff)
+  state.cloudMaterial.color.set(0xf5f9fc)
 }

@@ -355,6 +355,35 @@ function cloneEntry(entry: CharacterRosterEntry): CharacterRosterEntry {
   }
 }
 
+export function exportCharacterState(): StoredCharacterState {
+  const overrides: Record<string, CharacterRosterEntry> = {}
+  for (const [id, entry] of Object.entries(storedState.overrides)) {
+    overrides[id] = cloneEntry(entry)
+  }
+  return {
+    overrides,
+    custom: storedState.custom.map((entry) => cloneEntry(entry)),
+  }
+}
+
+export function importCharacterState(state?: Partial<StoredCharacterState> | null): void {
+  if (!state) return
+  storedState.overrides = {}
+  if (state.overrides && typeof state.overrides === 'object') {
+    for (const [id, entry] of Object.entries(state.overrides)) {
+      if (entry && typeof entry === 'object' && 'profile' in entry) {
+        storedState.overrides[id] = cloneEntry(entry as CharacterRosterEntry)
+      }
+    }
+  }
+  storedState.custom = Array.isArray(state.custom)
+    ? state.custom
+        .filter((entry): entry is CharacterRosterEntry => Boolean(entry && typeof entry === 'object' && 'profile' in entry && 'id' in entry))
+        .map((entry) => cloneEntry(entry))
+    : []
+  persistState()
+}
+
 export function getAllCharacters(): CharacterRosterEntry[] {
   const builtins = CHARACTER_ROSTER.map((base) => cloneEntry(storedState.overrides[base.id] ?? base))
   const customs = storedState.custom.map((entry) => cloneEntry(entry))
