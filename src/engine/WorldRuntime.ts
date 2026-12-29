@@ -11,6 +11,7 @@ import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteri
 import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
 import { type VehicleKind } from '../assets/vehicles/cartoon'
+import { CameraTimelineRunner, type CameraKeyframe } from './systems/CreatorSystem'
 
 export type CompanionPetKind = 'none' | 'dog' | 'cat' | 'rabbit'
 
@@ -140,6 +141,8 @@ export class WorldRuntime {
   private cachedInteriors = new Map<string, BuiltInterior>()
   private companionObject: THREE.Object3D | null = null
   private cameraPreset: CameraPreset = 'medium'
+  private timelineRunner: CameraTimelineRunner | null = null
+  private onTimelineDone?: () => void
   private readonly desiredCamPos = new THREE.Vector3()
   private readonly desiredCamTarget = new THREE.Vector3()
   private onCameraPresetChange?: (preset: CameraPreset) => void
@@ -620,6 +623,51 @@ export class WorldRuntime {
   captureScreenshot(): string {
     this.renderer.render(this.scene, this.camera)
     return this.renderer.domElement.toDataURL('image/png')
+  }
+
+  getCanvas(): HTMLCanvasElement {
+    return this.renderer.domElement
+  }
+
+  getCameraView(): { position: [number, number, number]; target: [number, number, number] } {
+    return {
+      position: [
+        Number(this.camera.position.x.toFixed(2)),
+        Number(this.camera.position.y.toFixed(2)),
+        Number(this.camera.position.z.toFixed(2)),
+      ],
+      target: [
+        Number(this.controls.target.x.toFixed(2)),
+        Number(this.controls.target.y.toFixed(2)),
+        Number(this.controls.target.z.toFixed(2)),
+      ],
+    }
+  }
+
+  setCameraView(position: [number, number, number], target: [number, number, number]): void {
+    this.stopCameraTimeline()
+    this.camera.position.set(...position)
+    this.controls.target.set(...target)
+    this.controls.update()
+  }
+
+  playCameraTimeline(keyframes: CameraKeyframe[], onDone?: () => void): boolean {
+    if (keyframes.length < 2) return false
+    const first = keyframes[0]!
+    this.camera.position.set(...first.position)
+    this.controls.target.set(...first.target)
+    this.controls.update()
+    this.timelineRunner = new CameraTimelineRunner(keyframes)
+    this.onTimelineDone = onDone
+    return true
+  }
+
+  stopCameraTimeline(): void {
+    if (!this.timelineRunner) return
+    this.timelineRunner = null
+    const cb = this.onTimelineDone
+    this.onTimelineDone = undefined
+    cb?.()
   }
 
   enterInterior(id: string): boolean {
@@ -1263,6 +1311,7 @@ export class WorldRuntime {
       this.heartTexture = null
     }
     this.endDialogue()
+    this.stopCameraTimeline()
     this.cachedInteriors.clear()
     this.activeInterior = null
     this.companionObject = null
@@ -1685,7 +1734,13 @@ export class WorldRuntime {
     if (inFarmstead && blades) blades.rotation.z += dt * 0.9
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     clouds?.forEach((cloud) => { cloud.position.x += dt * 0.8; if (cloud.position.x > 100) cloud.position.x = -100 })
-    if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
+    if (this.timelineRunner) {
+      const sample = this.timelineRunner.step(dt)
+      this.camera.position.set(...sample.position)
+      this.controls.target.set(...sample.target)
+      this.controls.update()
+      if (sample.done) this.stopCameraTimeline()
+    } else if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
       this.applyCameraPreset(Math.min(1, dt * (moving ? 9 : 5)))
     } else {
       this.targetGoal.set(this.player.position.x, this.player.position.y + 1.2, this.player.position.z)

@@ -54,6 +54,12 @@ import {
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import MiniMap from './components/MiniMap.vue'
 import { WorldAudioSystem } from './engine/systems/AudioSystem'
+import {
+  CanvasVideoRecorder,
+  downloadBlob,
+  type CameraKeyframe,
+  type VideoAspectPreset,
+} from './engine/systems/CreatorSystem'
 import { loadProject, saveProject } from './data/database'
 import {
   buildChunksFromEntities,
@@ -287,6 +293,21 @@ const playerPos = ref({ x: 0, z: 5, yaw: 0 })
 const audio = new WorldAudioSystem()
 let minimapTimer: number | undefined
 const photoMode = ref(false)
+const creatorAspect = ref<VideoAspectPreset>('free')
+const isRecording = ref(false)
+const recordSeconds = ref(0)
+const showTimelinePanel = ref(false)
+const cameraKeyframes = ref<CameraKeyframe[]>([])
+const timelinePlaying = ref(false)
+const recorder = new CanvasVideoRecorder()
+const recorderSupported = CanvasVideoRecorder.isSupported()
+let recordTimer: number | undefined
+const ASPECT_OPTIONS: Array<{ id: VideoAspectPreset; label: string }> = [
+  { id: 'free', label: 'Bebas' },
+  { id: '9:16', label: '9:16' },
+  { id: '16:9', label: '16:9' },
+  { id: '1:1', label: '1:1' },
+]
 const showEmoteBar = ref(false)
 const showPetBar = ref(false)
 const companionPet = ref<CompanionPetKind>('none')
@@ -330,7 +351,85 @@ function togglePhotoMode(): void {
     showEmoteBar.value = false
     showPetBar.value = false
     closeDialogue()
+  } else {
+    void stopVideoRecording()
+    stopCameraTimeline()
+    showTimelinePanel.value = false
   }
+}
+
+function addCameraKeyframe(): void {
+  if (!world) return
+  const view = world.getCameraView()
+  const idx = cameraKeyframes.value.length + 1
+  cameraKeyframes.value.push({
+    id: `kf_${Date.now().toString(36)}_${idx}`,
+    label: `Shot ${idx}`,
+    position: view.position,
+    target: view.target,
+    duration: 2.5,
+  })
+  showTimelinePanel.value = true
+}
+
+function jumpToKeyframe(kf: CameraKeyframe): void {
+  world?.setCameraView(kf.position, kf.target)
+}
+
+function removeKeyframe(id: string): void {
+  cameraKeyframes.value = cameraKeyframes.value.filter((item) => item.id !== id)
+}
+
+function playCameraTimeline(): void {
+  if (!world || cameraKeyframes.value.length < 2) return
+  timelinePlaying.value = true
+  const ok = world.playCameraTimeline(cameraKeyframes.value, () => {
+    timelinePlaying.value = false
+  })
+  if (!ok) timelinePlaying.value = false
+}
+
+function stopCameraTimeline(): void {
+  world?.stopCameraTimeline()
+  timelinePlaying.value = false
+}
+
+async function toggleVideoRecording(): Promise<void> {
+  if (isRecording.value) {
+    await stopVideoRecording()
+    return
+  }
+  if (!world || !recorderSupported) return
+  const started = recorder.start(world.getCanvas(), 30)
+  if (!started) return
+  isRecording.value = true
+  recordSeconds.value = 0
+  recordTimer = window.setInterval(() => {
+    recordSeconds.value = recorder.elapsedSeconds
+  }, 500)
+}
+
+async function stopVideoRecording(): Promise<void> {
+  if (recordTimer !== undefined) {
+    window.clearInterval(recordTimer)
+    recordTimer = undefined
+  }
+  if (!recorder.isRecording) {
+    isRecording.value = false
+    return
+  }
+  const blob = await recorder.stop()
+  isRecording.value = false
+  recordSeconds.value = 0
+  if (blob) {
+    downloadBlob(blob, `dunia3d-${Date.now()}.webm`)
+  }
+}
+
+function formatRecTime(sec: number): string {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0')
+  const s = String(sec % 60).padStart(2, '0')
+  return `${m}:${s}`
 }
 
 function takeScreenshot(): void {
@@ -454,6 +553,8 @@ onBeforeUnmount(() => {
   if (minimapTimer !== undefined) window.clearInterval(minimapTimer)
   if (petToastTimer !== undefined) window.clearTimeout(petToastTimer)
   if (dialogueCloseTimer !== undefined) window.clearTimeout(dialogueCloseTimer)
+  void stopVideoRecording()
+  stopCameraTimeline()
   audio.dispose()
   world?.dispose()
 })
@@ -1091,9 +1192,53 @@ async function save(): Promise<void> {
             :active-zone-id="activeZoneId"
             @select-zone="travel"
           />
-          <div v-if="photoMode" class="photo-mode-bar">
-            <button class="photo-bar-btn inline-icon-text" title="Simpan tangkapan layar PNG" @click="takeScreenshot"><Camera :size="16" /> Simpan Foto</button>
-            <button class="photo-bar-btn exit inline-icon-text" @click="togglePhotoMode"><X :size="16" /> Keluar Mode Foto</button>
+          <div v-if="photoMode && creatorAspect !== 'free'" class="aspect-frame-overlay" aria-hidden="true">
+            <div class="aspect-frame-box" :class="`ratio-${creatorAspect.replace(':', 'x')}`"></div>
+          </div>
+          <div v-if="photoMode" class="creator-hud">
+            <div v-if="showTimelinePanel" class="timeline-strip">
+              <button class="tl-btn add" @click="addCameraKeyframe">＋ Shot</button>
+              <span v-if="cameraKeyframes.length === 0" class="tl-empty">Putar kamera lalu klik “＋ Shot”</span>
+              <div v-for="kf in cameraKeyframes" :key="kf.id" class="tl-chip">
+                <button class="tl-jump" title="Lihat sudut ini" @click="jumpToKeyframe(kf)">{{ kf.label }}</button>
+                <button class="tl-del" title="Hapus shot" @click="removeKeyframe(kf.id)"><X :size="11" /></button>
+              </div>
+              <button
+                v-if="cameraKeyframes.length >= 2 && !timelinePlaying"
+                class="tl-btn play"
+                @click="playCameraTimeline"
+              >▶ Putar</button>
+              <button v-if="timelinePlaying" class="tl-btn stop" @click="stopCameraTimeline">■ Stop</button>
+            </div>
+            <div class="photo-mode-bar">
+              <div class="ratio-switch" role="group" aria-label="Rasio bingkai video">
+                <button
+                  v-for="opt in ASPECT_OPTIONS"
+                  :key="opt.id"
+                  class="ratio-btn"
+                  :class="{ active: creatorAspect === opt.id }"
+                  @click="creatorAspect = opt.id"
+                >{{ opt.label }}</button>
+              </div>
+              <button class="photo-bar-btn inline-icon-text" title="Simpan tangkapan layar PNG" @click="takeScreenshot"><Camera :size="16" /> Foto</button>
+              <button
+                v-if="recorderSupported"
+                class="photo-bar-btn inline-icon-text"
+                :class="{ recording: isRecording }"
+                :title="isRecording ? 'Hentikan rekaman WebM' : 'Rekam video WebM'"
+                @click="toggleVideoRecording"
+              >
+                <i class="rec-dot"></i>
+                {{ isRecording ? `Stop ${formatRecTime(recordSeconds)}` : 'Rekam' }}
+              </button>
+              <button
+                class="photo-bar-btn inline-icon-text"
+                :class="{ active: showTimelinePanel }"
+                title="Timeline kamera sinematik"
+                @click="showTimelinePanel = !showTimelinePanel"
+              ><Video :size="15" /> Shot ({{ cameraKeyframes.length }})</button>
+              <button class="photo-bar-btn exit inline-icon-text" @click="togglePhotoMode"><X :size="16" /> Keluar</button>
+            </div>
           </div>
           <div v-if="mode === 'explore' && !photoMode" class="emote-dock">
             <div v-if="showPetBar" class="emote-popover pet-popover">

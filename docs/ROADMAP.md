@@ -59,8 +59,9 @@
 - [ ] Generasi scene/konten sosial yang dapat diulang dengan seed
 
 ## Tahap 5 — Kreator dan distribusi
-- [ ] Kamera sinematik dan preset rasio video (termasuk template 9:16 YT Shorts, panel pose/ekspresi, VFX ringan & subtitle sesuai arah referensi Roblox-LEGO)
-- [ ] Rekam/ekspor, teks, audio, dan timeline
+- [x] Kamera sinematik (keyframe timeline ease-in-out) dan preset rasio video (`Bebas`, `9:16`, `16:9`, `1:1`) di Mode Foto/Kreator
+- [x] Rekam/ekspor video WebM ringan (`canvas.captureStream()` + `MediaRecorder`)
+- [ ] Teks/subtitle, track audio ekspor, dan penyimpanan timeline kamera ke proyek
 - [x] Fondasi Tauri 2 dan workflow rilis otomatis GitHub Actions untuk Linux, Windows, macOS, dan Android (rilis saat tag `v*`)
 - [x] Menu samping dapat ditampilkan/disembunyikan pada viewport kecil agar area dunia tetap leluasa
 - [ ] Uji artefak pada target desktop/mobile; signing Android dan notarization macOS untuk distribusi publik
