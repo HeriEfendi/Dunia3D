@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { WorldEntity, WorldLocation, WorldProject } from '../domain/project'
 import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { applyNightEmissives, updateDayNight, type DayNightState } from './systems/DayNightCycle'
-import { AtmosphereSystem, type WeatherKind } from './systems/AtmosphereSystem'
+import { AtmosphereSystem, type WeatherKind, type WeatherPhase } from './systems/AtmosphereSystem'
 import { resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
@@ -830,12 +830,26 @@ export class WorldRuntime {
     applyNightEmissives(this.scene, isNight)
   }
 
+  private readonly dayCloudColor = new THREE.Color(0xf5f9fc)
+  private readonly overcastCloudColor = new THREE.Color(0x64748b)
+  private readonly daySkyTop = new THREE.Color(0x6baee0)
+  private readonly daySkyMid = new THREE.Color(0xa2d0ee)
+  private readonly daySkyHorizon = new THREE.Color(0xd6eaf5)
+  private readonly overcastSkyTop = new THREE.Color(0x4f6278)
+  private readonly overcastSkyMid = new THREE.Color(0x708398)
+  private readonly overcastSkyHorizon = new THREE.Color(0x9fb0c0)
+  private readonly tmpColor = new THREE.Color()
+
   setWeather(weather: WeatherKind): void {
     this.atmosphere.setWeather(weather)
   }
 
   getWeather(): WeatherKind {
     return this.atmosphere.getWeather()
+  }
+
+  setWeatherPhaseCallback(cb: (phase: WeatherPhase) => void): void {
+    this.atmosphere.setPhaseChangeCallback(cb)
   }
 
   get timeOfDay(): number { return this.currentTime }
@@ -1743,6 +1757,32 @@ export class WorldRuntime {
     const isNightNow = Boolean(this.scene.userData.isNight)
     this.vehicleHeadlight.intensity = isNightNow && this.mountedAnimal?.isVehicle ? 2.6 : 0
     this.atmosphere.update(dt, elapsed, this.player.position, moving, isNightNow, Boolean(this.activeInterior))
+    // Blend thick dark clouds and dimmed sun during daytime overcast/rain
+    const cover = isNightNow ? 0 : this.atmosphere.getCloudCover()
+    const cloudMat = this.scene.userData.cloudMaterial as THREE.MeshBasicMaterial | undefined
+    if (cloudMat && !isNightNow) {
+      cloudMat.color.copy(this.dayCloudColor).lerp(this.overcastCloudColor, cover)
+      cloudMat.opacity = 0.88 + cover * 0.1
+    }
+    const cloudScale = 1 + cover * 0.65
+    clouds?.forEach((cloud) => {
+      cloud.scale.set(cloudScale, 1 + cover * 0.45, cloudScale)
+    })
+    const dayNightState = this.scene.userData.dayNight as DayNightState | undefined
+    if (dayNightState && !isNightNow) {
+      dayNightState.sun.intensity = 1.15 * (1 - cover * 0.72)
+      dayNightState.hemisphere.intensity = 1.35 * (1 - cover * 0.32)
+      if (dayNightState.fill) dayNightState.fill.intensity = 0.72 * (1 - cover * 0.2)
+      this.renderer.toneMappingExposure = 0.96 - cover * 0.12
+      if (dayNightState.skyUniforms) {
+        dayNightState.skyUniforms.uTop.value.copy(this.daySkyTop).lerp(this.overcastSkyTop, cover)
+        dayNightState.skyUniforms.uMid.value.copy(this.daySkyMid).lerp(this.overcastSkyMid, cover)
+        dayNightState.skyUniforms.uHorizon.value.copy(this.daySkyHorizon).lerp(this.overcastSkyHorizon, cover)
+        this.tmpColor.copy(dayNightState.skyUniforms.uHorizon.value)
+        this.scene.background = this.tmpColor
+        if (this.scene.fog) this.scene.fog.color.copy(this.tmpColor)
+      }
+    }
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     clouds?.forEach((cloud) => { cloud.position.x += dt * 0.8; if (cloud.position.x > 100) cloud.position.x = -100 })
     if (this.timelineRunner) {

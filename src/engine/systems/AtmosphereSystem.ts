@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 
-export type WeatherKind = 'clear' | 'rain'
+export type WeatherKind = 'auto' | 'clear' | 'rain'
+export type WeatherPhase = 'clear' | 'overcast' | 'rain'
 
 interface DustParticle {
   mesh: THREE.Mesh
@@ -11,15 +12,23 @@ interface DustParticle {
   vz: number
 }
 
+function randomBetween(min: number, max: number): number {
+  return min + Math.random() * (max - min)
+}
+
 /**
  * Lightweight procedural atmosphere effects:
- * - Night fireflies drifting gently around the player
- * - Soft footstep dust puffs when walking/running outdoors
- * - Optional rain streaks around the camera/player
+ * - Random daytime weather cycle: clear -> overcast (thick dark clouds dim the sun) -> rain -> clear
+ * - Night always stays clear with drifting golden fireflies
+ * - Soft footstep dust puffs when moving outdoors on dry ground
  */
 export class AtmosphereSystem {
   readonly group = new THREE.Group()
-  private weather: WeatherKind = 'clear'
+  private mode: WeatherKind = 'auto'
+  private phase: WeatherPhase = 'clear'
+  private phaseTimer = randomBetween(32, 65)
+  private cloudCover = 0
+  private onPhaseChange?: (phase: WeatherPhase) => void
   private fireflies: THREE.Points
   private fireflyBase: Float32Array
   private rainLines: THREE.LineSegments
@@ -87,7 +96,7 @@ export class AtmosphereSystem {
     const rainMat = new THREE.LineBasicMaterial({
       color: 0xcbe8ff,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.48,
       depthWrite: false,
     })
     this.rainLines = new THREE.LineSegments(rainGeo, rainMat)
@@ -98,13 +107,46 @@ export class AtmosphereSystem {
     this.scene.add(this.group)
   }
 
+  setPhaseChangeCallback(cb: (phase: WeatherPhase) => void): void {
+    this.onPhaseChange = cb
+  }
+
   setWeather(weather: WeatherKind): void {
-    this.weather = weather
-    this.rainLines.visible = weather === 'rain'
+    this.mode = weather
+    if (weather === 'clear') {
+      this.setPhase('clear')
+      this.phaseTimer = randomBetween(35, 70)
+    } else if (weather === 'rain') {
+      // Go through overcast first so clouds thicken & dim sun before rain falls
+      if (this.cloudCover < 0.85) {
+        this.setPhase('overcast')
+        this.phaseTimer = 10
+      } else {
+        this.setPhase('rain')
+        this.phaseTimer = randomBetween(25, 45)
+      }
+    } else {
+      // 'auto': stay in current phase and continue random cycle
+      if (this.phase === 'clear') this.phaseTimer = randomBetween(32, 65)
+    }
   }
 
   getWeather(): WeatherKind {
-    return this.weather
+    return this.mode
+  }
+
+  getPhase(): WeatherPhase {
+    return this.phase
+  }
+
+  getCloudCover(): number {
+    return this.cloudCover
+  }
+
+  private setPhase(next: WeatherPhase): void {
+    if (this.phase === next) return
+    this.phase = next
+    this.onPhaseChange?.(next)
   }
 
   update(
@@ -115,6 +157,43 @@ export class AtmosphereSystem {
     isNight: boolean,
     isIndoor: boolean,
   ): void {
+    // Daytime-only random weather state machine: clear -> overcast -> rain -> clear
+    if (isNight) {
+      if (this.phase !== 'clear') this.setPhase('clear')
+      this.cloudCover = Math.max(0, this.cloudCover - dt * 0.25)
+    } else if (this.mode === 'clear') {
+      if (this.phase !== 'clear') this.setPhase('clear')
+      this.cloudCover = Math.max(0, this.cloudCover - dt * 0.14)
+    } else if (this.mode === 'rain') {
+      if (this.phase === 'clear') this.setPhase('overcast')
+      this.cloudCover = Math.min(1, this.cloudCover + dt * 0.14)
+      if (this.phase === 'overcast' && this.cloudCover >= 0.96) {
+        this.setPhase('rain')
+      }
+    } else {
+      // Auto random cycle during daytime
+      this.phaseTimer -= dt
+      if (this.phase === 'clear') {
+        this.cloudCover = Math.max(0, this.cloudCover - dt * 0.12)
+        if (this.phaseTimer <= 0) {
+          this.setPhase('overcast')
+          this.phaseTimer = randomBetween(10, 14)
+        }
+      } else if (this.phase === 'overcast') {
+        this.cloudCover = Math.min(1, this.cloudCover + dt * 0.1)
+        if (this.phaseTimer <= 0 && this.cloudCover >= 0.92) {
+          this.setPhase('rain')
+          this.phaseTimer = randomBetween(24, 42)
+        }
+      } else if (this.phase === 'rain') {
+        this.cloudCover = Math.min(1, this.cloudCover + dt * 0.2)
+        if (this.phaseTimer <= 0) {
+          this.setPhase('clear')
+          this.phaseTimer = randomBetween(40, 80)
+        }
+      }
+    }
+
     // Fireflies: soft warm float at night outdoors
     this.fireflies.visible = isNight && !isIndoor
     if (this.fireflies.visible) {
@@ -133,8 +212,8 @@ export class AtmosphereSystem {
       ffMat.opacity = 0.62 + Math.sin(elapsed * 3.1) * 0.24
     }
 
-    // Rain streaks: follow player horizontally and loop vertically
-    this.rainLines.visible = this.weather === 'rain' && !isIndoor
+    // Rain streaks: only when phase === 'rain' and outdoors during daytime
+    this.rainLines.visible = this.phase === 'rain' && !isNight && !isIndoor
     if (this.rainLines.visible) {
       this.rainLines.position.set(playerPos.x, 0, playerPos.z)
       const attr = this.rainLines.geometry.attributes.position as THREE.BufferAttribute
@@ -149,9 +228,9 @@ export class AtmosphereSystem {
       attr.needsUpdate = true
     }
 
-    // Footstep dust puffs when moving outdoors
+    // Footstep dust puffs when moving outdoors on dry ground
     this.dustCooldown = Math.max(0, this.dustCooldown - dt)
-    if (isMoving && !isIndoor && this.weather === 'clear' && this.dustCooldown <= 0) {
+    if (isMoving && !isIndoor && this.phase === 'clear' && this.dustCooldown <= 0) {
       this.dustCooldown = 0.22
       this.spawnDust(playerPos.x, playerPos.z)
     }

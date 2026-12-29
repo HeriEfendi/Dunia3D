@@ -55,7 +55,7 @@ import {
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import MiniMap from './components/MiniMap.vue'
 import { WorldAudioSystem } from './engine/systems/AudioSystem'
-import type { WeatherKind } from './engine/systems/AtmosphereSystem'
+import type { WeatherKind, WeatherPhase } from './engine/systems/AtmosphereSystem'
 import {
   buildActivityItems,
   loadActivityProgress,
@@ -182,13 +182,20 @@ const chunkStats = ref<ChunkStreamStats | null>(null)
 const activeZoneId = ref<WorldZoneId>('farmstead')
 const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city'])
 const worldTime = ref(15)
-const weather = ref<WeatherKind>('clear')
+const weather = ref<WeatherKind>('auto')
+const weatherPhase = ref<WeatherPhase>('clear')
 const showActivities = ref(false)
 const activityProgress = ref<Record<ActivityId, number>>(loadActivityProgress())
 const activityItems = computed(() => buildActivityItems(activityProgress.value))
 const activityDoneCount = computed(() => activityItems.value.filter((item) => item.done).length)
 const activityToast = ref<string | null>(null)
 let activityToastTimer: number | undefined
+
+const weatherLabel = computed(() => {
+  if (weatherPhase.value === 'overcast') return 'Mendung'
+  if (weatherPhase.value === 'rain') return 'Hujan'
+  return weather.value === 'auto' ? 'Auto' : 'Cerah'
+})
 
 function bumpActivity(id: ActivityId): void {
   const item = activityItems.value.find((a) => a.id === id)
@@ -204,8 +211,9 @@ function bumpActivity(id: ActivityId): void {
 }
 
 function toggleWeather(): void {
-  weather.value = weather.value === 'clear' ? 'rain' : 'clear'
-  world?.setWeather(weather.value)
+  const next: WeatherKind = weather.value === 'auto' ? 'rain' : weather.value === 'rain' ? 'clear' : 'auto'
+  weather.value = next
+  world?.setWeather(next)
 }
 const characterList = ref<CharacterRosterEntry[]>(getAllCharacters())
 const activeCharacter = ref('farmer')
@@ -560,6 +568,7 @@ function mountWorld(): void {
     if (mountedNewVehicle) bumpActivity('drive_vehicle')
   })
   world.setTime(worldTime.value)
+  world.setWeatherPhaseCallback((phase) => { weatherPhase.value = phase })
   world.setWeather(weather.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
@@ -1369,7 +1378,7 @@ async function save(): Promise<void> {
               </div>
             </div>
           </div>
-          <div class="time-controls"><span class="time-label">{{ worldTime < 6 || worldTime >= 18.5 ? 'Malam' : 'Siang' }}</span><div class="time-presets"><button :class="{ active: worldTime >= 6 && worldTime < 18.5 }" title="Siang" @click="setWorldTime(12)"><Sun :size="14" /> <span>Siang</span></button><button :class="{ active: worldTime < 6 || worldTime >= 18.5 }" title="Malam" @click="setWorldTime(21.5)"><Moon :size="14" /> <span>Malam</span></button><button :class="{ active: weather === 'rain' }" :title="weather === 'rain' ? 'Cuaca: Hujan (klik untuk Cerah)' : 'Cuaca: Cerah (klik untuk Hujan)'" @click="toggleWeather"><CloudRain :size="14" /> <span>{{ weather === 'rain' ? 'Hujan' : 'Cerah' }}</span></button></div></div>
+          <div class="time-controls"><div class="time-presets"><button :class="{ active: worldTime >= 6 && worldTime < 18.5 }" title="Mode Siang" @click="setWorldTime(12)"><Sun :size="14" /> <span>Siang</span></button><button :class="{ active: worldTime < 6 || worldTime >= 18.5 }" title="Mode Malam" @click="setWorldTime(21.5)"><Moon :size="14" /> <span>Malam</span></button><button v-if="worldTime >= 6 && worldTime < 18.5" :class="{ active: weatherPhase === 'rain' || weatherPhase === 'overcast' }" :title="`Cuaca: ${weatherLabel} (klik: Auto / Hujan / Cerah)`" @click="toggleWeather"><CloudRain :size="14" /> <span>{{ weatherLabel }}</span></button></div></div>
           <div class="viewport-bottom">
             <div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div>
           </div>

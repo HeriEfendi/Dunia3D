@@ -345,7 +345,16 @@
 
 /* ---------------- Compact Bottom Dock ---------------- */
 .app-shell[data-ui='compact'] .time-controls {
-  display: none;
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: auto;
+  width: auto;
+  z-index: 18;
+  padding: 5px 6px;
+  border-radius: 999px;
+  background: rgba(16, 23, 33, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
 }
 
 .app-shell[data-ui='compact'] .viewport-bottom {

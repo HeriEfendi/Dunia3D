@@ -990,16 +990,16 @@ body {
 
 .time-controls {
   position: absolute;
-  z-index: 3;
+  z-index: 15;
   right: 14px;
   bottom: 58px;
-  width: 256px;
-  padding: 8px 11px;
+  width: auto;
+  padding: 6px 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   border: 1px solid var(--border-soft);
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--glass);
   backdrop-filter: blur(12px);
   color: var(--text);
