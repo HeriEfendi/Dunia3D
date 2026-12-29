@@ -223,6 +223,18 @@ export interface QuadrupedAnimConfig {
   earTwitchAmp?: number
   earTwitchSpeed?: number
   bounceAmp?: number
+  sleepDrop?: number
+}
+
+const DEFAULT_SLEEP_DROP: Record<'cow' | 'sheep' | 'horse' | 'goat' | 'dog' | 'cat' | 'buffalo' | 'rabbit', number> = {
+  horse: 0.77,
+  cow: 0.56,
+  buffalo: 0.52,
+  goat: 0.42,
+  sheep: 0.35,
+  dog: 0.37,
+  cat: 0.20,
+  rabbit: 0.11,
 }
 
 export function makeQuadrupedAnimation(
@@ -247,6 +259,8 @@ export function makeQuadrupedAnimation(
   const earTwitchAmp = config.earTwitchAmp ?? 0.08
   const earTwitchSpeed = config.earTwitchSpeed ?? 3.1
   const bounceAmp = config.bounceAmp ?? 0.032
+  const sleepDrop = config.sleepDrop ?? DEFAULT_SLEEP_DROP[species]
+  const bodyGroup = torsoPivot.parent
 
   let time = seed * 0.91
   let walkPhase = 0
@@ -303,13 +317,15 @@ export function makeQuadrupedAnimation(
         }
       }
 
-      // Lively torso bounce while awake + gentle lower & slow breathing while asleep
+      // Lower the ENTIRE body group (torso + legs together) so folded legs & belly rest cleanly on y = 0.
       const awakeBreathe = Math.sin(time * 2.1) * 0.012
       const bounce = Math.abs(Math.sin(walkPhase)) * bounceAmp * walkBlend
-      const dropY = baseTorsoY * 0.44 * bodyDrop
-      torsoPivot.position.y = baseTorsoY - dropY + (bounce + awakeBreathe * (1 - walkBlend)) * (1 - bodyDrop) + sleepBreathe
-      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.022 * walkBlend * (1 - bodyDrop) + 0.075 * bodyDrop
-      torsoPivot.rotation.x = -0.05 * Math.sin(sleepBlend * Math.PI) // subtle forward dip while kneeling down
+      if (bodyGroup) {
+        bodyGroup.position.y = -sleepDrop * bodyDrop * bodyGroup.scale.y
+      }
+      torsoPivot.position.y = baseTorsoY + (bounce + awakeBreathe * (1 - walkBlend)) * (1 - bodyDrop) + sleepBreathe
+      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.022 * walkBlend * (1 - bodyDrop) + 0.065 * bodyDrop
+      torsoPivot.rotation.x = -0.04 * Math.sin(sleepBlend * Math.PI) // subtle forward dip while kneeling down
 
       // Head dip when grazing + sleepy nod & cozy tilt when resting
       const headDip = grazeAngle + Math.sin(time * 5.2) * 0.07
