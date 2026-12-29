@@ -261,6 +261,21 @@ export class WorldRuntime {
     colliderRadius: number
     sideDist: number
   } | null = null
+  private furnitureTransition: {
+    phase: 'entering' | 'exiting'
+    kind: 'seat' | 'bed'
+    elapsed: number
+    duration: number
+    startPos: THREE.Vector3
+    endPos: THREE.Vector3
+    startYaw: number
+    endYaw: number
+    startFarmerRotX: number
+    endFarmerRotX: number
+    startFarmerY: number
+    endFarmerY: number
+    arcHeight: number
+  } | null = null
   private atmosphere: AtmosphereSystem
   private graphicsQuality: GraphicsQuality = 'medium'
   private readonly vehicleHeadlight = new THREE.PointLight(0xfff3b0, 0, 18, 1.6)
@@ -1257,43 +1272,89 @@ export class WorldRuntime {
   }
 
   useNearbyFurniture(): boolean {
-    if (!this.activeInterior || this.playerPosture !== 'standing' || !this.nearbyFurniture) return false
+    if (!this.activeInterior || this.playerPosture !== 'standing' || !this.nearbyFurniture || this.furnitureTransition) return false
     const spot = this.nearbyFurniture
     this.savedStandingPos.copy(this.player.position)
     this.postureSpot = spot
     this.movePath = []
     const farmer = this.getPlayerModel()
+
     if (spot.kind === 'seat') {
       this.playerPosture = 'sitting'
-      this.player.position.set(spot.x, spot.y, spot.z)
-      this.player.rotation.set(0, spot.rotY, 0)
-      if (farmer) {
-        farmer.rotation.set(0, 0, 0)
-        // Bend hips forward/legs forward slightly for seated cartoon look
-        const anim = farmer.userData.animation as { legs?: Array<{ pivot: THREE.Group; knee?: THREE.Group }> } | undefined
-        anim?.legs?.forEach(({ pivot, knee }) => {
-          pivot.rotation.x = -Math.PI * 0.45
-          if (knee) knee.rotation.x = Math.PI * 0.45
-        })
+      // Offset forward slightly so legs hang off the front edge, and lower Y so hips rest ON the cushion (not feet).
+      const seatX = spot.x + Math.sin(spot.rotY) * 0.14
+      const seatZ = spot.z + Math.cos(spot.rotY) * 0.14
+      const seatY = spot.y - 0.56
+      this.furnitureTransition = {
+        phase: 'entering',
+        kind: 'seat',
+        elapsed: 0,
+        duration: 0.42,
+        startPos: this.player.position.clone(),
+        endPos: new THREE.Vector3(seatX, seatY, seatZ),
+        startYaw: this.player.rotation.y,
+        endYaw: spot.rotY,
+        startFarmerRotX: farmer?.rotation.x ?? 0,
+        endFarmerRotX: 0,
+        startFarmerY: farmer?.position.y ?? 0,
+        endFarmerY: 0,
+        arcHeight: 0.18,
       }
       ;(farmer?.userData.playAction as ((p: string) => boolean) | undefined)?.('idle')
     } else {
       this.playerPosture = 'sleeping'
-      this.player.position.set(spot.x, spot.y, spot.z)
-      this.player.rotation.set(0, spot.rotY + Math.PI * 0.5, 0)
-      if (farmer) {
-        // Lie horizontally along the bed mattress
-        farmer.rotation.set(-Math.PI * 0.5, 0, 0)
-        farmer.position.y = 0.08
-        ;(farmer.userData.face as { setExpression?: (e: string) => void } | undefined)?.setExpression?.('sleepy')
+      // Bed runs along local +X (headboard at -1.10, pillow at -0.70, blanket foot at +1.00).
+      // Rotate player so head faces pillow (-X) and shift feet toward +X so head rests RIGHT on the pillow!
+      const footOffset = 0.88
+      const bedX = spot.x + Math.cos(spot.rotY) * footOffset
+      const bedZ = spot.z - Math.sin(spot.rotY) * footOffset
+      const bedY = spot.y + 0.04
+      this.furnitureTransition = {
+        phase: 'entering',
+        kind: 'bed',
+        elapsed: 0,
+        duration: 0.48,
+        startPos: this.player.position.clone(),
+        endPos: new THREE.Vector3(bedX, bedY, bedZ),
+        startYaw: this.player.rotation.y,
+        endYaw: spot.rotY + Math.PI * 0.5,
+        startFarmerRotX: farmer?.rotation.x ?? 0,
+        endFarmerRotX: -Math.PI * 0.5,
+        startFarmerY: farmer?.position.y ?? 0,
+        endFarmerY: 0,
+        arcHeight: 0.34,
       }
+      ;(farmer?.userData.face as { setExpression?: (e: string) => void } | undefined)?.setExpression?.('sleepy')
     }
     this.emitFurnitureState()
     return true
   }
 
   standUp(): boolean {
-    if (this.playerPosture === 'standing') return false
+    if (this.playerPosture === 'standing' || this.furnitureTransition?.phase === 'exiting') return false
+    const farmer = this.getPlayerModel()
+    const kind: 'seat' | 'bed' = this.playerPosture === 'sleeping' ? 'bed' : 'seat'
+    this.furnitureTransition = {
+      phase: 'exiting',
+      kind,
+      elapsed: 0,
+      duration: 0.38,
+      startPos: this.player.position.clone(),
+      endPos: new THREE.Vector3(this.savedStandingPos.x, 0, this.savedStandingPos.z),
+      startYaw: this.player.rotation.y,
+      endYaw: this.player.rotation.y,
+      startFarmerRotX: farmer?.rotation.x ?? 0,
+      endFarmerRotX: 0,
+      startFarmerY: farmer?.position.y ?? 0,
+      endFarmerY: 0,
+      arcHeight: kind === 'bed' ? 0.28 : 0.16,
+    }
+    return true
+  }
+
+  private finishStandUp(): void {
+    const tr = this.furnitureTransition
+    this.furnitureTransition = null
     const farmer = this.getPlayerModel()
     if (farmer) {
       farmer.rotation.set(0, 0, 0)
@@ -1305,7 +1366,7 @@ export class WorldRuntime {
       })
       ;(farmer.userData.face as { setExpression?: (e: string) => void } | undefined)?.setExpression?.('happy')
     }
-    this.player.position.set(this.savedStandingPos.x, 0, this.savedStandingPos.z)
+    if (tr) this.player.position.copy(tr.endPos)
     if (this.activeInterior) {
       resolveWorldCollision(this.player.position, 0.45, this.activeInterior.obstacles)
     }
@@ -1313,7 +1374,6 @@ export class WorldRuntime {
     this.playerPosture = 'standing'
     this.postureSpot = null
     this.emitFurnitureState()
-    return true
   }
 
   getCameraPreset(): CameraPreset {
@@ -1550,7 +1610,44 @@ export class WorldRuntime {
         ? (this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' || this.mountedAnimal.species === 'horse' ? 7.2 : 5.2)
         : 14.0
       this.player.rotation.y += yawDiff * Math.min(1, dt * turnRate)
-      if (this.mountedAnimal && this.mountTransition) {
+      if (this.furnitureTransition) {
+      const tr = this.furnitureTransition
+      tr.elapsed = Math.min(tr.duration, tr.elapsed + dt)
+      const t = tr.elapsed / tr.duration
+      const ease = 1 - Math.pow(1 - t, 3)
+      const arc = Math.sin(t * Math.PI) * tr.arcHeight
+      this.player.position.lerpVectors(tr.startPos, tr.endPos, ease)
+      this.player.position.y = THREE.MathUtils.lerp(tr.startPos.y, tr.endPos.y, ease) + arc
+      let yawDiff = tr.endYaw - tr.startYaw
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2
+      this.player.rotation.y = tr.startYaw + yawDiff * ease
+
+      const farmer = this.getPlayerModel()
+      if (farmer) {
+        farmer.rotation.x = THREE.MathUtils.lerp(tr.startFarmerRotX, tr.endFarmerRotX, ease)
+        farmer.position.y = THREE.MathUtils.lerp(tr.startFarmerY, tr.endFarmerY, ease)
+        const rig = farmer.userData.animation as {
+          legs?: Array<{ pivot: THREE.Group; knee?: THREE.Group }>
+        } | undefined
+        if (tr.kind === 'seat') {
+          const blend = tr.phase === 'entering' ? ease : 1 - ease
+          rig?.legs?.forEach(({ pivot, knee }) => {
+            pivot.rotation.x = -Math.PI * 0.48 * blend
+            if (knee) knee.rotation.x = Math.PI * 0.48 * blend
+          })
+        }
+      }
+
+      if (t >= 1) {
+        if (tr.phase === 'entering') {
+          this.furnitureTransition = null
+          this.oldPlayerPosition.copy(this.player.position)
+        } else {
+          this.finishStandUp()
+        }
+      }
+    } else if (this.mountedAnimal && this.mountTransition) {
       const tr = this.mountTransition
       const m = this.mountedAnimal
       tr.elapsed = Math.min(tr.duration, tr.elapsed + dt)
@@ -1611,7 +1708,44 @@ export class WorldRuntime {
     this.player.position.x = THREE.MathUtils.clamp(this.player.position.x, -290, 290)
     this.player.position.z = THREE.MathUtils.clamp(this.player.position.z, -290, 290)
     // Sync mounted animal/vehicle position, wheels & animation with player
-    if (this.mountedAnimal && this.mountTransition) {
+    if (this.furnitureTransition) {
+      const tr = this.furnitureTransition
+      tr.elapsed = Math.min(tr.duration, tr.elapsed + dt)
+      const t = tr.elapsed / tr.duration
+      const ease = 1 - Math.pow(1 - t, 3)
+      const arc = Math.sin(t * Math.PI) * tr.arcHeight
+      this.player.position.lerpVectors(tr.startPos, tr.endPos, ease)
+      this.player.position.y = THREE.MathUtils.lerp(tr.startPos.y, tr.endPos.y, ease) + arc
+      let yawDiff = tr.endYaw - tr.startYaw
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2
+      this.player.rotation.y = tr.startYaw + yawDiff * ease
+
+      const farmer = this.getPlayerModel()
+      if (farmer) {
+        farmer.rotation.x = THREE.MathUtils.lerp(tr.startFarmerRotX, tr.endFarmerRotX, ease)
+        farmer.position.y = THREE.MathUtils.lerp(tr.startFarmerY, tr.endFarmerY, ease)
+        const rig = farmer.userData.animation as {
+          legs?: Array<{ pivot: THREE.Group; knee?: THREE.Group }>
+        } | undefined
+        if (tr.kind === 'seat') {
+          const blend = tr.phase === 'entering' ? ease : 1 - ease
+          rig?.legs?.forEach(({ pivot, knee }) => {
+            pivot.rotation.x = -Math.PI * 0.48 * blend
+            if (knee) knee.rotation.x = Math.PI * 0.48 * blend
+          })
+        }
+      }
+
+      if (t >= 1) {
+        if (tr.phase === 'entering') {
+          this.furnitureTransition = null
+          this.oldPlayerPosition.copy(this.player.position)
+        } else {
+          this.finishStandUp()
+        }
+      }
+    } else if (this.mountedAnimal && this.mountTransition) {
       const tr = this.mountTransition
       const m = this.mountedAnimal
       tr.elapsed = Math.min(tr.duration, tr.elapsed + dt)
@@ -1698,8 +1832,8 @@ export class WorldRuntime {
       animator?: { hasClipDriver?: boolean }
       update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
-    if (this.mountTransition) {
-      // Pose is driven directly by the mount/dismount arc transition above.
+    if (this.mountTransition || this.furnitureTransition) {
+      // Pose is driven directly by the mount/dismount or furniture transition above.
     } else if (this.playerPosture === 'standing' && !this.mountedAnimal) {
       animation?.update?.(dt, moving, moving && (this.keys.has('shift') || this.touchSprint))
     } else if (this.mountedAnimal && farmer) {
