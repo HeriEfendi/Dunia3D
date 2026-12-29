@@ -243,9 +243,9 @@ export default defineComponent({
         input.value = ''
       }
     },
-    applyLotSize(w = this.lotWidth, d = this.lotDepth) {
-      this.lotWidth = Math.max(6, Math.min(40, Math.round(w)))
-      this.lotDepth = Math.max(6, Math.min(40, Math.round(d)))
+    applyLotSize(w?: number, d?: number) {
+      this.lotWidth = Math.max(6, Math.min(40, Math.round(w ?? this.lotWidth)))
+      this.lotDepth = Math.max(6, Math.min(40, Math.round(d ?? this.lotDepth)))
       this.runtime?.setLotSize(this.lotWidth, this.lotDepth)
       this.lotPopoverOpen = false
     },
