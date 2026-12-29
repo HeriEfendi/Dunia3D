@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { WorldEntity, WorldLocation, WorldProject } from '../domain/project'
 import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
-import { updateDayNight, type DayNightState } from './systems/DayNightCycle'
+import { applyNightEmissives, updateDayNight, type DayNightState } from './systems/DayNightCycle'
+import { AtmosphereSystem, type WeatherKind } from './systems/AtmosphereSystem'
 import { resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
@@ -189,6 +190,8 @@ export class WorldRuntime {
     label: string
     isVehicle: boolean
   } | null = null
+  private atmosphere: AtmosphereSystem
+  private readonly vehicleHeadlight = new THREE.PointLight(0xfff3b0, 0, 18, 1.6)
   private onMountStateChange?: (state: MountState) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
@@ -234,6 +237,9 @@ export class WorldRuntime {
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)
     this.scene.add(this.player)
+    this.vehicleHeadlight.position.set(0, 1.35, 2.2)
+    this.player.add(this.vehicleHeadlight)
+    this.atmosphere = new AtmosphereSystem(this.scene)
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('resize', this.onResize)
@@ -821,14 +827,15 @@ export class WorldRuntime {
     const dayNight = this.scene.userData.dayNight as DayNightState | undefined
     const cloudMaterial = this.scene.userData.cloudMaterial as THREE.MeshBasicMaterial | undefined
     if (dayNight && cloudMaterial) updateDayNight(this.scene, this.renderer, { ...dayNight, cloudMaterial }, this.currentTime)
-    // Brighten warm lantern bulbs at dusk/night across all zones
-    this.scene.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return
-      const mat = obj.material
-      if (mat instanceof THREE.MeshStandardMaterial && mat.emissive.getHex() === 0xf5b041) {
-        mat.emissiveIntensity = isNight ? 1.85 : 0.45
-      }
-    })
+    applyNightEmissives(this.scene, isNight)
+  }
+
+  setWeather(weather: WeatherKind): void {
+    this.atmosphere.setWeather(weather)
+  }
+
+  getWeather(): WeatherKind {
+    return this.atmosphere.getWeather()
   }
 
   get timeOfDay(): number { return this.currentTime }
@@ -1312,6 +1319,7 @@ export class WorldRuntime {
     }
     this.endDialogue()
     this.stopCameraTimeline()
+    this.atmosphere.dispose()
     this.cachedInteriors.clear()
     this.activeInterior = null
     this.companionObject = null
@@ -1732,6 +1740,9 @@ export class WorldRuntime {
     if (this.selectionRing.visible) this.syncSelectionRing()
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (inFarmstead && blades) blades.rotation.z += dt * 0.9
+    const isNightNow = Boolean(this.scene.userData.isNight)
+    this.vehicleHeadlight.intensity = isNightNow && this.mountedAnimal?.isVehicle ? 2.6 : 0
+    this.atmosphere.update(dt, elapsed, this.player.position, moving, isNightNow, Boolean(this.activeInterior))
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     clouds?.forEach((cloud) => { cloud.position.x += dt * 0.8; if (cloud.position.x > 100) cloud.position.x = -100 })
     if (this.timelineRunner) {

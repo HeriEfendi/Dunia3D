@@ -866,6 +866,122 @@
   50% { opacity: 0.35; }
 }
 
+.activity-widget {
+  position: absolute;
+  z-index: 16;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.activity-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 23, 33, 0.8);
+  color: #e6eef7;
+  font: 600 11px 'DM Sans', sans-serif;
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+
+.activity-toggle.active {
+  border-color: rgba(241, 196, 15, 0.65);
+  color: #fde68a;
+}
+
+.activity-popover {
+  width: 228px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(15, 22, 32, 0.9);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+}
+
+.activity-row {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.activity-row.done {
+  background: rgba(46, 204, 113, 0.14);
+}
+
+.activity-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: grid;
+  place-items: center;
+  color: #4ade80;
+}
+
+.activity-row.done .activity-check {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.2);
+}
+
+.activity-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.activity-info strong {
+  font-size: 11px;
+  color: #eef4fb;
+}
+
+.activity-row.done .activity-info strong {
+  color: #bbf7d0;
+  text-decoration: line-through;
+}
+
+.activity-info small {
+  font-size: 9.5px;
+  color: #93a7be;
+}
+
+.activity-count {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.activity-toast {
+  position: fixed;
+  z-index: 45;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.92);
+  color: #f0fdf4;
+  font: 700 12px 'DM Sans', sans-serif;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+}
+
 .photo-bar-btn {
   border: 1px solid rgba(46, 204, 113, 0.65);
   background: rgba(18, 28, 38, 0.85);

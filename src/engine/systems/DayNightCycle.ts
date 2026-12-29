@@ -72,3 +72,50 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
   }
   state.cloudMaterial.color.set(0xf5f9fc)
 }
+
+/**
+ * Automatically brightens street lamps, porch lanterns, vehicle headlights/taillights,
+ * and warms building windows when night mode is active.
+ */
+export function applyNightEmissives(scene: THREE.Scene, isNight: boolean): void {
+  const warmWindow = 0xffd27d
+  const coolWindowBuilding = 0x1e4e70
+  const coolWindowEnv = 0x2980b9
+  const visited = new Set<THREE.Material>()
+
+  scene.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+    for (const mat of mats) {
+      if (!(mat instanceof THREE.MeshStandardMaterial) || visited.has(mat)) continue
+      visited.add(mat)
+      const hex = mat.emissive.getHex()
+      if (hex === 0xf5b041 || hex === 0xffaa44) {
+        // Street lamps, interior lamps, porch lanterns
+        mat.emissiveIntensity = isNight ? 1.9 : 0.45
+      } else if (hex === 0xfde047) {
+        // Vehicle headlights
+        mat.emissiveIntensity = isNight ? 2.4 : 0.4
+      } else if (hex === 0xdc2626) {
+        // Vehicle taillights
+        mat.emissiveIntensity = isNight ? 1.9 : 0.35
+      } else if (hex === coolWindowBuilding || hex === coolWindowEnv || mat.userData?.nightWindow) {
+        if (!mat.userData?.origEmissiveHex) {
+          mat.userData = {
+            ...mat.userData,
+            nightWindow: true,
+            origEmissiveHex: hex,
+            origEmissiveIntensity: mat.emissiveIntensity,
+          }
+        }
+        if (isNight) {
+          mat.emissive.setHex(warmWindow)
+          mat.emissiveIntensity = 0.85
+        } else {
+          mat.emissive.setHex(mat.userData.origEmissiveHex as number)
+          mat.emissiveIntensity = (mat.userData.origEmissiveIntensity as number) ?? 0.25
+        }
+      }
+    }
+  })
+}

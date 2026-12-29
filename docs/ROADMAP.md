@@ -49,7 +49,7 @@
 - [x] Preset waktu 2 mode nyaman (Siang lembut tidak terlalu terik & Malam) + MiniMap 7 zona (termasuk Kota Dunia3D)
 - [x] Cleanup GPU interior cache, `floatingHearts`, & `heartTexture` di `WorldRuntime.dispose()`
 - [ ] Refactor file monolith besar (`WorldRuntime.ts`, `builders.ts`, `CharacterEditorModal.vue`, `App.vue`)
-- [ ] Efek partikel ringan (debu langkah, kunang-kunang, percikan air mancur), lampu otomatis malam, & mini aktivitas santai
+- [x] Efek partikel ringan (debu langkah, kunang-kunang malam, cuaca `Cerah`/`Hujan`), lampu otomatis malam (lampu jalan, jendela, kendaraan + headlight), & mini aktivitas santai (5 misi eksplorasi)
 - [ ] Automated test (migrasi skema, validasi JSON, `ChunkSystem`, `NavigationSystem`, `CollisionSystem`)
 - [ ] Code-splitting zona berat & pengujian performa pada perangkat target (HP Android via Tauri 2)
 

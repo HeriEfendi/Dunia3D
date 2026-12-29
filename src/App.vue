@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  CloudRain,
   Compass,
   Dog,
   DoorOpen,
@@ -54,6 +55,13 @@ import {
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import MiniMap from './components/MiniMap.vue'
 import { WorldAudioSystem } from './engine/systems/AudioSystem'
+import type { WeatherKind } from './engine/systems/AtmosphereSystem'
+import {
+  buildActivityItems,
+  loadActivityProgress,
+  saveActivityProgress,
+  type ActivityId,
+} from './worlds/activities/ActivitySystem'
 import {
   CanvasVideoRecorder,
   downloadBlob,
@@ -174,6 +182,31 @@ const chunkStats = ref<ChunkStreamStats | null>(null)
 const activeZoneId = ref<WorldZoneId>('farmstead')
 const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city'])
 const worldTime = ref(15)
+const weather = ref<WeatherKind>('clear')
+const showActivities = ref(false)
+const activityProgress = ref<Record<ActivityId, number>>(loadActivityProgress())
+const activityItems = computed(() => buildActivityItems(activityProgress.value))
+const activityDoneCount = computed(() => activityItems.value.filter((item) => item.done).length)
+const activityToast = ref<string | null>(null)
+let activityToastTimer: number | undefined
+
+function bumpActivity(id: ActivityId): void {
+  const item = activityItems.value.find((a) => a.id === id)
+  if (!item || item.done) return
+  const next = Math.min(item.target, (activityProgress.value[id] ?? 0) + 1)
+  activityProgress.value = { ...activityProgress.value, [id]: next }
+  saveActivityProgress(activityProgress.value)
+  if (next >= item.target) {
+    activityToast.value = `Selesai: ${item.label}!`
+    if (activityToastTimer) window.clearTimeout(activityToastTimer)
+    activityToastTimer = window.setTimeout(() => { activityToast.value = null }, 2800)
+  }
+}
+
+function toggleWeather(): void {
+  weather.value = weather.value === 'clear' ? 'rain' : 'clear'
+  world?.setWeather(weather.value)
+}
 const characterList = ref<CharacterRosterEntry[]>(getAllCharacters())
 const activeCharacter = ref('farmer')
 const characterLoading = ref(false)
@@ -423,6 +456,7 @@ async function stopVideoRecording(): Promise<void> {
   recordSeconds.value = 0
   if (blob) {
     downloadBlob(blob, `dunia3d-${Date.now()}.webm`)
+    bumpActivity('take_photo')
   }
 }
 
@@ -439,6 +473,7 @@ function takeScreenshot(): void {
   link.href = dataUrl
   link.download = `dunia3d-${Date.now()}.png`
   link.click()
+  bumpActivity('take_photo')
 }
 const uiMode = ref<'compact' | 'classic'>(
   typeof window !== 'undefined' && window.localStorage?.getItem('dunia3d.uiMode') === 'classic'
@@ -496,9 +531,11 @@ function mountWorld(): void {
   })
   world.setInteriorChangeCallback((state) => {
     const changed = Boolean(activeInterior.value) !== Boolean(state.active)
+    const entered = Boolean(state.active) && !activeInterior.value
     activeInterior.value = state.active
     nearbyDoor.value = state.nearby
     if (changed) audio.playDoorSound()
+    if (entered) bumpActivity('visit_interior')
     audio.setEnvironment(worldTime.value < 6 || worldTime.value >= 18.5, Boolean(state.active))
     if (state.active) closeDialogue()
   })
@@ -517,10 +554,13 @@ function mountWorld(): void {
     postureSpotLabel.value = state.spotLabel
   })
   world.setMountStateCallback((state) => {
+    const mountedNewVehicle = Boolean(state.mounted?.isVehicle) && !mountedAnimal.value?.isVehicle
     nearbyMount.value = state.nearby
     mountedAnimal.value = state.mounted
+    if (mountedNewVehicle) bumpActivity('drive_vehicle')
   })
   world.setTime(worldTime.value)
+  world.setWeather(weather.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
 }
@@ -553,6 +593,7 @@ onBeforeUnmount(() => {
   if (minimapTimer !== undefined) window.clearInterval(minimapTimer)
   if (petToastTimer !== undefined) window.clearTimeout(petToastTimer)
   if (dialogueCloseTimer !== undefined) window.clearTimeout(dialogueCloseTimer)
+  if (activityToastTimer !== undefined) window.clearTimeout(activityToastTimer)
   void stopVideoRecording()
   stopCameraTimeline()
   audio.dispose()
@@ -620,6 +661,7 @@ function triggerInteract(): void {
   if (!result) return
   if (result.kind === 'npc' && result.dialogue) {
     audio.playDialoguePop()
+    bumpActivity('greet_npc')
     if (dialogueCloseTimer) window.clearTimeout(dialogueCloseTimer)
     dialogue.value = {
       name: result.name,
@@ -628,6 +670,7 @@ function triggerInteract(): void {
     }
   } else if (result.kind === 'animal' && result.pet) {
     audio.playPetSound(nearbyInteract.value?.speciesKey)
+    bumpActivity('pet_animal')
     petToast.value = {
       emoji: result.pet.emoji,
       sound: result.pet.sound,
@@ -1308,7 +1351,25 @@ async function save(): Promise<void> {
               <small>{{ primaryTouchAction.label }}</small>
             </button>
           </div>
-          <div class="time-controls"><span class="time-label">{{ worldTime < 6 || worldTime >= 18.5 ? 'Malam' : 'Siang' }}</span><div class="time-presets"><button :class="{ active: worldTime >= 6 && worldTime < 18.5 }" title="Siang" @click="setWorldTime(12)"><Sun :size="14" /> <span>Siang</span></button><button :class="{ active: worldTime < 6 || worldTime >= 18.5 }" title="Malam" @click="setWorldTime(21.5)"><Moon :size="14" /> <span>Malam</span></button></div></div>
+          <div v-if="activityToast" class="activity-toast" role="status">
+            <Check :size="14" /> {{ activityToast }}
+          </div>
+          <div v-if="mode === 'explore' && !photoMode" class="activity-widget">
+            <button class="activity-toggle" :class="{ active: showActivities }" @click="showActivities = !showActivities">
+              <Sparkles :size="13" /> Aktivitas {{ activityDoneCount }}/{{ activityItems.length }}
+            </button>
+            <div v-if="showActivities" class="activity-popover">
+              <div v-for="item in activityItems" :key="item.id" class="activity-row" :class="{ done: item.done }">
+                <span class="activity-check"><Check v-if="item.done" :size="12" /></span>
+                <div class="activity-info">
+                  <strong>{{ item.label }}</strong>
+                  <small>{{ item.hint }}</small>
+                </div>
+                <span class="activity-count">{{ item.progress }}/{{ item.target }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="time-controls"><span class="time-label">{{ worldTime < 6 || worldTime >= 18.5 ? 'Malam' : 'Siang' }}</span><div class="time-presets"><button :class="{ active: worldTime >= 6 && worldTime < 18.5 }" title="Siang" @click="setWorldTime(12)"><Sun :size="14" /> <span>Siang</span></button><button :class="{ active: worldTime < 6 || worldTime >= 18.5 }" title="Malam" @click="setWorldTime(21.5)"><Moon :size="14" /> <span>Malam</span></button><button :class="{ active: weather === 'rain' }" :title="weather === 'rain' ? 'Cuaca: Hujan (klik untuk Cerah)' : 'Cuaca: Cerah (klik untuk Hujan)'" @click="toggleWeather"><CloudRain :size="14" /> <span>{{ weather === 'rain' ? 'Hujan' : 'Cerah' }}</span></button></div></div>
           <div class="viewport-bottom">
             <div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div>
           </div>
