@@ -3,6 +3,7 @@ import { defineComponent, type PropType } from 'vue'
 import {
   Hammer,
   HelpCircle,
+  Home,
   Lock,
   Play,
   Settings,
@@ -38,6 +39,7 @@ export default defineComponent({
   components: {
     Play,
     Hammer,
+    Home,
     User,
     Users,
     Trophy,
@@ -77,6 +79,7 @@ export default defineComponent({
   emits: [
     'play',
     'build',
+    'house-builder',
     'open-characters',
     'set-quality',
     'toggle-audio',
@@ -160,6 +163,11 @@ export default defineComponent({
           <span class="home-btn-sheen" aria-hidden="true"></span>
           <Play :size="18" fill="currentColor" />
           <span>{{ hasSavedProject ? 'Lanjutkan' : 'Mulai Bermain' }}</span>
+        </button>
+
+        <button class="menu-btn" @click="$emit('house-builder')">
+          <Home :size="16" />
+          <span>Bangun Rumah</span>
         </button>
 
         <button class="menu-btn" @click="$emit('build')">

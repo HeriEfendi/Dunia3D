@@ -54,6 +54,7 @@ import {
 } from '@lucide/vue'
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import HomeScreen from './components/HomeScreen.vue'
+import HouseBuilderView from './components/HouseBuilderView.vue'
 import MiniMap from './components/MiniMap.vue'
 import { WorldAudioSystem } from './engine/systems/AudioSystem'
 import type { WeatherKind, WeatherPhase } from './engine/systems/AtmosphereSystem'
@@ -507,15 +508,29 @@ const qualityLabel = computed(() =>
 const showPerfStats = ref(true)
 const perfExpanded = ref(false)
 const showHome = ref(true)
+const showHouseBuilder = ref(false)
 const hasSavedProject = ref(false)
 
 function enterGameFromHome(targetMode: RuntimeMode = 'explore'): void {
+  showHouseBuilder.value = false
   showHome.value = false
   world?.setPaused(false)
   setMode(targetMode)
   if (targetMode === 'build') {
     sidebarOpen.value = true
   }
+}
+
+function enterHouseBuilder(): void {
+  showHome.value = false
+  showHouseBuilder.value = true
+  world?.setPaused(true)
+}
+
+function exitHouseBuilder(): void {
+  showHouseBuilder.value = false
+  showHome.value = true
+  world?.setPaused(true)
 }
 
 function returnToHome(): void {
@@ -1504,7 +1519,7 @@ async function save(): Promise<void> {
         <footer class="world-footer"><span class="status-chip"><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities} entitas` : `${project.entities.length} entitas` }} <b>·</b> {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks} chunk` : `${project.chunks.length} chunk` }} <b>·</b> World v{{ project.version }}</span></footer>
       </section>
     </section>
-    <div v-if="loadingVisible && !showHome" class="loading-screen" role="status" aria-live="polite">
+    <div v-if="loadingVisible && !showHome && !showHouseBuilder" class="loading-screen" role="status" aria-live="polite">
       <div class="loading-card">
         <span class="loading-kicker">DUNIA3D · PETERNAKAN</span>
         <strong class="loading-title">Menyiapkan dunia</strong>
@@ -1526,12 +1541,16 @@ async function save(): Promise<void> {
         :has-saved-project="hasSavedProject"
         @play="enterGameFromHome('explore')"
         @build="enterGameFromHome('build')"
+        @house-builder="enterHouseBuilder"
         @open-characters="showCharacterEditor = true"
         @set-quality="setGraphicsQuality"
         @toggle-audio="toggleAudio"
         @toggle-perf="showPerfStats = !showPerfStats"
         @toggle-ui="toggleUiMode"
       />
+    </Transition>
+    <Transition name="home-fade">
+      <HouseBuilderView v-if="showHouseBuilder" @exit="exitHouseBuilder" />
     </Transition>
     <CharacterEditorModal
       :open="showCharacterEditor"
