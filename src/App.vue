@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime, type CameraPreset, type CompanionPetKind, type GraphicsQuality, type MountTarget, type NearbyFurnitureTarget, type NearbyInteractionTarget, type PlayerPosture, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
+import { WorldRuntime, type CameraPreset, type CompanionPetKind, type GraphicsQuality, type MountTarget, type NearbyFurnitureTarget, type NearbyInteractionTarget, type PlayerPosture, type RenderStats, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
 import type { BuildingInteriorDef } from './worlds/interiors'
@@ -503,6 +503,13 @@ const graphicsQuality = ref<GraphicsQuality>(detectDefaultQuality())
 const qualityLabel = computed(() =>
   graphicsQuality.value === 'low' ? 'Rendah' : graphicsQuality.value === 'high' ? 'Tinggi' : 'Sedang',
 )
+const showPerfStats = ref(true)
+const perfExpanded = ref(false)
+const renderStats = ref<RenderStats>({ fps: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0 })
+let perfTimer: number | undefined
+const fpsTone = computed(() =>
+  renderStats.value.fps >= 50 ? 'good' : renderStats.value.fps >= 30 ? 'warn' : 'bad',
+)
 function setGraphicsQuality(quality: GraphicsQuality): void {
   graphicsQuality.value = quality
   world?.setGraphicsQuality(quality)
@@ -610,6 +617,10 @@ onMounted(async () => {
     if (!world || activeInterior.value) return
     playerPos.value = world.getPlayerTransform()
   }, 140)
+  perfTimer = window.setInterval(() => {
+    if (!world || !showPerfStats.value) return
+    renderStats.value = world.getRenderStats()
+  }, 500)
   if (!viewport.value) return
   try {
     const saved = await loadProject(project.value.id, PETERNAKAN_ENTITIES)
@@ -631,6 +642,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onDoorKeyDown)
   document.removeEventListener('pointerdown', onOutsideTimePointerDown)
   if (minimapTimer !== undefined) window.clearInterval(minimapTimer)
+  if (perfTimer !== undefined) window.clearInterval(perfTimer)
   if (petToastTimer !== undefined) window.clearTimeout(petToastTimer)
   if (dialogueCloseTimer !== undefined) window.clearTimeout(dialogueCloseTimer)
   if (activityToastTimer !== undefined) window.clearTimeout(activityToastTimer)
@@ -1153,6 +1165,10 @@ async function save(): Promise<void> {
             <button :class="{ active: graphicsQuality === 'high' }" @click="setGraphicsQuality('high')">Tinggi</button>
           </div>
         </div>
+        <div class="ui-switch-row">
+          <span>Indikator FPS: <strong>{{ showPerfStats ? 'Aktif' : 'Mati' }}</strong></span>
+          <button @click="showPerfStats = !showPerfStats">{{ showPerfStats ? 'Sembunyikan' : 'Tampilkan' }}</button>
+        </div>
         <button class="drawer-save-btn" :class="{ dirty: saveState === 'Belum disimpan' }" @click="save">
           <Save :size="15" />
           <span>Simpan dunia</span>
@@ -1401,6 +1417,25 @@ async function save(): Promise<void> {
           </div>
           <div v-if="activityToast" class="activity-toast" role="status">
             <Check :size="14" /> {{ activityToast }}
+          </div>
+          <div v-if="showPerfStats && !photoMode" class="perf-widget">
+            <button
+              class="perf-badge"
+              :class="fpsTone"
+              title="Klik untuk lihat detail Draw Calls / Triangles / Memori"
+              @click="perfExpanded = !perfExpanded"
+            >
+              <span class="perf-dot"></span>
+              <strong>{{ renderStats.fps }} FPS</strong>
+              <span class="perf-mini">{{ renderStats.calls }} calls</span>
+            </button>
+            <div v-if="perfExpanded" class="perf-detail">
+              <div><span>Draw calls</span><strong :class="{ warn: renderStats.calls > 150 }">{{ renderStats.calls }}</strong></div>
+              <div><span>Triangles</span><strong>{{ renderStats.triangles.toLocaleString('id-ID') }}</strong></div>
+              <div><span>Geometries</span><strong>{{ renderStats.geometries }}</strong></div>
+              <div><span>Textures</span><strong>{{ renderStats.textures }}</strong></div>
+              <div><span>Shaders</span><strong>{{ renderStats.programs }}</strong></div>
+            </div>
           </div>
           <div v-if="mode === 'explore' && !photoMode" class="activity-widget">
             <button class="activity-toggle" :class="{ active: showActivities }" @click="showActivities = !showActivities">

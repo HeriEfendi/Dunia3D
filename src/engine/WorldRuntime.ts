@@ -136,9 +136,18 @@ export interface WorldAssetProgress {
   failed?: number
 }
 
+export interface RenderStats {
+  fps: number
+  calls: number
+  triangles: number
+  geometries: number
+  textures: number
+  programs: number
+}
+
 export class WorldRuntime {
   readonly scene = new THREE.Scene()
-  readonly camera = new THREE.PerspectiveCamera(48, 1, 0.1, 1200)
+  readonly camera = new THREE.PerspectiveCamera(48, 1, 0.1, 380)
   readonly renderer: THREE.WebGLRenderer
   readonly controls: OrbitControls
   readonly player = new THREE.Group()
@@ -168,6 +177,9 @@ export class WorldRuntime {
   private readonly oldPlayerPosition = new THREE.Vector3()
   private readonly targetGoal = new THREE.Vector3()
   private frameCounter = 0
+  private fpsFrames = 0
+  private fpsLastTime = performance.now()
+  private currentFps = 0
   private onChunkStats?: (stats: ChunkStreamStats) => void
   private onZoneChange?: (zoneId: WorldZoneId) => void
   private onInteriorChange?: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void
@@ -339,6 +351,18 @@ export class WorldRuntime {
 
   getGraphicsQuality(): GraphicsQuality {
     return this.graphicsQuality
+  }
+
+  getRenderStats(): RenderStats {
+    const info = this.renderer.info
+    return {
+      fps: this.currentFps,
+      calls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
+    }
   }
 
   teleport(location: WorldLocation): void {
@@ -1394,6 +1418,13 @@ export class WorldRuntime {
   }
   private animate = (): void => {
     this.frame = requestAnimationFrame(this.animate)
+    this.fpsFrames++
+    const now = performance.now()
+    if (now - this.fpsLastTime >= 500) {
+      this.currentFps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastTime))
+      this.fpsFrames = 0
+      this.fpsLastTime = now
+    }
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const elapsed = this.clock.elapsedTime
     const animals = this.scene.userData.animals as THREE.Group[] | undefined

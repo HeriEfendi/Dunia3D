@@ -155,7 +155,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
     uHorizon: { value: new THREE.Color(0xd6eaf5) },
   }
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(520, 24, 16),
+    new THREE.SphereGeometry(340, 24, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
