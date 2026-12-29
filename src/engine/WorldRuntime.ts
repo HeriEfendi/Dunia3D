@@ -181,6 +181,7 @@ export class WorldRuntime {
   private fpsLastTime = performance.now()
   private currentFps = 0
   private lightCullTimer = 0
+  private paused = false
   private onChunkStats?: (stats: ChunkStreamStats) => void
   private onZoneChange?: (zoneId: WorldZoneId) => void
   private onInteriorChange?: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void
@@ -374,6 +375,24 @@ export class WorldRuntime {
 
   getGraphicsQuality(): GraphicsQuality {
     return this.graphicsQuality
+  }
+
+  setPaused(paused: boolean): void {
+    if (this.paused === paused) return
+    this.paused = paused
+    if (paused) {
+      if (this.frame) {
+        cancelAnimationFrame(this.frame)
+        this.frame = 0
+      }
+      return
+    }
+    this.clock.getDelta()
+    this.fpsFrames = 0
+    this.fpsLastTime = performance.now()
+    if (!this.frame && !this.scene.userData.disposed) {
+      this.animate()
+    }
   }
 
   getRenderStats(): RenderStats {
@@ -1512,6 +1531,10 @@ export class WorldRuntime {
     this.renderer.setSize(width, height, false); this.camera.aspect = width / height; this.camera.updateProjectionMatrix()
   }
   private animate = (): void => {
+    if (this.paused || this.scene.userData.disposed) {
+      this.frame = 0
+      return
+    }
     this.frame = requestAnimationFrame(this.animate)
     this.fpsFrames++
     const now = performance.now()

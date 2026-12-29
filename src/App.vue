@@ -53,6 +53,7 @@ import {
   ZoomOut,
 } from '@lucide/vue'
 import CharacterEditorModal from './components/CharacterEditorModal.vue'
+import HomeScreen from './components/HomeScreen.vue'
 import MiniMap from './components/MiniMap.vue'
 import { WorldAudioSystem } from './engine/systems/AudioSystem'
 import type { WeatherKind, WeatherPhase } from './engine/systems/AtmosphereSystem'
@@ -505,6 +506,23 @@ const qualityLabel = computed(() =>
 )
 const showPerfStats = ref(true)
 const perfExpanded = ref(false)
+const showHome = ref(true)
+const hasSavedProject = ref(false)
+
+function enterGameFromHome(targetMode: RuntimeMode = 'explore'): void {
+  showHome.value = false
+  world?.setPaused(false)
+  setMode(targetMode)
+  if (targetMode === 'build') {
+    sidebarOpen.value = true
+  }
+}
+
+function returnToHome(): void {
+  sidebarOpen.value = false
+  showHome.value = true
+  world?.setPaused(true)
+}
 const renderStats = ref<RenderStats>({ fps: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0 })
 let perfTimer: number | undefined
 const fpsTone = computed(() =>
@@ -608,23 +626,25 @@ function mountWorld(): void {
   world.setWeather(weather.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
+  world.setPaused(showHome.value)
 }
 
 onMounted(async () => {
   window.addEventListener('keydown', onDoorKeyDown)
   document.addEventListener('pointerdown', onOutsideTimePointerDown)
   minimapTimer = window.setInterval(() => {
-    if (!world || activeInterior.value) return
+    if (!world || activeInterior.value || showHome.value) return
     playerPos.value = world.getPlayerTransform()
   }, 140)
   perfTimer = window.setInterval(() => {
-    if (!world || !showPerfStats.value) return
+    if (!world || !showPerfStats.value || showHome.value) return
     renderStats.value = world.getRenderStats()
   }, 500)
   if (!viewport.value) return
   try {
     const saved = await loadProject(project.value.id, PETERNAKAN_ENTITIES)
     if (saved && validateWorldProject(saved).length === 0) {
+      hasSavedProject.value = true
       project.value = saved
       if (saved.characters) {
         importCharacterState(saved.characters as Parameters<typeof importCharacterState>[0])
@@ -1173,6 +1193,10 @@ async function save(): Promise<void> {
           <Save :size="15" />
           <span>Simpan dunia</span>
         </button>
+        <div class="ui-switch-row">
+          <span>Beranda</span>
+          <button @click="returnToHome">Ke Halaman Home</button>
+        </div>
         <div class="sidebar-footer"><span class="status-pulse"></span><span>Semesta lokal</span><span class="version">ALPHA 0.2</span></div>
       </aside>
       <div v-if="sidebarOpen" class="compact-drawer-backdrop" @click="sidebarOpen = false"></div>
@@ -1480,7 +1504,7 @@ async function save(): Promise<void> {
         <footer class="world-footer"><span class="status-chip"><i class="live-dot"></i> Dunia berjalan</span><span class="coords">{{ activeLocation.position[0] }}, 0, {{ activeLocation.position[2] }}</span><span class="world-footer-right">{{ chunkStats ? `${chunkStats.loadedEntities}/${chunkStats.totalEntities} entitas` : `${project.entities.length} entitas` }} <b>·</b> {{ chunkStats ? `${chunkStats.loadedChunks}/${chunkStats.totalChunks} chunk` : `${project.chunks.length} chunk` }} <b>·</b> World v{{ project.version }}</span></footer>
       </section>
     </section>
-    <div v-if="loadingVisible" class="loading-screen" role="status" aria-live="polite">
+    <div v-if="loadingVisible && !showHome" class="loading-screen" role="status" aria-live="polite">
       <div class="loading-card">
         <span class="loading-kicker">DUNIA3D · PETERNAKAN</span>
         <strong class="loading-title">Menyiapkan dunia</strong>
@@ -1491,6 +1515,24 @@ async function save(): Promise<void> {
         <div class="loading-meta"><span>Aset procedural</span><strong>{{ loadingPercent }}%</strong></div>
       </div>
     </div>
+    <Transition name="home-fade">
+      <HomeScreen
+        v-if="showHome"
+        wallpaper-url="/images/home-wallpaper.jpg"
+        :graphics-quality="graphicsQuality"
+        :audio-enabled="audioEnabled"
+        :show-perf-stats="showPerfStats"
+        :ui-mode="uiMode"
+        :has-saved-project="hasSavedProject"
+        @play="enterGameFromHome('explore')"
+        @build="enterGameFromHome('build')"
+        @open-characters="showCharacterEditor = true"
+        @set-quality="setGraphicsQuality"
+        @toggle-audio="toggleAudio"
+        @toggle-perf="showPerfStats = !showPerfStats"
+        @toggle-ui="toggleUiMode"
+      />
+    </Transition>
     <CharacterEditorModal
       :open="showCharacterEditor"
       :initial-id="activeCharacter"

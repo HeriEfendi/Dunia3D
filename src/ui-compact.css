@@ -439,6 +439,17 @@
   color: #fbbf24;
 }
 
+.home-fade-enter-active,
+.home-fade-leave-active {
+  transition: opacity 0.42s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-fade-enter-from,
+.home-fade-leave-to {
+  opacity: 0;
+  transform: scale(1.03);
+}
+
 /* ---------------- Compact Bottom Dock ---------------- */
 .app-shell[data-ui='compact'] .time-controls {
   top: max(54px, calc(env(safe-area-inset-top) + 46px));
