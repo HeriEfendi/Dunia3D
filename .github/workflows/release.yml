@@ -81,6 +81,16 @@ jobs:
       - run: npm ci
       - name: Initialize Android project
         run: npx tauri android init
+      - name: Apply Dunia3D Android launcher icons
+        run: |
+          RES_DIR="src-tauri/gen/android/app/src/main/res"
+          if [ -d "src-tauri/icons/android" ] && [ -d "$RES_DIR" ]; then
+            cp -rf src-tauri/icons/android/* "$RES_DIR/"
+            if [ -f "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml" ]; then
+              cp -f "$RES_DIR/mipmap-anydpi-v26/ic_launcher.xml" "$RES_DIR/mipmap-anydpi-v26/ic_launcher_round.xml"
+            fi
+            echo "Copied Dunia3D Android icons into $RES_DIR"
+          fi
       - name: Configure landscape fullscreen AndroidManifest
         run: |
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
