@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { addCartoonAnimalEye, addCartoonBox, makeCowSpotTexture, solidMat } from './common'
 
 export interface CartoonAnimalRig {
-  legs: Array<{ pivot: THREE.Group; side: number }>
+  legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }>
   wings?: Array<{ pivot: THREE.Group; side: number }>
   tail?: THREE.Group
   head?: THREE.Group
@@ -45,14 +45,18 @@ export function createCartoonCow(seed = 1): THREE.Group {
     [-0.27, 0.44, 1], [0.27, 0.44, -1],
     [-0.27, -0.44, -1], [0.27, -0.44, 1],
   ]
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const [lx, lz, phaseSign] of legOffsets) {
     const pivot = new THREE.Group()
     pivot.position.set(lx, legY, lz)
     body.add(pivot)
-    addCartoonBox(pivot, 0.21, 0.48, 0.21, 1, 0.045, coatMat, 0, -0.24, 0)
-    addCartoonBox(pivot, 0.22, 0.14, 0.24, 1, 0.035, hoofMat, 0, -0.55, 0.01)
-    legs.push({ pivot, side: phaseSign })
+    addCartoonBox(pivot, 0.21, 0.28, 0.21, 1, 0.045, coatMat, 0, -0.14, 0)
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.26, 0)
+    pivot.add(knee)
+    addCartoonBox(knee, 0.19, 0.24, 0.19, 1, 0.04, coatMat, 0, -0.12, 0)
+    addCartoonBox(knee, 0.22, 0.14, 0.24, 1, 0.035, hoofMat, 0, -0.29, 0.01)
+    legs.push({ pivot, side: phaseSign, knee })
   }
 
   // Chunky rounded torso
@@ -142,14 +146,18 @@ export function createCartoonSheep(seed = 1): THREE.Group {
     [-0.20, 0.28, 1], [0.20, 0.28, -1],
     [-0.20, -0.28, -1], [0.20, -0.28, 1],
   ]
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const [lx, lz, phaseSign] of legOffsets) {
     const pivot = new THREE.Group()
     pivot.position.set(lx, legY, lz)
     body.add(pivot)
-    addCartoonBox(pivot, 0.14, 0.32, 0.14, 1, 0.04, faceMat, 0, -0.16, 0)
-    addCartoonBox(pivot, 0.15, 0.10, 0.16, 1, 0.03, hoofMat, 0, -0.37, 0.01)
-    legs.push({ pivot, side: phaseSign })
+    addCartoonBox(pivot, 0.14, 0.19, 0.14, 1, 0.04, faceMat, 0, -0.095, 0)
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.17, 0)
+    pivot.add(knee)
+    addCartoonBox(knee, 0.13, 0.17, 0.13, 1, 0.035, faceMat, 0, -0.085, 0)
+    addCartoonBox(knee, 0.15, 0.10, 0.16, 1, 0.03, hoofMat, 0, -0.20, 0.01)
+    legs.push({ pivot, side: phaseSign, knee })
   }
 
   // Fluffy layered LEGO-voxel wool coat matching the reference Sheep
@@ -221,7 +229,7 @@ export function makeQuadrupedAnimation(
   torsoPivot: THREE.Group,
   headPivot: THREE.Group,
   tailPivot: THREE.Group,
-  legs: Array<{ pivot: THREE.Group; side: number }>,
+  legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }>,
   ears: Array<{ pivot: THREE.Group; side: number }>,
   baseTorsoY: number,
   seed: number,
@@ -275,12 +283,24 @@ export function makeQuadrupedAnimation(
       const headRest = smoothstep(0.32, 1.0, sleepBlend)
       const sleepBreathe = Math.sin(time * 0.95) * 0.016 * bodyDrop
 
-      // Legs swing when walking, fold/tuck naturally underneath when lying down
-      for (const { pivot, side } of legs) {
+      // Legs swing when walking; knee joints fold naturally underneath when lying down to sleep.
+      for (const { pivot, side, knee } of legs) {
         const isFront = pivot.position.z > 0
-        const walkRot = Math.sin(walkPhase) * side * maxLegSwing * walkBlend
-        const tuckRot = isFront ? -1.16 : 1.12
-        pivot.rotation.x = walkRot * (1 - legTuck) + tuckRot * legTuck
+        const swing = Math.sin(walkPhase) * side
+        const walkHip = swing * maxLegSwing * walkBlend
+        if (knee) {
+          // Natural sternal recumbency:
+          // Front leg: upper angled forward (-0.55), knee bent sharply back (+1.95)
+          // Back leg: thigh tucked forward (-1.05), hock/shin folded back (+2.25)
+          const sleepHip = isFront ? -0.55 : -1.05
+          const sleepKnee = isFront ? 1.95 : 2.25
+          const walkKnee = Math.max(0, -swing) * 0.34 * walkBlend
+          pivot.rotation.x = walkHip * (1 - legTuck) + sleepHip * legTuck
+          knee.rotation.x = walkKnee * (1 - legTuck) + sleepKnee * legTuck
+        } else {
+          const tuckRot = isFront ? -0.9 : 0.9
+          pivot.rotation.x = walkHip * (1 - legTuck) + tuckRot * legTuck
+        }
       }
 
       // Lively torso bounce while awake + gentle lower & slow breathing while asleep

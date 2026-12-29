@@ -45,15 +45,18 @@ export function createCartoonHorse(seed = 1): THREE.Group {
     [-0.24, 0.50, 1], [0.24, 0.50, -1],
     [-0.24, -0.50, -1], [0.24, -0.50, 1],
   ]
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const [lx, lz, phaseSign] of legOffsets) {
     const pivot = new THREE.Group()
     pivot.position.set(lx, legY, lz)
     body.add(pivot)
     addCartoonBox(pivot, 0.17, 0.44, 0.18, 1, 0.045, bodyMat, 0, -0.22, 0)
-    addCartoonBox(pivot, 0.15, 0.28, 0.16, 1, 0.035, sockMat, 0, -0.57, 0)
-    addCartoonBox(pivot, 0.17, 0.14, 0.20, 1, 0.035, hoofMat, 0, -0.77, 0.02)
-    legs.push({ pivot, side: phaseSign })
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.42, 0)
+    pivot.add(knee)
+    addCartoonBox(knee, 0.15, 0.28, 0.16, 1, 0.035, sockMat, 0, -0.15, 0)
+    addCartoonBox(knee, 0.17, 0.14, 0.20, 1, 0.035, hoofMat, 0, -0.35, 0.02)
+    legs.push({ pivot, side: phaseSign, knee })
   }
 
   // Barrel torso
@@ -160,14 +163,18 @@ export function createCartoonGoat(seed = 1): THREE.Group {
     [-0.19, 0.30, 1], [0.19, 0.30, -1],
     [-0.19, -0.30, -1], [0.19, -0.30, 1],
   ]
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const [lx, lz, phaseSign] of legOffsets) {
     const pivot = new THREE.Group()
     pivot.position.set(lx, legY, lz)
     body.add(pivot)
-    addCartoonBox(pivot, 0.13, 0.36, 0.13, 1, 0.035, accentMat, 0, -0.18, 0)
-    addCartoonBox(pivot, 0.14, 0.12, 0.16, 1, 0.03, hoofMat, 0, -0.42, 0.01)
-    legs.push({ pivot, side: phaseSign })
+    addCartoonBox(pivot, 0.13, 0.21, 0.13, 1, 0.035, accentMat, 0, -0.105, 0)
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.19, 0)
+    pivot.add(knee)
+    addCartoonBox(knee, 0.12, 0.19, 0.12, 1, 0.03, accentMat, 0, -0.095, 0)
+    addCartoonBox(knee, 0.14, 0.12, 0.16, 1, 0.03, hoofMat, 0, -0.23, 0.01)
+    legs.push({ pivot, side: phaseSign, knee })
   }
 
   // Lean rounded goat torso with light cream belly patch
@@ -260,14 +267,18 @@ export function createCartoonDog(seed = 1): THREE.Group {
     [-0.17, 0.29, 1], [0.17, 0.29, -1],
     [-0.17, -0.29, -1], [0.17, -0.29, 1],
   ]
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const [lx, lz, phaseSign] of legOffsets) {
     const pivot = new THREE.Group()
     pivot.position.set(lx, legY, lz)
     body.add(pivot)
-    addCartoonBox(pivot, 0.125, 0.32, 0.13, 1, 0.035, tanMat, 0, -0.16, 0)
-    addCartoonBox(pivot, 0.135, 0.10, 0.17, 1, 0.035, pawMat, 0, -0.37, 0.025)
-    legs.push({ pivot, side: phaseSign })
+    addCartoonBox(pivot, 0.125, 0.19, 0.13, 1, 0.035, tanMat, 0, -0.095, 0)
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.17, 0)
+    pivot.add(knee)
+    addCartoonBox(knee, 0.115, 0.17, 0.12, 1, 0.03, tanMat, 0, -0.085, 0)
+    addCartoonBox(knee, 0.135, 0.10, 0.17, 1, 0.035, pawMat, 0, -0.20, 0.025)
+    legs.push({ pivot, side: phaseSign, knee })
   }
 
   // Torso + iconic Shepherd dark saddle
@@ -364,14 +375,18 @@ export function createCartoonCat(seed = 1): THREE.Group {
     [-0.10, 0.19, 1], [0.10, 0.19, -1],
     [-0.10, -0.19, -1], [0.10, -0.19, 1],
   ]
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const [lx, lz, phaseSign] of legOffsets) {
     const pivot = new THREE.Group()
     pivot.position.set(lx, legY, lz)
     body.add(pivot)
-    addCartoonBox(pivot, 0.08, 0.17, 0.08, 1, 0.025, bodyMat, 0, -0.085, 0)
-    addCartoonBox(pivot, 0.085, 0.07, 0.105, 1, 0.025, accentMat, 0, -0.205, 0.015)
-    legs.push({ pivot, side: phaseSign })
+    addCartoonBox(pivot, 0.08, 0.11, 0.08, 1, 0.025, bodyMat, 0, -0.055, 0)
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.095, 0)
+    pivot.add(knee)
+    addCartoonBox(knee, 0.075, 0.10, 0.075, 1, 0.02, bodyMat, 0, -0.05, 0)
+    addCartoonBox(knee, 0.085, 0.07, 0.105, 1, 0.025, accentMat, 0, -0.11, 0.015)
+    legs.push({ pivot, side: phaseSign, knee })
   }
 
   // Sleek rounded body
@@ -453,14 +468,18 @@ export function createCartoonBuffalo(seed = 1): THREE.Group {
     [-0.29, 0.45, 1], [0.29, 0.45, -1],
     [-0.29, -0.45, -1], [0.29, -0.45, 1],
   ]
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const [lx, lz, phaseSign] of legOffsets) {
     const pivot = new THREE.Group()
     pivot.position.set(lx, legY, lz)
     body.add(pivot)
-    addCartoonBox(pivot, 0.24, 0.44, 0.24, 1, 0.05, bodyMat, 0, -0.22, 0)
-    addCartoonBox(pivot, 0.25, 0.14, 0.27, 1, 0.04, hoofMat, 0, -0.51, 0.01)
-    legs.push({ pivot, side: phaseSign })
+    addCartoonBox(pivot, 0.24, 0.26, 0.24, 1, 0.05, bodyMat, 0, -0.13, 0)
+    const knee = new THREE.Group()
+    knee.position.set(0, -0.24, 0)
+    pivot.add(knee)
+    addCartoonBox(knee, 0.22, 0.22, 0.22, 1, 0.045, bodyMat, 0, -0.11, 0)
+    addCartoonBox(knee, 0.25, 0.14, 0.27, 1, 0.04, hoofMat, 0, -0.27, 0.01)
+    legs.push({ pivot, side: phaseSign, knee })
   }
 
   // Heavy muscular barrel torso
@@ -547,20 +566,28 @@ export function createCartoonRabbit(seed = 1): THREE.Group {
   body.name = 'CartoonRabbitBody'
   root.add(body)
 
-  // Tiny front paws + larger hind hopping feet (rest at y = 0)
-  const legs: Array<{ pivot: THREE.Group; side: number }> = []
+  // Tiny front paws + larger hind hopping feet with knee joints (rest at y = 0)
+  const legs: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group }> = []
   for (const side of [-1, 1]) {
     const front = new THREE.Group()
     front.position.set(side * 0.08, 0.16, 0.13)
     body.add(front)
-    addCartoonBox(front, 0.075, 0.13, 0.09, 1, 0.025, bodyMat, 0, -0.095, 0.01, false, false)
-    legs.push({ pivot: front, side })
+    addCartoonBox(front, 0.075, 0.08, 0.085, 1, 0.025, bodyMat, 0, -0.04, 0)
+    const fKnee = new THREE.Group()
+    fKnee.position.set(0, -0.07, 0)
+    front.add(fKnee)
+    addCartoonBox(fKnee, 0.075, 0.08, 0.09, 1, 0.025, bodyMat, 0, -0.05, 0.01, false, false)
+    legs.push({ pivot: front, side, knee: fKnee })
 
     const back = new THREE.Group()
     back.position.set(side * 0.11, 0.18, -0.11)
     body.add(back)
-    addCartoonBox(back, 0.09, 0.13, 0.18, 1, 0.035, bodyMat, 0, -0.115, 0.03, false, false)
-    legs.push({ pivot: back, side: -side })
+    addCartoonBox(back, 0.09, 0.09, 0.12, 1, 0.03, bodyMat, 0, -0.045, 0)
+    const bKnee = new THREE.Group()
+    bKnee.position.set(0, -0.08, 0)
+    back.add(bKnee)
+    addCartoonBox(bKnee, 0.09, 0.08, 0.18, 1, 0.035, bodyMat, 0, -0.06, 0.03, false, false)
+    legs.push({ pivot: back, side: -side, knee: bKnee })
   }
 
   // Plump oval rounded bunny body
