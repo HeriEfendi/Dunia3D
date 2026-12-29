@@ -184,6 +184,16 @@ const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 
 const worldTime = ref(15)
 const weather = ref<WeatherKind>('auto')
 const weatherPhase = ref<WeatherPhase>('clear')
+const timeMenuOpen = ref(false)
+const timeControlsRef = ref<HTMLElement | null>(null)
+
+function onOutsideTimePointerDown(event: PointerEvent): void {
+  if (!timeMenuOpen.value) return
+  const target = event.target as Node | null
+  if (timeControlsRef.value && target && !timeControlsRef.value.contains(target)) {
+    timeMenuOpen.value = false
+  }
+}
 const showActivities = ref(false)
 const activityProgress = ref<Record<ActivityId, number>>(loadActivityProgress())
 const activityItems = computed(() => buildActivityItems(activityProgress.value))
@@ -595,6 +605,7 @@ function mountWorld(): void {
 
 onMounted(async () => {
   window.addEventListener('keydown', onDoorKeyDown)
+  document.addEventListener('pointerdown', onOutsideTimePointerDown)
   minimapTimer = window.setInterval(() => {
     if (!world || activeInterior.value) return
     playerPos.value = world.getPlayerTransform()
@@ -618,6 +629,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onDoorKeyDown)
+  document.removeEventListener('pointerdown', onOutsideTimePointerDown)
   if (minimapTimer !== undefined) window.clearInterval(minimapTimer)
   if (petToastTimer !== undefined) window.clearTimeout(petToastTimer)
   if (dialogueCloseTimer !== undefined) window.clearTimeout(dialogueCloseTimer)
@@ -1405,7 +1417,26 @@ async function save(): Promise<void> {
               </div>
             </div>
           </div>
-          <div class="time-controls"><div class="time-presets"><button :class="{ active: worldTime >= 6 && worldTime < 18.5 }" title="Mode Siang" @click="setWorldTime(12)"><Sun :size="14" /> <span>Siang</span></button><button :class="{ active: worldTime < 6 || worldTime >= 18.5 }" title="Mode Malam" @click="setWorldTime(21.5)"><Moon :size="14" /> <span>Malam</span></button><button v-if="worldTime >= 6 && worldTime < 18.5" :class="{ active: weatherPhase === 'rain' || weatherPhase === 'overcast' }" :title="`Cuaca: ${weatherLabel} (klik: Auto / Hujan / Cerah)`" @click="toggleWeather"><CloudRain :size="14" /> <span>{{ weatherLabel }}</span></button></div></div>
+          <div ref="timeControlsRef" class="time-controls" :class="{ open: timeMenuOpen }">
+            <Transition name="time-drawer">
+              <div v-if="timeMenuOpen" class="time-presets">
+                <button :class="{ active: worldTime >= 6 && worldTime < 18.5 }" title="Mode Siang" @click="setWorldTime(12)"><Sun :size="14" /> <span>Siang</span></button>
+                <button :class="{ active: worldTime < 6 || worldTime >= 18.5 }" title="Mode Malam" @click="setWorldTime(21.5)"><Moon :size="14" /> <span>Malam</span></button>
+                <button v-if="worldTime >= 6 && worldTime < 18.5" :class="{ active: weatherPhase === 'rain' || weatherPhase === 'overcast' }" :title="`Cuaca: ${weatherLabel} (klik: Auto / Hujan / Cerah)`" @click="toggleWeather"><CloudRain :size="14" /> <span>{{ weatherLabel }}</span></button>
+              </div>
+            </Transition>
+            <button
+              class="time-toggle-btn"
+              :class="{ active: timeMenuOpen, night: worldTime < 6 || worldTime >= 18.5, rainy: worldTime >= 6 && worldTime < 18.5 && (weatherPhase === 'rain' || weatherPhase === 'overcast') }"
+              :aria-expanded="timeMenuOpen"
+              :title="worldTime < 6 || worldTime >= 18.5 ? 'Mode Malam — klik untuk pilih waktu & cuaca' : `Mode Siang · ${weatherLabel} — klik untuk pilih waktu & cuaca`"
+              @click="timeMenuOpen = !timeMenuOpen"
+            >
+              <Moon v-if="worldTime < 6 || worldTime >= 18.5" :size="17" />
+              <CloudRain v-else-if="weatherPhase === 'rain' || weatherPhase === 'overcast'" :size="17" />
+              <Sun v-else :size="17" />
+            </button>
+          </div>
           <div class="viewport-bottom">
             <div class="help-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Bergerak</span><em>·</em><span>{{ mode === 'build' ? 'Klik objek / tanah untuk membangun' : 'Geser untuk memutar kamera' }}</span></div>
           </div>

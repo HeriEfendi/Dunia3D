@@ -113,15 +113,15 @@ export function createCartoonHorse(seed = 1): THREE.Group {
   addCartoonBox(tailPivot, 0.17, 0.54, 0.15, 2, 0.06, maneMat, 0, -0.40, -0.14)
 
   root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 1.12, seed, 'horse', {
-    walkSpeed: 7.4,
-    runSpeed: 13.0,
-    maxLegSwing: 0.46,
+    walkSpeed: 8.6,
+    runSpeed: 14.5,
+    maxLegSwing: 0.58,
     grazeAngle: 0.52,
     tailWagSpeed: 2.1,
     tailWagSpeedMoving: 4.5,
     tailWagAmp: 0.22,
     tailBaseX: 0.12,
-    bounceAmp: 0.042,
+    bounceAmp: 0.052,
   })
   root.userData.dispose = () => undefined
   return root
@@ -225,13 +225,13 @@ export function createCartoonGoat(seed = 1): THREE.Group {
   tail.rotation.x = -0.55
 
   root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.70, seed, 'goat', {
-    walkSpeed: 9.2,
-    maxLegSwing: 0.46,
+    walkSpeed: 11.2,
+    maxLegSwing: 0.62,
     grazeAngle: 0.54,
     tailWagSpeed: 4.5,
     tailWagAmp: 0.3,
     tailBaseX: -0.25,
-    bounceAmp: 0.036,
+    bounceAmp: 0.046,
   })
   root.userData.dispose = () => undefined
   return root
@@ -328,15 +328,15 @@ export function createCartoonDog(seed = 1): THREE.Group {
   tail2.rotation.x = 1.0
 
   root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.62, seed, 'dog', {
-    walkSpeed: 10.5,
-    maxLegSwing: 0.52,
+    walkSpeed: 13.0,
+    maxLegSwing: 0.68,
     grazeAngle: 0.3,
     tailWagSpeed: 6.2,
     tailWagSpeedMoving: 10.0,
     tailWagAmp: 0.38,
     tailBaseX: 0.0,
     earTwitchAmp: 0.06,
-    bounceAmp: 0.038,
+    bounceAmp: 0.05,
   })
   root.userData.dispose = () => undefined
   return root
@@ -427,15 +427,15 @@ export function createCartoonCat(seed = 1): THREE.Group {
   tail2.rotation.x = -0.05
 
   root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.36, seed, 'cat', {
-    walkSpeed: 9.8,
-    maxLegSwing: 0.44,
+    walkSpeed: 13.2,
+    maxLegSwing: 0.68,
     grazeAngle: 0.28,
     tailWagSpeed: 2.6,
     tailWagSpeedMoving: 4.8,
     tailWagAmp: 0.28,
     tailBaseX: -0.08,
     earTwitchAmp: 0.07,
-    bounceAmp: 0.022,
+    bounceAmp: 0.032,
   })
   root.userData.dispose = () => undefined
   return root
@@ -534,12 +534,12 @@ export function createCartoonBuffalo(seed = 1): THREE.Group {
   addCartoonBox(tailPivot, 0.14, 0.18, 0.14, 1, 0.05, darkMat, 0, -0.45, -0.04)
 
   root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.94, seed, 'buffalo', {
-    walkSpeed: 5.8,
-    maxLegSwing: 0.34,
+    walkSpeed: 6.4,
+    maxLegSwing: 0.48,
     grazeAngle: 0.58,
     tailWagSpeed: 2.2,
     tailWagAmp: 0.2,
-    bounceAmp: 0.026,
+    bounceAmp: 0.036,
   })
   root.userData.dispose = () => undefined
   return root
@@ -627,14 +627,14 @@ export function createCartoonRabbit(seed = 1): THREE.Group {
   addCartoonBox(tailPivot, 0.13, 0.13, 0.13, 2, 0.055, tailMat, 0, 0, -0.04, false, false)
 
   root.userData.animation = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.27, seed, 'rabbit', {
-    walkSpeed: 13.0,
-    maxLegSwing: 0.42,
+    walkSpeed: 16.5,
+    maxLegSwing: 0.66,
     grazeAngle: 0.34,
     tailWagSpeed: 5.5,
     tailWagAmp: 0.16,
     earTwitchAmp: 0.14,
     earTwitchSpeed: 4.5,
-    bounceAmp: 0.04,
+    bounceAmp: 0.06,
   })
   root.userData.dispose = () => undefined
   return root

@@ -237,6 +237,7 @@ export function updateAnimals(
       ai.sheepFleeTimer = 0
       ai.sheepJumpTimer = 0
       ai.startleTimer = 0
+      animal.userData.pendingAnimDt = 0
       const baseY = (animal.userData.baseY as number | undefined) ?? 0
       animal.position.y = baseY
       rig?.update?.(dt, false, false, false, false, true)
@@ -326,8 +327,12 @@ export function updateAnimals(
       : !moving && ai.wait > 0 && Math.sin(time * 0.45 + animal.id * 1.7) > 0.35
     const running = isSheep && ai.sheepFleeTimer > 0
     const startled = isChicken ? ai.startleTimer > 0 : running
-    if (!skipHeavyThisFrame) {
-      rig?.update?.(dt, moving, grazing, startled, running, false)
+    if (skipHeavyThisFrame) {
+      animal.userData.pendingAnimDt = ((animal.userData.pendingAnimDt as number | undefined) ?? 0) + dt
+    } else {
+      const pending = (animal.userData.pendingAnimDt as number | undefined) ?? 0
+      animal.userData.pendingAnimDt = 0
+      rig?.update?.(dt + pending, moving, grazing, startled, running, false)
     }
 
     const normalHop = ai.hop && moving ? Math.abs(Math.sin(ai.phase)) * 0.06 : 0

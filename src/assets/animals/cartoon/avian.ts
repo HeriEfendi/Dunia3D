@@ -94,13 +94,13 @@ export function createCartoonChicken(seed = 1): THREE.Group {
       sleepBlend += ((sleeping ? 1 : 0) - sleepBlend) * Math.min(1, delta * (sleeping ? 1.5 : 1.9))
       const targetWalk = moving && sleepBlend < 0.1 ? 1 : 0
       walkBlend += (targetWalk - walkBlend) * Math.min(1, delta * 12)
-      if (moving && sleepBlend < 0.15) walkPhase += delta * 15
+      if (moving && sleepBlend < 0.15) walkPhase += delta * 21
 
       const targetPeck = !moving && grazing && !startled && !sleeping ? 1 : 0
       peckBlend += (targetPeck - peckBlend) * Math.min(1, delta * 10)
 
       for (const { pivot, side } of legs) {
-        pivot.rotation.x = Math.sin(walkPhase) * side * 0.52 * walkBlend * (1 - sleepBlend) + 1.05 * sleepBlend
+        pivot.rotation.x = Math.sin(walkPhase) * side * 0.72 * walkBlend * (1 - sleepBlend) + 1.05 * sleepBlend
       }
 
       const flapAngle = startled && !sleeping
@@ -213,8 +213,8 @@ export function createCartoonRooster(seed = 1): THREE.Group {
       time += delta
       sleepBlend += ((sleeping ? 1 : 0) - sleepBlend) * Math.min(1, delta * (sleeping ? 1.5 : 1.9))
       walkBlend += (((moving && sleepBlend < 0.1) ? 1 : 0) - walkBlend) * Math.min(1, delta * 12)
-      if (moving && sleepBlend < 0.15) walkPhase += delta * 14
-      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.5 * walkBlend * (1 - sleepBlend) + 1.05 * sleepBlend
+      if (moving && sleepBlend < 0.15) walkPhase += delta * 19
+      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.68 * walkBlend * (1 - sleepBlend) + 1.05 * sleepBlend
       const flap = startled && !sleeping ? 0.25 + Math.abs(Math.sin(time * 24)) * 1.05 : Math.sin(time * 2.1) * 0.04 * (1 - walkBlend) * (1 - sleepBlend)
       for (const { pivot, side } of wings) pivot.rotation.z = side * flap
       body.position.y = -0.19 * sleepBlend * 1.16
@@ -291,8 +291,8 @@ export function createCartoonChick(seed = 1): THREE.Group {
       time += delta
       sleepBlend += ((sleeping ? 1 : 0) - sleepBlend) * Math.min(1, delta * (sleeping ? 1.6 : 2.0))
       walkBlend += (((moving && sleepBlend < 0.1) ? 1 : 0) - walkBlend) * Math.min(1, delta * 14)
-      if (moving && sleepBlend < 0.15) walkPhase += delta * 19
-      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.6 * walkBlend * (1 - sleepBlend) + 0.95 * sleepBlend
+      if (moving && sleepBlend < 0.15) walkPhase += delta * 26
+      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.82 * walkBlend * (1 - sleepBlend) + 0.95 * sleepBlend
       for (const { pivot, side } of wings) pivot.rotation.z = side * (0.06 + Math.abs(Math.sin(time * 9)) * 0.12 * walkBlend) * (1 - sleepBlend)
       body.position.y = -0.12 * sleepBlend * body.scale.y
       torsoPivot.position.y = 0.28 + Math.abs(Math.sin(walkPhase)) * 0.045 * walkBlend * (1 - sleepBlend) + Math.sin(time * 1.2) * 0.008 * sleepBlend

@@ -248,9 +248,9 @@ export function makeQuadrupedAnimation(
   species: 'cow' | 'sheep' | 'horse' | 'goat' | 'dog' | 'cat' | 'buffalo' | 'rabbit',
   config: QuadrupedAnimConfig = {},
 ): CartoonAnimalRig {
-  const walkSpeed = config.walkSpeed ?? (species === 'cow' ? 6.5 : 8.5)
-  const runSpeed = config.runSpeed ?? 12
-  const maxLegSwing = config.maxLegSwing ?? (species === 'cow' ? 0.38 : 0.48)
+  const walkSpeed = config.walkSpeed ?? (species === 'cow' ? 7.8 : 10.5)
+  const runSpeed = config.runSpeed ?? 14.5
+  const maxLegSwing = config.maxLegSwing ?? (species === 'cow' ? 0.52 : 0.64)
   const grazeAngle = config.grazeAngle ?? (species === 'cow' ? 0.62 : 0.56)
   const tailWagSpeed = config.tailWagSpeed ?? 2.8
   const tailWagSpeedMoving = config.tailWagSpeedMoving ?? 5.5
@@ -284,8 +284,8 @@ export function makeQuadrupedAnimation(
       const targetSleep = sleeping ? 1 : 0
       sleepBlend += (targetSleep - sleepBlend) * Math.min(1, delta * (sleeping ? 1.35 : 1.75))
 
-      const targetWalk = moving && sleepBlend < 0.08 ? (running ? 1.0 : 0.72) : 0
-      walkBlend += (targetWalk - walkBlend) * Math.min(1, delta * 9)
+      const targetWalk = moving && sleepBlend < 0.08 ? (running ? 1.18 : 1.0) : 0
+      walkBlend += (targetWalk - walkBlend) * Math.min(1, delta * 12)
       if (moving && sleepBlend < 0.15) walkPhase += delta * (running ? runSpeed : walkSpeed)
 
       const targetEat = !moving && grazing && !sleeping ? 1 : 0
@@ -308,7 +308,7 @@ export function makeQuadrupedAnimation(
           // Back leg: thigh tucked forward (-1.05), hock/shin folded back (+2.25)
           const sleepHip = isFront ? -0.55 : -1.05
           const sleepKnee = isFront ? 1.95 : 2.25
-          const walkKnee = Math.max(0, -swing) * 0.34 * walkBlend
+          const walkKnee = Math.max(0, -swing) * 0.52 * walkBlend
           pivot.rotation.x = walkHip * (1 - legTuck) + sleepHip * legTuck
           knee.rotation.x = walkKnee * (1 - legTuck) + sleepKnee * legTuck
         } else {
