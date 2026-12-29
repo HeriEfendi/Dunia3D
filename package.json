@@ -8,6 +8,8 @@
     "tauri": "tauri",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
+    "test": "node --test tests/core.test.ts",
+    "cli": "node scripts/dunia-cli.ts",
     "release": "node scripts/release.mjs"
   },
   "dependencies": {

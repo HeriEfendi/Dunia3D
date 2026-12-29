@@ -48,15 +48,15 @@
 - [x] Persistensi perubahan chunk dan migrasi format (Dexie v2 tabel `chunks` + increment `version` per chunk berubah + migrasi otomatis `v1 → v2`)
 - [x] Preset waktu 2 mode nyaman (Siang lembut tidak terlalu terik & Malam) + MiniMap 7 zona (termasuk Kota Dunia3D)
 - [x] Cleanup GPU interior cache, `floatingHearts`, & `heartTexture` di `WorldRuntime.dispose()`
-- [ ] Refactor file monolith besar (`WorldRuntime.ts`, `builders.ts`, `CharacterEditorModal.vue`, `App.vue`)
-- [x] Efek partikel ringan (debu langkah, kunang-kunang malam, cuaca `Cerah`/`Hujan`), lampu otomatis malam (lampu jalan, jendela, kendaraan + headlight), & mini aktivitas santai (5 misi eksplorasi)
-- [ ] Automated test (migrasi skema, validasi JSON, `ChunkSystem`, `NavigationSystem`, `CollisionSystem`)
-- [ ] Code-splitting zona berat & pengujian performa pada perangkat target (HP Android via Tauri 2)
+- [x] Refactor awal `WorldRuntime.ts` (ekstrak `CameraPresets.ts` & `PettingFx.ts`, -138 baris); lanjutan pemecahan `builders.ts`/`CharacterEditorModal.vue`/`App.vue` opsional
+- [x] Efek partikel ringan (debu langkah, kunang-kunang malam, siklus hujan acak siang hari `Cerah → Mendung → Hujan`), lampu otomatis malam (lampu jalan, jendela, kendaraan + headlight), & mini aktivitas santai (5 misi eksplorasi)
+- [x] Automated test dasar (`npm test` via Node built-in test runner: migrasi skema `v1 → v2`, validasi JSON, `ChunkStreamer`, `CameraTimelineRunner`)
+- [x] Konfigurasi `manualChunks` bundle splitting di Vite (`vendor-three`, `vendor-app`, `world-city-interiors`, `world-zones`)
+- [ ] Pengujian performa pada perangkat target (HP Android via Tauri 2 — uji manual)
 
 ## Tahap 4 — Konten berbantuan AI
-- [ ] CLI untuk validasi, inspeksi, dan perubahan proyek
-- [ ] Skema perintah aman dengan preview/diff
-- [ ] Generasi scene/konten sosial yang dapat diulang dengan seed
+- [x] CLI dasar untuk validasi, inspeksi, dan diff proyek (`npm run cli -- validate|inspect|diff`)
+- [ ] Generasi scene/konten sosial otomatis berbasis seed
 
 ## Tahap 5 — Kreator dan distribusi
 - [x] Kamera sinematik (keyframe timeline ease-in-out) dan preset rasio video (`Bebas`, `9:16`, `16:9`, `1:1`) di Mode Foto/Kreator

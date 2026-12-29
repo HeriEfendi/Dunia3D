@@ -32,7 +32,11 @@ export class CameraTimelineRunner {
   private index = 0
   private segmentElapsed = 0
 
-  constructor(private readonly keyframes: CameraKeyframe[]) {}
+  private readonly keyframes: CameraKeyframe[]
+
+  constructor(keyframes: CameraKeyframe[]) {
+    this.keyframes = keyframes
+  }
 
   step(dt: number): CameraPoseSample {
     const count = this.keyframes.length

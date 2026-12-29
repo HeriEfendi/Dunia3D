@@ -3,7 +3,7 @@ import {
   getChunkId,
   WORLD_CHUNK_SIZE,
   type WorldEntity,
-} from '../../domain/project'
+} from '../../domain/project.ts'
 
 export interface ChunkStreamStats {
   loadedChunks: number

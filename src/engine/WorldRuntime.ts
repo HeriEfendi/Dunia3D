@@ -13,17 +13,12 @@ import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, ty
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
 import { type VehicleKind } from '../assets/vehicles/cartoon'
 import { CameraTimelineRunner, type CameraKeyframe } from './systems/CreatorSystem'
+import { computeCameraPresetPose, getCameraDistanceLimits, type CameraPreset } from './systems/CameraPresets'
+import { PettingFx } from './systems/PettingFx'
+
+export type { CameraPreset }
 
 export type CompanionPetKind = 'none' | 'dog' | 'cat' | 'rabbit'
-
-export type CameraPreset =
-  | 'first_person'
-  | 'follow'
-  | 'near'
-  | 'medium'
-  | 'far'
-  | 'top'
-  | 'selfie'
 
 export type PlayerPosture = 'standing' | 'sitting' | 'sleeping'
 
@@ -162,14 +157,7 @@ export class WorldRuntime {
     baseAnimalZRot: number
     canScoot: boolean
   } | null = null
-  private floatingHearts: Array<{
-    sprite: THREE.Sprite
-    elapsed: number
-    duration: number
-    velY: number
-    driftX: number
-  }> = []
-  private heartTexture: THREE.CanvasTexture | null = null
+  private pettingFx: PettingFx
   private mountedAnimal: {
     object: THREE.Object3D
     species: MountSpecies
@@ -240,6 +228,7 @@ export class WorldRuntime {
     this.vehicleHeadlight.position.set(0, 1.35, 2.2)
     this.player.add(this.vehicleHeadlight)
     this.atmosphere = new AtmosphereSystem(this.scene)
+    this.pettingFx = new PettingFx(this.scene)
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('resize', this.onResize)
@@ -356,68 +345,8 @@ export class WorldRuntime {
     }
   }
 
-  private getHeartTexture(): THREE.CanvasTexture {
-    if (this.heartTexture) return this.heartTexture
-    const canvas = document.createElement('canvas')
-    canvas.width = 64
-    canvas.height = 64
-    const ctx = canvas.getContext('2d')!
-    ctx.clearRect(0, 0, 64, 64)
-    ctx.fillStyle = '#ff4d6d'
-    ctx.beginPath()
-    ctx.moveTo(32, 52)
-    ctx.bezierCurveTo(10, 36, 6, 16, 20, 14)
-    ctx.bezierCurveTo(27, 13, 32, 20, 32, 24)
-    ctx.bezierCurveTo(32, 20, 37, 13, 44, 14)
-    ctx.bezierCurveTo(58, 16, 54, 36, 32, 52)
-    ctx.fill()
-    this.heartTexture = new THREE.CanvasTexture(canvas)
-    return this.heartTexture
-  }
-
-  private spawnFloatingHearts(target: THREE.Object3D, count = 3): void {
-    const wp = new THREE.Vector3()
-    target.getWorldPosition(wp)
-    const tex = this.getHeartTexture()
-    for (let i = 0; i < count; i++) {
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 1, depthTest: false })
-      const sprite = new THREE.Sprite(mat)
-      sprite.position.set(
-        wp.x + (Math.random() - 0.5) * 0.65,
-        wp.y + 1.05 + i * 0.18,
-        wp.z + (Math.random() - 0.5) * 0.45,
-      )
-      sprite.scale.setScalar(0.32 + Math.random() * 0.12)
-      this.scene.add(sprite)
-      this.floatingHearts.push({
-        sprite,
-        elapsed: -i * 0.12,
-        duration: 1.05,
-        velY: 0.95 + Math.random() * 0.35,
-        driftX: (Math.random() - 0.5) * 0.45,
-      })
-    }
-  }
-
   private updatePettingAndHearts(dt: number): void {
-    // Update floating 3D hearts
-    for (let i = this.floatingHearts.length - 1; i >= 0; i--) {
-      const h = this.floatingHearts[i]!
-      h.elapsed += dt
-      if (h.elapsed < 0) continue
-      const t = h.elapsed / h.duration
-      if (t >= 1) {
-        this.scene.remove(h.sprite)
-        h.sprite.material.dispose()
-        this.floatingHearts.splice(i, 1)
-        continue
-      }
-      h.sprite.position.y += h.velY * dt
-      h.sprite.position.x += Math.sin(t * Math.PI * 2) * h.driftX * dt
-      h.sprite.material.opacity = 1 - t * t
-      const pop = t < 0.2 ? 0.5 + (t / 0.2) * 0.65 : 1.15 - (t - 0.2) * 0.35
-      h.sprite.scale.setScalar(0.36 * pop)
-    }
+    this.pettingFx.update(dt)
 
     const anim = this.pettingAnim
     if (!anim) return
@@ -540,7 +469,7 @@ export class WorldRuntime {
       baseAnimalZRot: obj.rotation.z,
       canScoot: !obj.userData?.waterArea && target.speciesKey !== 'cow' && target.speciesKey !== 'buffalo' && target.speciesKey !== 'horse' && dist > 1.25 && dist < 3.6,
     }
-    this.spawnFloatingHearts(obj, 3)
+    this.pettingFx.spawnHearts(obj, 3)
     return { kind: 'animal', name: pet.label, pet }
   }
 
@@ -1152,84 +1081,28 @@ export class WorldRuntime {
   setCameraPreset(preset: CameraPreset, instant = false): void {
     this.cameraPreset = preset
     this.player.visible = preset !== 'first_person'
-    if (preset === 'first_person') {
-      this.controls.minDistance = 0.5
-      this.controls.maxDistance = 4
-    } else if (preset === 'follow' || preset === 'selfie') {
-      this.controls.minDistance = 2.0
-      this.controls.maxDistance = 20
-    } else {
-      this.controls.minDistance = 3.5
-      this.controls.maxDistance = 85
-    }
+    const limits = getCameraDistanceLimits(preset)
+    this.controls.minDistance = limits.min
+    this.controls.maxDistance = limits.max
     this.applyCameraPreset(instant ? 1 : 0.65)
     this.onCameraPresetChange?.(preset)
   }
 
   private applyCameraPreset(alpha: number): void {
-    const px = this.player.position.x
-    const pz = this.player.position.z
-    const yaw = this.player.rotation.y
-    const fx = Math.sin(yaw)
-    const fz = Math.cos(yaw)
-    const indoorScale = this.activeInterior ? 0.65 : 1
-    const mountBoostY = this.mountedAnimal ? this.mountedAnimal.seatHeight * 0.72 : 0
-
-    switch (this.cameraPreset) {
-      case 'first_person':
-        this.desiredCamPos.set(px + fx * 0.16, 1.62 + mountBoostY, pz + fz * 0.16)
-        this.desiredCamTarget.set(px + fx * 3.2, 1.5 + mountBoostY, pz + fz * 3.2)
-        break
-      case 'follow': {
-        const dist = (this.mountedAnimal ? 6.6 : 5.2) * indoorScale
-        const height = (this.mountedAnimal ? 3.9 : 2.8) * indoorScale + 0.3
-        this.desiredCamPos.set(px - fx * dist, height, pz - fz * dist)
-        this.desiredCamTarget.set(px + fx * 1.4, 1.35 + mountBoostY * 0.5, pz + fz * 1.4)
-        break
-      }
-      case 'selfie': {
-        const dist = 3.2
-        this.desiredCamPos.set(px + fx * dist, 1.68, pz + fz * dist)
-        this.desiredCamTarget.set(px, 1.32, pz)
-        break
-      }
-      case 'near': {
-        const off = this.camera.position.clone().sub(this.controls.target)
-        off.y = 0
-        if (off.lengthSq() < 0.01) off.set(1, 0, 1)
-        off.normalize().multiplyScalar(5.8 * indoorScale)
-        this.desiredCamTarget.set(px, 1.35, pz)
-        this.desiredCamPos.set(px + off.x, 3.8 * indoorScale + 0.4, pz + off.z)
-        break
-      }
-      case 'medium': {
-        const off = this.camera.position.clone().sub(this.controls.target)
-        off.y = 0
-        if (off.lengthSq() < 0.01) off.set(10, 0, 13)
-        off.normalize().multiplyScalar(14.5 * indoorScale)
-        this.desiredCamTarget.set(px, 1.45, pz)
-        this.desiredCamPos.set(px + off.x, 10.0 * indoorScale + 0.8, pz + off.z)
-        break
-      }
-      case 'far': {
-        const off = this.camera.position.clone().sub(this.controls.target)
-        off.y = 0
-        if (off.lengthSq() < 0.01) off.set(18, 0, 22)
-        off.normalize().multiplyScalar(32.0 * indoorScale)
-        this.desiredCamTarget.set(px, 1.2, pz)
-        this.desiredCamPos.set(px + off.x, 22.0 * indoorScale + 2.0, pz + off.z)
-        break
-      }
-      case 'top': {
-        const off = this.camera.position.clone().sub(this.controls.target)
-        off.y = 0
-        if (off.lengthSq() < 0.01) off.set(0.1, 0, 1)
-        off.normalize().multiplyScalar(16.0 * indoorScale)
-        this.desiredCamTarget.set(px, 0.8, pz)
-        this.desiredCamPos.set(px + off.x, 38.0 * indoorScale + 3.0, pz + off.z)
-        break
-      }
-    }
+    computeCameraPresetPose(
+      {
+        preset: this.cameraPreset,
+        playerPos: this.player.position,
+        playerYaw: this.player.rotation.y,
+        currentCamPos: this.camera.position,
+        currentTarget: this.controls.target,
+        isIndoor: Boolean(this.activeInterior),
+        isMounted: Boolean(this.mountedAnimal),
+        mountSeatHeight: this.mountedAnimal?.seatHeight ?? 0,
+      },
+      this.desiredCamPos,
+      this.desiredCamTarget,
+    )
 
     if (alpha >= 0.99) {
       this.camera.position.copy(this.desiredCamPos)
@@ -1319,21 +1192,10 @@ export class WorldRuntime {
     for (const interior of this.cachedInteriors.values()) {
       disposeTree(interior.group)
     }
-    for (const heart of this.floatingHearts) {
-      heart.sprite.parent?.remove(heart.sprite)
-      if (!disposedMaterials.has(heart.sprite.material)) {
-        disposedMaterials.add(heart.sprite.material)
-        heart.sprite.material.dispose()
-      }
-    }
-    this.floatingHearts = []
-    if (this.heartTexture) {
-      this.heartTexture.dispose()
-      this.heartTexture = null
-    }
     this.endDialogue()
     this.stopCameraTimeline()
     this.atmosphere.dispose()
+    this.pettingFx.dispose()
     this.cachedInteriors.clear()
     this.activeInterior = null
     this.companionObject = null
