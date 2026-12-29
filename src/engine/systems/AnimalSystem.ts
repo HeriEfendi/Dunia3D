@@ -202,19 +202,34 @@ function allocateRuminantEatingSlots(animals: THREE.Group[], dt: number, time: n
   }
 }
 
+export interface AnimalUpdateOptions {
+  cameraPosition?: THREE.Vector3
+  throttleDistSq?: number
+  frameCounter?: number
+  separationPasses?: number
+}
+
 export function updateAnimals(
   animals: THREE.Group[],
   dt: number,
   time: number,
   obstacles?: WorldObstacles,
   playerPosition?: THREE.Vector3,
+  options?: AnimalUpdateOptions,
 ): void {
   allocateRuminantEatingSlots(animals, dt, time)
+  const camPos = options?.cameraPosition
+  const throttleDistSq = options?.throttleDistSq ?? 784
+  const frameCounter = options?.frameCounter ?? 0
+  const separationPasses = Math.max(1, Math.min(3, options?.separationPasses ?? 2))
   for (const animal of animals) {
     if (animal.userData.__isMounted) continue
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
     const rig = animal.userData.animation as Partial<CartoonAnimalRig> | undefined
     if (!ai) continue
+
+    const farFromCam = camPos ? animal.position.distanceToSquared(camPos) > throttleDistSq : false
+    const skipHeavyThisFrame = farFromCam && (frameCounter & 3) !== (animal.id & 3)
 
     const isChicken = animal.userData.species === 'chicken'
     const isSheep = animal.userData.species === 'sheep'
@@ -276,7 +291,7 @@ export function updateAnimals(
           animal.position.z += Math.cos(animal.rotation.y) * speed * dt
           if (waterArea) clampToWaterArea(animal.position, waterArea, radius)
           else clampToRegion(animal.position, ai.region, radius)
-          if (obstacles) {
+          if (obstacles && !skipHeavyThisFrame) {
             const dynamic = buildDynamicObstacles(animals, animal, obstacles, playerPosition, waterArea)
             resolveWorldCollision(animal.position, radius, dynamic)
           }
@@ -296,7 +311,9 @@ export function updateAnimals(
       : !moving && ai.wait > 0 && Math.sin(time * 0.45 + animal.id * 1.7) > 0.35
     const running = isSheep && ai.sheepFleeTimer > 0
     const startled = isChicken ? ai.startleTimer > 0 : running
-    rig?.update?.(dt, moving, grazing, startled, running)
+    if (!skipHeavyThisFrame) {
+      rig?.update?.(dt, moving, grazing, startled, running)
+    }
 
     const normalHop = ai.hop && moving ? Math.abs(Math.sin(ai.phase)) * 0.06 : 0
     const startleProgress = ai.startleTimer > 0 ? 1 - ai.startleTimer / CHICKEN_JUMP_DURATION : 1
@@ -308,7 +325,7 @@ export function updateAnimals(
   }
 
   // Pairwise positional separation keeps every animal solid against every other animal.
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < separationPasses; pass++) {
     for (let i = 0; i < animals.length; i++) {
       for (let j = i + 1; j < animals.length; j++) {
         const first = animals[i]!

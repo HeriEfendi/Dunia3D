@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { WorldRuntime, type CameraPreset, type CompanionPetKind, type MountTarget, type NearbyFurnitureTarget, type NearbyInteractionTarget, type PlayerPosture, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
+import { WorldRuntime, type CameraPreset, type CompanionPetKind, type GraphicsQuality, type MountTarget, type NearbyFurnitureTarget, type NearbyInteractionTarget, type PlayerPosture, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
 import type { BuildingInteriorDef } from './worlds/interiors'
@@ -483,6 +483,24 @@ function takeScreenshot(): void {
   link.click()
   bumpActivity('take_photo')
 }
+function detectDefaultQuality(): GraphicsQuality {
+  if (typeof window === 'undefined') return 'medium'
+  const saved = window.localStorage?.getItem('dunia3d.graphicsQuality')
+  if (saved === 'low' || saved === 'medium' || saved === 'high') return saved
+  return window.matchMedia?.('(pointer: coarse)').matches ? 'low' : 'medium'
+}
+const graphicsQuality = ref<GraphicsQuality>(detectDefaultQuality())
+const qualityLabel = computed(() =>
+  graphicsQuality.value === 'low' ? 'Rendah' : graphicsQuality.value === 'high' ? 'Tinggi' : 'Sedang',
+)
+function setGraphicsQuality(quality: GraphicsQuality): void {
+  graphicsQuality.value = quality
+  world?.setGraphicsQuality(quality)
+  try {
+    window.localStorage?.setItem('dunia3d.graphicsQuality', quality)
+  } catch { /* ignore */ }
+}
+
 const uiMode = ref<'compact' | 'classic'>(
   typeof window !== 'undefined' && window.localStorage?.getItem('dunia3d.uiMode') === 'classic'
     ? 'classic'
@@ -568,6 +586,7 @@ function mountWorld(): void {
     if (mountedNewVehicle) bumpActivity('drive_vehicle')
   })
   world.setTime(worldTime.value)
+  world.setGraphicsQuality(graphicsQuality.value)
   world.setWeatherPhaseCallback((phase) => { weatherPhase.value = phase })
   world.setWeather(weather.value)
   world.teleport(activeLocation.value)
@@ -1113,6 +1132,14 @@ async function save(): Promise<void> {
         <div class="ui-switch-row">
           <span>Tampilan: <strong>{{ uiMode === 'compact' ? 'Ringkas' : 'Klasik' }}</strong></span>
           <button @click="toggleUiMode">{{ uiMode === 'compact' ? 'Pakai Klasik' : 'Pakai Ringkas' }}</button>
+        </div>
+        <div class="ui-switch-row quality-row">
+          <span>Grafik: <strong>{{ qualityLabel }}</strong></span>
+          <div class="quality-pills">
+            <button :class="{ active: graphicsQuality === 'low' }" @click="setGraphicsQuality('low')">Rendah</button>
+            <button :class="{ active: graphicsQuality === 'medium' }" @click="setGraphicsQuality('medium')">Sedang</button>
+            <button :class="{ active: graphicsQuality === 'high' }" @click="setGraphicsQuality('high')">Tinggi</button>
+          </div>
         </div>
         <button class="drawer-save-btn" :class="{ dirty: saveState === 'Belum disimpan' }" @click="save">
           <Save :size="15" />

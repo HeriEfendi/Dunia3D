@@ -42,6 +42,9 @@ export class AtmosphereSystem {
   })
   private dustPool: DustParticle[] = []
   private dustCooldown = 0
+  private readonly maxFireflies = 44
+  private readonly maxRainLines = 280
+  private qualityScale = 1
 
   constructor(private readonly scene: THREE.Scene) {
     this.group.name = 'AtmosphereSystem'
@@ -137,6 +140,12 @@ export class AtmosphereSystem {
 
   getPhase(): WeatherPhase {
     return this.phase
+  }
+
+  setQualityScale(scale: number): void {
+    this.qualityScale = THREE.MathUtils.clamp(scale, 0.35, 1)
+    this.fireflies.geometry.setDrawRange(0, Math.round(this.maxFireflies * this.qualityScale))
+    this.rainLines.geometry.setDrawRange(0, Math.round(this.maxRainLines * this.qualityScale) * 2)
   }
 
   getCloudCover(): number {

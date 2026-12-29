@@ -1,21 +1,30 @@
 import * as THREE from 'three'
 import { mesh, type Vec3 } from '../core'
 
+const trunkGeoCache = new Map<string, THREE.BufferGeometry>()
+const coneGeoCache = new Map<string, THREE.BufferGeometry>()
+let sharedCanopyGeo: THREE.IcosahedronGeometry | null = null
+
 /** Reusable flared tree trunk with root buttresses resting at y = 0. */
 export function createFlaredTrunk(height: number, topR: number, botR: number, bark: THREE.Material): THREE.Mesh {
-  const geo = new THREE.CylinderGeometry(topR, botR, height, 10, 4)
-  const pos = geo.attributes.position as THREE.BufferAttribute
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    const t = (y + height * 0.5) / height
-    if (t < 0.28) {
-      const angle = Math.atan2(z, x)
-      const flare = 1 + (1 - t / 0.28) * (0.34 + 0.22 * Math.sin(angle * 4))
-      pos.setX(i, x * flare)
-      pos.setZ(i, z * flare)
+  const key = `${height}|${topR}|${botR}`
+  let geo = trunkGeoCache.get(key)
+  if (!geo) {
+    geo = new THREE.CylinderGeometry(topR, botR, height, 10, 4)
+    const pos = geo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+      const t = (y + height * 0.5) / height
+      if (t < 0.28) {
+        const angle = Math.atan2(z, x)
+        const flare = 1 + (1 - t / 0.28) * (0.34 + 0.22 * Math.sin(angle * 4))
+        pos.setX(i, x * flare)
+        pos.setZ(i, z * flare)
+      }
     }
+    geo.computeVertexNormals()
+    trunkGeoCache.set(key, geo)
   }
-  geo.computeVertexNormals()
   const trunk = new THREE.Mesh(geo, bark)
   trunk.position.set(0, height * 0.5, 0)
   trunk.castShadow = true
@@ -31,6 +40,9 @@ export function createScallopedCone(
   lobes: number,
   droop: number,
 ): THREE.BufferGeometry {
+  const key = `${radius}|${height}|${radialSegs}|${lobes}|${droop}`
+  const cached = coneGeoCache.get(key)
+  if (cached) return cached
   const geo = new THREE.ConeGeometry(radius, height, radialSegs, 3)
   const pos = geo.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < pos.count; i++) {
@@ -46,6 +58,7 @@ export function createScallopedCone(
     }
   }
   geo.computeVertexNormals()
+  coneGeoCache.set(key, geo)
   return geo
 }
 
@@ -57,9 +70,9 @@ export interface CanopyCluster {
 
 /** Reusable multi-cluster broadleaf foliage crown builder (for oak, maple, apple/fruit trees, bushes). */
 export function addCanopyClusters(parent: THREE.Object3D, clusters: CanopyCluster[], materials: THREE.Material[]): void {
-  const geo = new THREE.IcosahedronGeometry(1, 1)
+  if (!sharedCanopyGeo) sharedCanopyGeo = new THREE.IcosahedronGeometry(1, 1)
   for (const c of clusters) {
-    const blob = mesh(parent, geo, materials[c.matIndex % materials.length]!, c.pos)
+    const blob = mesh(parent, sharedCanopyGeo, materials[c.matIndex % materials.length]!, c.pos)
     blob.scale.set(...c.scale)
     blob.rotation.set(c.pos[0] * 0.4, c.pos[2] * 0.6, c.pos[1] * 0.2)
   }

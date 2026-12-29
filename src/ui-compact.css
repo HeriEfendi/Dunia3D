@@ -343,6 +343,24 @@
   cursor: pointer;
 }
 
+.quality-pills {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.quality-pills button {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  padding: 3px 7px;
+  font-size: 10px;
+}
+
+.quality-pills button.active {
+  background: rgba(46, 204, 113, 0.24);
+  border-color: rgba(46, 204, 113, 0.55);
+  color: #9bf3bf;
+}
+
 /* ---------------- Compact Bottom Dock ---------------- */
 .app-shell[data-ui='compact'] .time-controls {
   top: max(54px, calc(env(safe-area-inset-top) + 46px));

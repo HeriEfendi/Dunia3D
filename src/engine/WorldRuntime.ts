@@ -18,6 +18,52 @@ import { PettingFx } from './systems/PettingFx'
 
 export type { CameraPreset }
 
+export type GraphicsQuality = 'low' | 'medium' | 'high'
+
+interface QualityProfile {
+  pixelRatioCap: number
+  shadows: boolean
+  shadowMapSize: number
+  visibleClouds: number
+  particleScale: number
+  npcThrottleDistSq: number
+  animalThrottleDistSq: number
+  animalSeparationPasses: number
+}
+
+const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
+  low: {
+    pixelRatioCap: 1.0,
+    shadows: false,
+    shadowMapSize: 512,
+    visibleClouds: 4,
+    particleScale: 0.45,
+    npcThrottleDistSq: 324,     // 18 m
+    animalThrottleDistSq: 324,  // 18 m
+    animalSeparationPasses: 1,
+  },
+  medium: {
+    pixelRatioCap: 1.5,
+    shadows: true,
+    shadowMapSize: 1024,
+    visibleClouds: 6,
+    particleScale: 0.75,
+    npcThrottleDistSq: 784,     // 28 m
+    animalThrottleDistSq: 625,  // 25 m
+    animalSeparationPasses: 2,
+  },
+  high: {
+    pixelRatioCap: 2.0,
+    shadows: true,
+    shadowMapSize: 2048,
+    visibleClouds: 8,
+    particleScale: 1.0,
+    npcThrottleDistSq: 1764,    // 42 m
+    animalThrottleDistSq: 1444, // 38 m
+    animalSeparationPasses: 3,
+  },
+}
+
 export type CompanionPetKind = 'none' | 'dog' | 'cat' | 'rabbit'
 
 export type PlayerPosture = 'standing' | 'sitting' | 'sleeping'
@@ -179,6 +225,7 @@ export class WorldRuntime {
     isVehicle: boolean
   } | null = null
   private atmosphere: AtmosphereSystem
+  private graphicsQuality: GraphicsQuality = 'medium'
   private readonly vehicleHeadlight = new THREE.PointLight(0xfff3b0, 0, 18, 1.6)
   private onMountStateChange?: (state: MountState) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
@@ -229,12 +276,45 @@ export class WorldRuntime {
     this.player.add(this.vehicleHeadlight)
     this.atmosphere = new AtmosphereSystem(this.scene)
     this.pettingFx = new PettingFx(this.scene)
+    this.setGraphicsQuality(this.graphicsQuality)
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
     window.addEventListener('resize', this.onResize)
     this.setTime(this.currentTime)
     this.resize()
     this.animate()
+  }
+
+  setGraphicsQuality(quality: GraphicsQuality): void {
+    this.graphicsQuality = quality
+    const profile = QUALITY_PROFILES[quality]
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, profile.pixelRatioCap))
+    this.renderer.shadowMap.enabled = profile.shadows
+    const dayNightState = this.scene.userData.dayNight as DayNightState | undefined
+    if (dayNightState?.sun) {
+      dayNightState.sun.castShadow = profile.shadows
+      const s = dayNightState.sun.shadow
+      if (s.mapSize.x !== profile.shadowMapSize || s.mapSize.y !== profile.shadowMapSize) {
+        s.mapSize.set(profile.shadowMapSize, profile.shadowMapSize)
+        if (s.map) {
+          s.map.dispose()
+          s.map = null
+        }
+      }
+    }
+    this.renderer.shadowMap.needsUpdate = true
+    const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
+    if (clouds) {
+      for (let i = 0; i < clouds.length; i++) {
+        clouds[i]!.visible = i < profile.visibleClouds
+      }
+    }
+    this.atmosphere.setQualityScale(profile.particleScale)
+    this.resize()
+  }
+
+  getGraphicsQuality(): GraphicsQuality {
+    return this.graphicsQuality
   }
 
   teleport(location: WorldLocation): void {
@@ -1435,6 +1515,7 @@ export class WorldRuntime {
       this.nearbyDoor = nextDoor
       this.onInteriorChange?.({ active: null, nearby: nextDoor })
     }
+    const qualityProfile = QUALITY_PROFILES[this.graphicsQuality]
     this.frameCounter = (this.frameCounter + 1) & 3
     if (inFarmstead) npcs?.forEach((npc) => {
       const routine = npc.userData.routineUpdate as ((delta: number) => void) | undefined
@@ -1445,7 +1526,7 @@ export class WorldRuntime {
         else anim?.update?.(delta, false)
       }
       const distSq = npc.position.distanceToSquared(this.camera.position)
-      if (distSq > 784) {
+      if (distSq > qualityProfile.npcThrottleDistSq) {
         const pending = ((npc.userData.pendingAnimDt as number | undefined) ?? 0) + dt
         if (this.frameCounter === 0) {
           runNpc(pending)
@@ -1612,7 +1693,21 @@ export class WorldRuntime {
         if (wrist) wrist.rotation.x = moving ? -bend * 0.25 : wrist.rotation.x * 0.78
       })
     }
-    if (inFarmstead && animals) updateAnimals(animals, dt, elapsed, this.scene.userData.obstacles as WorldObstacles | undefined, this.player.position)
+    if (inFarmstead && animals) {
+      updateAnimals(
+        animals,
+        dt,
+        elapsed,
+        this.scene.userData.obstacles as WorldObstacles | undefined,
+        this.player.position,
+        {
+          cameraPosition: this.camera.position,
+          throttleDistSq: qualityProfile.animalThrottleDistSq,
+          frameCounter: this.frameCounter,
+          separationPasses: qualityProfile.animalSeparationPasses,
+        },
+      )
+    }
     if (this.selectionRing.visible) this.syncSelectionRing()
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (inFarmstead && blades) blades.rotation.z += dt * 0.9

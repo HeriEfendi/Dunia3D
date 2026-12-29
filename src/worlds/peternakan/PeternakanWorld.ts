@@ -446,16 +446,15 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   })
 
   const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+  const sharedCloudGeo = new THREE.SphereGeometry(1, 8, 6)
   const clouds: THREE.Group[] = []
   for (let i = 0; i < 8; i++) {
     const cloud = new THREE.Group()
     for (let j = 0; j < 5; j++) {
-      const puff = new THREE.Mesh(
-        new THREE.SphereGeometry(3 + ((i * 13 + j * 7) % 25) / 10, 10, 8),
-        cloudMaterial,
-      )
+      const r = 3 + ((i * 13 + j * 7) % 25) / 10
+      const puff = new THREE.Mesh(sharedCloudGeo, cloudMaterial)
       puff.position.set(j * 3.2 - 6, ((i * j) % 15) / 10, (i + j * 3) % 3)
-      puff.scale.y = 0.6
+      puff.scale.set(r, r * 0.6, r)
       cloud.add(puff)
     }
     cloud.position.set(-90 + i * 23, 32 + ((i * 7) % 12), -70 + ((i * 19) % 140))

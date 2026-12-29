@@ -36,9 +36,22 @@ export type TreeVariety =
   | 'bush'
   | 'flowers'
 
+const fruitGeo = new THREE.SphereGeometry(0.18, 8, 8)
+const fruitMatCache = new Map<number, THREE.MeshStandardMaterial>()
+const limbGeo = new THREE.CylinderGeometry(0.08, 0.15, 1.35, 7)
+const bambooStalkMat = new THREE.MeshStandardMaterial({ color: 0x5ca642, roughness: 0.54 })
+const bambooLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b8e3e, roughness: 0.68 })
+const bambooStalkGeoCache = new Map<number, THREE.CylinderGeometry>()
+const flowerColors = [0xe74c3c, 0xf1c40f, 0xff7eb9, 0x5dade2, 0xffffff]
+const flowerGeo = new THREE.SphereGeometry(0.11, 7, 7)
+const flowerMaterials = flowerColors.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.48 }))
+
 function addFruitDots(parent: THREE.Object3D, color: number): void {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 })
-  const geo = new THREE.SphereGeometry(0.18, 8, 8)
+  let mat = fruitMatCache.get(color)
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 })
+    fruitMatCache.set(color, mat)
+  }
   for (const [fx, fy, fz] of [
     [-0.95, 3.25, 0.75],
     [0.98, 3.45, 0.45],
@@ -47,7 +60,7 @@ function addFruitDots(parent: THREE.Object3D, color: number): void {
     [0.18, 4.35, 0.62],
     [-0.78, 3.95, -0.25],
   ] as const) {
-    mesh(parent, geo, mat, [fx, fy, fz])
+    mesh(parent, fruitGeo, mat, [fx, fy, fz])
   }
 }
 
@@ -58,7 +71,7 @@ function buildBroadleaf(g: THREE.Group, materials: THREE.Material[], bark: THREE
     [-0.50, -0.25, -0.24, 2.35, -0.18],
     [0.10, 0.52, -0.32, 2.30, 0.08],
   ] as const) {
-    const limb = mesh(g, new THREE.CylinderGeometry(0.08, 0.15, 1.35, 7), bark, [ox * 0.8, oy + 0.45, oz * 0.8])
+    const limb = mesh(g, limbGeo, bark, [ox * 0.8, oy + 0.45, oz * 0.8])
     limb.rotation.x = rx
     limb.rotation.z = rz
   }
@@ -120,8 +133,6 @@ export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): TH
       return g
     }
     case 'bamboo': {
-      const stalkMat = new THREE.MeshStandardMaterial({ color: 0x5ca642, roughness: 0.54 })
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b8e3e, roughness: 0.68 })
       for (const [bx, bz, bh, lean] of [
         [0, 0, 4.4, 0.05],
         [-0.36, 0.24, 3.8, -0.08],
@@ -129,12 +140,17 @@ export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): TH
         [-0.22, -0.32, 3.5, -0.05],
         [0.26, -0.28, 3.2, 0.07],
       ] as const) {
-        const stalk = mesh(g, new THREE.CylinderGeometry(0.085, 0.105, bh, 7), stalkMat, [bx, bh * 0.5, bz])
+        let stalkGeo = bambooStalkGeoCache.get(bh)
+        if (!stalkGeo) {
+          stalkGeo = new THREE.CylinderGeometry(0.085, 0.105, bh, 7)
+          bambooStalkGeoCache.set(bh, stalkGeo)
+        }
+        const stalk = mesh(g, stalkGeo, bambooStalkMat, [bx, bh * 0.5, bz])
         stalk.rotation.z = lean
         addCanopyClusters(g, [
           { pos: [bx + lean * 2, bh + 0.15, bz], scale: [0.46, 0.26, 0.42], matIndex: 0 },
           { pos: [bx + lean * 1.4 + 0.22, bh - 0.55, bz], scale: [0.34, 0.2, 0.3], matIndex: 0 },
-        ], [leafMat])
+        ], [bambooLeafMat])
       }
       return g
     }
@@ -151,15 +167,13 @@ export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): TH
         ],
         bushMaterials,
       )
-      const flowerColors = [0xe74c3c, 0xf1c40f, 0xff7eb9, 0x5dade2, 0xffffff]
-      const fGeo = new THREE.SphereGeometry(0.11, 7, 7)
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2
         const r = 0.28 + (i % 2) * 0.26
         mesh(
           g,
-          fGeo,
-          new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length]!, roughness: 0.48 }),
+          flowerGeo,
+          flowerMaterials[i % flowerMaterials.length]!,
           [Math.cos(a) * r, 0.46 + (i % 2) * 0.08, Math.sin(a) * r],
         )
       }
