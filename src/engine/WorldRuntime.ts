@@ -1715,6 +1715,7 @@ export class WorldRuntime {
     this.vehicleHeadlight.intensity = isNightNow && this.mountedAnimal?.isVehicle ? 2.6 : 0
     this.atmosphere.update(dt, elapsed, this.player.position, moving, isNightNow, Boolean(this.activeInterior))
     // Blend thick dark clouds and dimmed sun during daytime overcast/rain
+    const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     const cover = isNightNow ? 0 : this.atmosphere.getCloudCover()
     const cloudMat = this.scene.userData.cloudMaterial as THREE.MeshBasicMaterial | undefined
     if (cloudMat && !isNightNow) {
@@ -1740,7 +1741,6 @@ export class WorldRuntime {
         if (this.scene.fog) this.scene.fog.color.copy(this.tmpColor)
       }
     }
-    const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     clouds?.forEach((cloud) => { cloud.position.x += dt * 0.8; if (cloud.position.x > 100) cloud.position.x = -100 })
     if (this.timelineRunner) {
       const sample = this.timelineRunner.step(dt)

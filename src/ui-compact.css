@@ -896,10 +896,10 @@
 .activity-widget {
   position: absolute;
   z-index: 16;
-  top: max(12px, env(safe-area-inset-top));
+  bottom: max(14px, env(safe-area-inset-bottom));
   left: max(12px, env(safe-area-inset-left));
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: flex-start;
   gap: 6px;
 }
