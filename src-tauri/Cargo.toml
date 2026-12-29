@@ -1,6 +1,6 @@
 [package]
 name = "dunia3d"
-version = "0.1.4"
+version = "0.2.0"
 description = "Dunia3D open-world creator"
 authors = ["Dunia3D"]
 edition = "2021"
