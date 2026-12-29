@@ -1220,14 +1220,48 @@ export class WorldRuntime {
     this.controls.dispose()
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp)
-    this.scene.traverse((object) => {
-      if (object.userData?.dispose && typeof object.userData.dispose === 'function') object.userData.dispose()
-      if (object instanceof THREE.Mesh) {
-        object.geometry.dispose()
-        const materials = Array.isArray(object.material) ? object.material : [object.material]
-        materials.forEach((material) => material.dispose())
+
+    const disposedObjects = new Set<THREE.Object3D>()
+    const disposedMaterials = new Set<THREE.Material>()
+    const disposeTree = (root: THREE.Object3D): void => {
+      root.traverse((object) => {
+        if (disposedObjects.has(object)) return
+        disposedObjects.add(object)
+        if (object.userData?.dispose && typeof object.userData.dispose === 'function') object.userData.dispose()
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose()
+          const materials = Array.isArray(object.material) ? object.material : [object.material]
+          materials.forEach((material) => {
+            if (!disposedMaterials.has(material)) {
+              disposedMaterials.add(material)
+              material.dispose()
+            }
+          })
+        } else if (object instanceof THREE.Sprite) {
+          if (!disposedMaterials.has(object.material)) {
+            disposedMaterials.add(object.material)
+            object.material.dispose()
+          }
+        }
+      })
+    }
+
+    disposeTree(this.scene)
+    for (const interior of this.cachedInteriors.values()) {
+      disposeTree(interior.group)
+    }
+    for (const heart of this.floatingHearts) {
+      heart.sprite.parent?.remove(heart.sprite)
+      if (!disposedMaterials.has(heart.sprite.material)) {
+        disposedMaterials.add(heart.sprite.material)
+        heart.sprite.material.dispose()
       }
-    })
+    }
+    this.floatingHearts = []
+    if (this.heartTexture) {
+      this.heartTexture.dispose()
+      this.heartTexture = null
+    }
     this.endDialogue()
     this.cachedInteriors.clear()
     this.activeInterior = null

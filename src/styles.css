@@ -471,6 +471,59 @@ body {
   gap: 11px;
 }
 
+.builder-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.history-btns button,
+.snap-btns button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel-elev);
+  color: #c9d7e7;
+  font: 600 10px 'DM Sans', sans-serif;
+  padding: 5px 7px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.history-btns button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.snap-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.snap-btns span {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.snap-btns button {
+  flex: 1;
+  padding: 4px 4px;
+  font-size: 9.5px;
+}
+
+.snap-btns button.active {
+  background: rgba(241, 196, 15, 0.2);
+  border-color: rgba(241, 196, 15, 0.65);
+  color: #fde68a;
+}
+
 .builder-tabs {
   display: flex;
   flex-wrap: wrap;

@@ -76,8 +76,94 @@ const mode = ref<RuntimeMode>('explore')
 const armedAsset = ref<string | null>(null)
 const selectedEntityId = ref<string | null>(null)
 const catalogFilter = ref<'all' | 'animal' | 'plant' | 'building' | 'vehicle'>('all')
+const snapGrid = ref<0 | 0.5 | 1 | 2>(0)
 const newLocationName = ref('')
 const buildMessage = ref('')
+
+type BuildAction =
+  | { kind: 'add'; entity: WorldEntity }
+  | { kind: 'remove'; entity: WorldEntity }
+  | { kind: 'update'; before: WorldEntity; after: WorldEntity }
+
+const undoStack = ref<BuildAction[]>([])
+const redoStack = ref<BuildAction[]>([])
+const canUndo = computed(() => undoStack.value.length > 0)
+const canRedo = computed(() => redoStack.value.length > 0)
+const MAX_BUILD_HISTORY = 50
+
+function pushBuildAction(action: BuildAction): void {
+  undoStack.value.push(action)
+  if (undoStack.value.length > MAX_BUILD_HISTORY) undoStack.value.shift()
+  redoStack.value = []
+}
+
+function snapCoord(value: number): number {
+  const step = snapGrid.value
+  if (!step) return Number(value.toFixed(2))
+  return Number((Math.round(value / step) * step).toFixed(2))
+}
+
+function snapPoint(point: [number, number, number]): [number, number, number] {
+  return [snapCoord(point[0]), point[1], snapCoord(point[2])]
+}
+
+function applyBuildEntity(entity: WorldEntity): void {
+  const cloned = structuredClone(entity)
+  const idx = project.value.entities.findIndex((item) => item.id === cloned.id)
+  if (idx >= 0) project.value.entities[idx] = cloned
+  else project.value.entities.push(cloned)
+  if (world) {
+    if (!world.updateEntityTransform(cloned)) world.spawnEntity(cloned)
+    world.selectEntity(cloned.id)
+  }
+  selectedEntityId.value = cloned.id
+}
+
+function undoBuild(): void {
+  const action = undoStack.value.pop()
+  if (!action) return
+  redoStack.value.push(action)
+  if (action.kind === 'add') {
+    const idx = project.value.entities.findIndex((item) => item.id === action.entity.id)
+    if (idx >= 0) project.value.entities.splice(idx, 1)
+    world?.removeEntity(action.entity.id)
+    if (selectedEntityId.value === action.entity.id) {
+      selectedEntityId.value = null
+      world?.selectEntity(null)
+    }
+    buildMessage.value = `Undo tambah: ${action.entity.id}`
+  } else if (action.kind === 'remove') {
+    applyBuildEntity(action.entity)
+    buildMessage.value = `Undo hapus: ${action.entity.id}`
+  } else {
+    applyBuildEntity(action.before)
+    buildMessage.value = `Undo ubah: ${action.before.id}`
+  }
+  markDirty()
+}
+
+function redoBuild(): void {
+  const action = redoStack.value.pop()
+  if (!action) return
+  undoStack.value.push(action)
+  if (action.kind === 'add') {
+    applyBuildEntity(action.entity)
+    buildMessage.value = `Redo tambah: ${action.entity.id}`
+  } else if (action.kind === 'remove') {
+    const idx = project.value.entities.findIndex((item) => item.id === action.entity.id)
+    if (idx >= 0) project.value.entities.splice(idx, 1)
+    world?.removeEntity(action.entity.id)
+    if (selectedEntityId.value === action.entity.id) {
+      selectedEntityId.value = null
+      world?.selectEntity(null)
+    }
+    buildMessage.value = `Redo hapus: ${action.entity.id}`
+  } else {
+    applyBuildEntity(action.after)
+    buildMessage.value = `Redo ubah: ${action.after.id}`
+  }
+  markDirty()
+}
 const chunkStats = ref<ChunkStreamStats | null>(null)
 const activeZoneId = ref<WorldZoneId>('farmstead')
 const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city'])
@@ -376,6 +462,21 @@ function onDoorKeyDown(event: KeyboardEvent): void {
   const key = event.key.toLowerCase()
   const tag = (event.target as HTMLElement | null)?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  if ((event.ctrlKey || event.metaKey) && key === 'z') {
+    if (mode.value === 'build' || canUndo.value || canRedo.value) {
+      event.preventDefault()
+      if (event.shiftKey) redoBuild()
+      else undoBuild()
+    }
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && key === 'y') {
+    if (mode.value === 'build' || canRedo.value) {
+      event.preventDefault()
+      redoBuild()
+    }
+    return
+  }
   if (key === 'escape' && dialogue.value) {
     closeDialogue()
     return
@@ -490,23 +591,25 @@ function placeEntityAt(point: [number, number, number]): void {
   if (!armedAsset.value || !world) return
   const def = findCatalogAsset(armedAsset.value)
   if (!def) return
+  const snapped = snapPoint(point)
   const seed = Math.floor(Math.random() * 10_000)
   const entity: WorldEntity = {
     id: createEntityId(def.asset),
     type: def.type,
     asset: def.asset,
-    position: point,
+    position: snapped,
     scale: def.defaultScale,
     variant: seed % 6,
     seed,
     data: def.defaultData
       ? {
           ...structuredClone(def.defaultData),
-          ...(def.type === 'animal' ? { region: [point[0] - 6, point[0] + 6, point[2] - 6, point[2] + 6] as [number, number, number, number] } : {}),
+          ...(def.type === 'animal' ? { region: [snapped[0] - 6, snapped[0] + 6, snapped[2] - 6, snapped[2] + 6] as [number, number, number, number] } : {}),
         }
       : undefined,
   }
   project.value.entities.push(entity)
+  pushBuildAction({ kind: 'add', entity: structuredClone(entity) })
   markDirty()
   world.spawnEntity(entity)
   world.selectEntity(entity.id)
@@ -519,29 +622,59 @@ function placeEntityAt(point: [number, number, number]): void {
 function moveEntityTo(id: string, point: [number, number, number]): void {
   const entity = project.value.entities.find((item) => item.id === id)
   if (!entity || !world) return
+  const snapped = snapPoint(point)
   const baseY = entity.data?.baseY ?? 0
-  entity.position = [point[0], baseY, point[2]]
+  if (entity.position[0] === snapped[0] && entity.position[2] === snapped[2]) return
+  const before = structuredClone(entity)
+  entity.position = [snapped[0], baseY, snapped[2]]
   if (entity.type === 'animal') {
     entity.data = {
       ...entity.data,
-      region: [point[0] - 6, point[0] + 6, point[2] - 6, point[2] + 6],
+      region: [snapped[0] - 6, snapped[0] + 6, snapped[2] - 6, snapped[2] + 6],
     }
     if (entity.data.waterArea) {
       const { x, z, radius } = entity.data.waterArea
-      if (Math.hypot(point[0] - x, point[2] - z) > radius) delete entity.data.waterArea
+      if (Math.hypot(snapped[0] - x, snapped[2] - z) > radius) delete entity.data.waterArea
     }
   }
+  pushBuildAction({ kind: 'update', before, after: structuredClone(entity) })
   markDirty()
   world.updateEntityTransform(entity)
-  buildMessage.value = `Dipindah ke ${point[0]}, ${point[2]}`
+  buildMessage.value = `Dipindah ke ${snapped[0]}, ${snapped[2]}`
 }
 
 function rotateSelected(deltaDeg: number): void {
   const entity = selectedEntity.value
   if (!entity || !world) return
+  const before = structuredClone(entity)
   entity.rotationY = Number(((entity.rotationY ?? 0) + (deltaDeg * Math.PI) / 180).toFixed(4))
+  pushBuildAction({ kind: 'update', before, after: structuredClone(entity) })
   markDirty()
   world.updateEntityTransform(entity)
+}
+
+function duplicateSelected(): void {
+  const entity = selectedEntity.value
+  if (!entity || !world) return
+  const offset = snapGrid.value ? Math.max(snapGrid.value, 1) : 1.5
+  const nextPos = snapPoint([entity.position[0] + offset, entity.position[1], entity.position[2]])
+  const seed = Math.floor(Math.random() * 10_000)
+  const clone: WorldEntity = {
+    ...structuredClone(entity),
+    id: createEntityId(entity.asset),
+    position: nextPos,
+    seed: entity.seed !== undefined ? seed : undefined,
+  }
+  if (clone.type === 'animal' && clone.data?.region) {
+    clone.data.region = [nextPos[0] - 6, nextPos[0] + 6, nextPos[2] - 6, nextPos[2] + 6]
+  }
+  project.value.entities.push(clone)
+  pushBuildAction({ kind: 'add', entity: structuredClone(clone) })
+  markDirty()
+  world.spawnEntity(clone)
+  world.selectEntity(clone.id)
+  selectedEntityId.value = clone.id
+  buildMessage.value = `Duplikat: ${clone.id}`
 }
 
 function deleteSelected(): void {
@@ -549,6 +682,7 @@ function deleteSelected(): void {
   if (!entity || !world) return
   const idx = project.value.entities.findIndex((item) => item.id === entity.id)
   if (idx >= 0) project.value.entities.splice(idx, 1)
+  pushBuildAction({ kind: 'remove', entity: structuredClone(entity) })
   world.removeEntity(entity.id)
   selectedEntityId.value = null
   markDirty()
@@ -626,6 +760,8 @@ async function onImportFile(event: Event): Promise<void> {
   }
   selectedEntityId.value = null
   armedAsset.value = null
+  undoStack.value = []
+  redoStack.value = []
   loadingVisible.value = true
   mountWorld()
   await save()
@@ -750,6 +886,17 @@ async function save(): Promise<void> {
 
         <template v-else>
           <div class="builder-panel">
+            <div class="builder-tools">
+              <div class="history-btns">
+                <button :disabled="!canUndo" title="Undo (Ctrl+Z)" @click="undoBuild">↶ Undo</button>
+                <button :disabled="!canRedo" title="Redo (Ctrl+Y)" @click="redoBuild">↷ Redo</button>
+              </div>
+              <div class="snap-btns" role="group" aria-label="Snap to grid">
+                <span>Grid</span>
+                <button v-for="step in ([0, 0.5, 1, 2] as const)" :key="step" :class="{ active: snapGrid === step }" @click="snapGrid = step">{{ step === 0 ? 'Off' : `${step}m` }}</button>
+              </div>
+            </div>
+
             <div class="builder-tabs">
               <button :class="{ active: catalogFilter === 'all' }" @click="catalogFilter = 'all'">Semua</button>
               <button :class="{ active: catalogFilter === 'animal' }" @click="catalogFilter = 'animal'">Hewan</button>
@@ -773,6 +920,7 @@ async function save(): Promise<void> {
               <div class="inspector-actions">
                 <button title="Putar kiri" @click="rotateSelected(-45)">↺ 45°</button>
                 <button title="Putar kanan" @click="rotateSelected(45)">↻ 45°</button>
+                <button title="Duplikat objek" @click="duplicateSelected">Duplikat</button>
                 <button @click="clearSelection">Batal</button>
                 <button class="danger" @click="deleteSelected">Hapus</button>
               </div>
