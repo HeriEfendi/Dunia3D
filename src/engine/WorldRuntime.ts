@@ -279,7 +279,13 @@ export class WorldRuntime {
     this.scene.background = new THREE.Color('#b8d7d2')
     this.scene.fog = new THREE.Fog('#b8d7d2', 90, 360)
     this.camera.position.set(14, 12, 18)
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    const isHighDprOrTouch =
+      window.devicePixelRatio >= 1.5 ||
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !isHighDprOrTouch,
+      powerPreference: 'high-performance',
+    })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap

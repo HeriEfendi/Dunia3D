@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { box, cylinder, mat, mesh } from '../../assets/core'
 import {
   getHayMaterial,
@@ -8,6 +9,29 @@ import {
 } from '../../assets/buildings'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
 import { createTree as createEnvironmentTree } from './plants/Tree'
+
+function addMergedMesh(
+  scene: THREE.Scene,
+  geometries: THREE.BufferGeometry[],
+  material: THREE.Material,
+  castShadow = false,
+  receiveShadow = false,
+): THREE.Mesh | null {
+  if (!geometries.length) return null
+  const normalized = geometries.map((raw) => {
+    const g = raw.index ? raw.toNonIndexed() : raw
+    if (!g.attributes.normal) g.computeVertexNormals()
+    return g
+  })
+  const merged = mergeGeometries(normalized, false)
+  for (const g of normalized) g.dispose()
+  if (!merged) return null
+  const m = new THREE.Mesh(merged, material)
+  m.castShadow = castShadow
+  m.receiveShadow = receiveShadow
+  scene.add(m)
+  return m
+}
 
 /** Build the grounded peternakan terrain, pond with reeds/lilies, hay bales, trough, and post-and-rail fence. */
 export function addPeternakanEnvironment(scene: THREE.Scene): void {
@@ -65,6 +89,8 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   // Buildings added below form the town destination at the end of the east branch.
   const townMaterials = [0x3498db, 0xf1c40f, 0x2ecc71, 0xe67e22, 0xecf0f1].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.52 }))
   const windowMat = new THREE.MeshStandardMaterial({ color: 0xa6e1fa, emissive: 0x2980b9, emissiveIntensity: 0.25, roughness: 0.18 })
+  const townWindowGeos: THREE.BufferGeometry[] = []
+  const tmpMat4 = new THREE.Matrix4()
   for (let i = 0; i < 11; i++) {
     const x = 92 + (i % 4) * 8 + (Math.floor(i / 4) % 2) * 3
     const z = -39 + Math.floor(i / 4) * 11
@@ -74,12 +100,16 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
     const building = new THREE.Group()
     building.position.set(x, 0, z)
     const material = townMaterials[i % townMaterials.length]!
-    box(building, [width, height, depth], material, [0, height / 2, 0])
+    const body = box(building, [width, height, depth], material, [0, height / 2, 0])
+    body.castShadow = false
     for (let floor = 1; floor < height / 3; floor++) for (const side of [-1, 1]) {
-      box(building, [0.7, 1.1, 0.045], windowMat, [side * width * 0.23, floor * 2.7, depth / 2 + 0.025])
+      const wg = new THREE.BoxGeometry(0.7, 1.1, 0.045)
+      wg.applyMatrix4(tmpMat4.makeTranslation(x + side * width * 0.23, floor * 2.7, z + depth / 2 + 0.025))
+      townWindowGeos.push(wg)
     }
     scene.add(building)
   }
+  addMergedMesh(scene, townWindowGeos, windowMat, false, false)
   for (let row = 0; row < 4; row++) for (let col = 0; col < 7; col++) {
     const x = -110 + col * 7 + (row % 2) * 3
     const z = -76 - row * 8
@@ -107,39 +137,61 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
 
   const rockMatLight = getStoneMaterial(0xb4bac0, 1, 1)
   const rockMatDark = getStoneMaterial(0x8d959c, 1, 1)
+  const lightRockGeos: THREE.BufferGeometry[] = []
+  const darkRockGeos: THREE.BufferGeometry[] = []
+  const tmpEuler = new THREE.Euler()
+  const tmpQuat = new THREE.Quaternion()
+  const tmpPos = new THREE.Vector3()
+  const tmpScale = new THREE.Vector3()
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2
     const rDist = 5.45 + ((i * 37) % 10) * 0.06
     const sx = 0.42 + ((i * 19) % 10) * 0.045
     const sy = 0.22 + ((i * 13) % 7) * 0.035
     const sz = 0.36 + ((i * 23) % 10) * 0.04
-    const rock = mesh(
-      scene,
-      new THREE.DodecahedronGeometry(1, 1),
-      i % 2 === 0 ? rockMatLight : rockMatDark,
-      [13 + Math.cos(a) * rDist, sy * 0.45, -20 + Math.sin(a) * rDist],
-    )
-    rock.scale.set(sx, sy, sz)
-    rock.rotation.set(i * 0.4, i * 0.9, i * 0.2)
+    const rg = new THREE.DodecahedronGeometry(1, 1)
+    tmpPos.set(13 + Math.cos(a) * rDist, sy * 0.45, -20 + Math.sin(a) * rDist)
+    tmpEuler.set(i * 0.4, i * 0.9, i * 0.2)
+    tmpQuat.setFromEuler(tmpEuler)
+    tmpScale.set(sx, sy, sz)
+    rg.applyMatrix4(tmpMat4.compose(tmpPos, tmpQuat, tmpScale))
+    if (i % 2 === 0) lightRockGeos.push(rg)
+    else darkRockGeos.push(rg)
   }
+  addMergedMesh(scene, lightRockGeos, rockMatLight, false, true)
+  addMergedMesh(scene, darkRockGeos, rockMatDark, false, true)
 
-  // Floating lily pads on pond.
+  // Floating lily pads on pond (merged, zero shadows).
   const lilyMat = mat(0x2ecc71, 0.52)
   const lotusMat = mat(0xffa6c9, 0.45)
+  const lilyGeos: THREE.BufferGeometry[] = []
+  const lotusGeos: THREE.BufferGeometry[] = []
   const lilyCoords: Array<[number, number, number]> = [
     [11.2, -18.5, 0.38], [11.9, -18.1, 0.28], [15.4, -21.2, 0.42], [14.7, -21.9, 0.30], [10.4, -21.4, 0.34],
   ]
   for (let i = 0; i < lilyCoords.length; i++) {
     const [lx, lz, lr] = lilyCoords[i]!
-    const pad = mesh(scene, new THREE.CircleGeometry(lr, 14, 0.2, Math.PI * 1.82), lilyMat, [lx, 0.055, lz])
-    pad.rotation.x = -Math.PI / 2
-    pad.rotation.z = lx * 1.3
-    if (i % 2 === 0) mesh(scene, new THREE.SphereGeometry(0.085, 8, 6), lotusMat, [lx + 0.04, 0.095, lz])
+    const pg = new THREE.CircleGeometry(lr, 12, 0.2, Math.PI * 1.82)
+    tmpEuler.set(-Math.PI / 2, 0, lx * 1.3)
+    tmpQuat.setFromEuler(tmpEuler)
+    tmpPos.set(lx, 0.055, lz)
+    tmpScale.set(1, 1, 1)
+    pg.applyMatrix4(tmpMat4.compose(tmpPos, tmpQuat, tmpScale))
+    lilyGeos.push(pg)
+    if (i % 2 === 0) {
+      const lg = new THREE.SphereGeometry(0.085, 7, 5)
+      lg.applyMatrix4(tmpMat4.makeTranslation(lx + 0.04, 0.095, lz))
+      lotusGeos.push(lg)
+    }
   }
+  addMergedMesh(scene, lilyGeos, lilyMat, false, false)
+  addMergedMesh(scene, lotusGeos, lotusMat, false, false)
 
-  // Bankside cattail reeds.
+  // Bankside cattail reeds (merged, zero shadows).
   const stemMat = mat(0x27ae60, 0.58)
   const cattailMat = mat(0x8b4d2b, 0.62)
+  const stemGeos: THREE.BufferGeometry[] = []
+  const cattailGeos: THREE.BufferGeometry[] = []
   for (const angle of [0.3, 0.55, 1.9, 2.15, 3.6, 3.85, 5.1]) {
     for (let k = 0; k < 3; k++) {
       const a = angle + (k - 1) * 0.06
@@ -147,10 +199,18 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
       const h = 1.05 + (k % 3) * 0.22
       const rx = 13 + Math.cos(a) * dist
       const rz = -20 + Math.sin(a) * dist
-      cylinder(scene, 0.018, 0.025, h, stemMat, [rx, h * 0.5, rz], 6)
-      if (k === 1) cylinder(scene, 0.042, 0.042, 0.22, cattailMat, [rx, h * 0.85, rz], 8)
+      const sg = new THREE.CylinderGeometry(0.018, 0.025, h, 5)
+      sg.applyMatrix4(tmpMat4.makeTranslation(rx, h * 0.5, rz))
+      stemGeos.push(sg)
+      if (k === 1) {
+        const cg = new THREE.CylinderGeometry(0.042, 0.042, 0.22, 6)
+        cg.applyMatrix4(tmpMat4.makeTranslation(rx, h * 0.85, rz))
+        cattailGeos.push(cg)
+      }
     }
   }
+  addMergedMesh(scene, stemGeos, stemMat, false, false)
+  addMergedMesh(scene, cattailGeos, cattailMat, false, false)
 
   // Textured stacked round hay bales bound with dark twine straps.
   const hay = getHayMaterial()
@@ -172,24 +232,38 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   }
   box(scene, [2.82, 0.08, 0.64], new THREE.MeshStandardMaterial({ color: 0x3498db, roughness: 0.08, metalness: 0.24 }), [20, 0.49, -7])
 
-  // Post-and-rail painted wooden pasture fence with clean chamfered caps.
+  // Post-and-rail painted wooden pasture fence (merged into 2 draw calls: wood + caps).
   const fenceMat = getWoodSidingMaterial(0xfbfaf7, 1.5, 1, false)
   const capMat = mat(0xece4d2, 0.54)
+  const fenceWoodGeos: THREE.BufferGeometry[] = []
+  const fenceCapGeos: THREE.BufferGeometry[] = []
+  const pushFencePart = (
+    target: THREE.BufferGeometry[],
+    size: [number, number, number],
+    localPos: [number, number, number],
+    segMatrix: THREE.Matrix4,
+  ) => {
+    const g = new THREE.BoxGeometry(size[0], size[1], size[2])
+    g.applyMatrix4(tmpMat4.makeTranslation(localPos[0], localPos[1], localPos[2]))
+    g.applyMatrix4(segMatrix)
+    target.push(g)
+  }
   const fenceSegment = (x1: number, z1: number, x2: number, z2: number) => {
     const length = Math.hypot(x2 - x1, z2 - z1)
-    const group = new THREE.Group()
-    group.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2)
-    group.rotation.y = Math.atan2(x2 - x1, z2 - z1)
-    // Main post + sloped cap
-    box(group, [0.16, 1.24, 0.16], fenceMat, [0, 0.62, -length / 2])
-    box(group, [0.20, 0.06, 0.20], capMat, [0, 1.26, -length / 2])
-    // Double horizontal rails
-    box(group, [0.08, 0.13, length], fenceMat, [0, 0.44, 0])
-    box(group, [0.08, 0.13, length], fenceMat, [0, 0.94, 0])
-    scene.add(group)
+    tmpPos.set((x1 + x2) / 2, 0, (z1 + z2) / 2)
+    tmpEuler.set(0, Math.atan2(x2 - x1, z2 - z1), 0)
+    tmpQuat.setFromEuler(tmpEuler)
+    tmpScale.set(1, 1, 1)
+    const segMatrix = new THREE.Matrix4().compose(tmpPos, tmpQuat, tmpScale)
+    pushFencePart(fenceWoodGeos, [0.16, 1.24, 0.16], [0, 0.62, -length / 2], segMatrix)
+    pushFencePart(fenceCapGeos, [0.20, 0.06, 0.20], [0, 1.26, -length / 2], segMatrix)
+    pushFencePart(fenceWoodGeos, [0.08, 0.13, length], [0, 0.44, 0], segMatrix)
+    pushFencePart(fenceWoodGeos, [0.08, 0.13, length], [0, 0.94, 0], segMatrix)
   }
   for (let x = 3; x < 23; x += 2) { fenceSegment(x, -10, x + 2, -10); fenceSegment(x + 2, 10, x, 10) }
   for (let z = -10; z < 10; z += 2) { fenceSegment(23, z, 23, z + 2); if (z !== 0 && z !== 2) fenceSegment(3, z + 2, 3, z) }
+  addMergedMesh(scene, fenceWoodGeos, fenceMat, true, true)
+  addMergedMesh(scene, fenceCapGeos, capMat, false, true)
 
   // Double swinging wooden pasture gate spanning the opening (x = 3, z = 0..4)
   const gateTimber = getWoodSidingMaterial(0xdcb47e, 1.5, 1, false)

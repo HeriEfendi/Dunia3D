@@ -142,7 +142,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   sun.shadow.radius = 2.5
   sun.shadow.bias = -0.0004
   sun.shadow.normalBias = 0.03
-  Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 220 })
+  Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 4, far: 160 })
   scene.add(sun)
   // Soft cool fill light from the opposite angle so character faces stay bright and clear
   const fill = new THREE.DirectionalLight(0xe2f0ff, 0.72)
