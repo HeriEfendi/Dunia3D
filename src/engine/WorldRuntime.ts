@@ -1693,6 +1693,7 @@ export class WorldRuntime {
         if (wrist) wrist.rotation.x = moving ? -bend * 0.25 : wrist.rotation.x * 0.78
       })
     }
+    const isNightNow = Boolean(this.scene.userData.isNight)
     if (inFarmstead && animals) {
       updateAnimals(
         animals,
@@ -1705,13 +1706,13 @@ export class WorldRuntime {
           throttleDistSq: qualityProfile.animalThrottleDistSq,
           frameCounter: this.frameCounter,
           separationPasses: qualityProfile.animalSeparationPasses,
+          isNight: isNightNow,
         },
       )
     }
     if (this.selectionRing.visible) this.syncSelectionRing()
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (inFarmstead && blades) blades.rotation.z += dt * 0.9
-    const isNightNow = Boolean(this.scene.userData.isNight)
     this.vehicleHeadlight.intensity = isNightNow && this.mountedAnimal?.isVehicle ? 2.6 : 0
     this.atmosphere.update(dt, elapsed, this.player.position, moving, isNightNow, Boolean(this.activeInterior))
     // Blend thick dark clouds and dimmed sun during daytime overcast/rain

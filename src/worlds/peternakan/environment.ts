@@ -233,4 +233,52 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
     gates.push({ pivot, hingeX: 3, hingeZ, side: dir, angle: 0, targetAngle: 0 })
   }
   scene.userData.gates = gates
+
+  // Warm outdoor activity lanterns in key farmstead areas so night mode stays cozy and readable.
+  const lampPostMat = getWoodSidingMaterial(0x6e472b, 1, 2, false)
+  const lampCapMat = iron
+  const lampBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xffe49e,
+    emissive: 0xf5b041,
+    emissiveIntensity: 0.45,
+    roughness: 0.25,
+  })
+  const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 2.85, 8)
+  const armGeo = new THREE.BoxGeometry(0.62, 0.08, 0.08)
+  const capGeo = new THREE.ConeGeometry(0.28, 0.18, 6)
+  const bulbGeo = new THREE.BoxGeometry(0.24, 0.28, 0.24)
+  const outdoorLights: THREE.PointLight[] = []
+
+  const lampSpots: Array<{ x: number; z: number; rotY: number; intensity: number; distance: number }> = [
+    { x: 2.2, z: 4.9, rotY: Math.PI * 0.25, intensity: 6.5, distance: 38 },   // Gerbang paddock
+    { x: -1.4, z: -1.1, rotY: Math.PI * 0.5, intensity: 6.0, distance: 36 },  // Jalan utama
+    { x: -7.5, z: 4.2, rotY: Math.PI * 0.65, intensity: 6.8, distance: 38 },  // Teras rumah
+    { x: -6.2, z: -6.6, rotY: 0, intensity: 7.0, distance: 40 },              // Depan lumbung
+    { x: -16.5, z: 6.2, rotY: Math.PI * 0.4, intensity: 5.8, distance: 36 },  // Kandang ayam
+    { x: 8.2, z: -15.4, rotY: -Math.PI * 0.25, intensity: 5.8, distance: 36 },// Tepi kolam
+    { x: -0.6, z: -17.4, rotY: Math.PI, intensity: 5.5, distance: 34 },       // Kincir angin
+    { x: 17.8, z: -6.8, rotY: -Math.PI * 0.5, intensity: 5.8, distance: 36 }, // Bak minum paddock
+  ]
+
+  for (const spot of lampSpots) {
+    const g = new THREE.Group()
+    g.position.set(spot.x, 0, spot.z)
+    g.rotation.y = spot.rotY
+    const post = mesh(g, postGeo, lampPostMat, [0, 1.425, 0])
+    post.castShadow = false
+    const arm = mesh(g, armGeo, lampPostMat, [0.24, 2.74, 0])
+    arm.castShadow = false
+    const cap = mesh(g, capGeo, lampCapMat, [0.46, 2.66, 0])
+    cap.castShadow = false
+    const bulb = mesh(g, bulbGeo, lampBulbMat, [0.46, 2.44, 0])
+    bulb.castShadow = false
+    scene.add(g)
+
+    const pt = new THREE.PointLight(0xffcb78, 0, spot.distance, 0.9)
+    pt.position.set(spot.x, 2.75, spot.z)
+    pt.userData.nightIntensity = spot.intensity
+    scene.add(pt)
+    outdoorLights.push(pt)
+  }
+  scene.userData.outdoorLights = outdoorLights
 }

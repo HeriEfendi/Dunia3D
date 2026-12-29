@@ -8,7 +8,7 @@ export interface CartoonAnimalRig {
   head?: THREE.Group
   body?: THREE.Group
   ears?: Array<{ pivot: THREE.Group; side: number }>
-  update: (delta: number, moving: boolean, grazing?: boolean, startled?: boolean, running?: boolean) => void
+  update: (delta: number, moving: boolean, grazing?: boolean, startled?: boolean, running?: boolean, sleeping?: boolean) => void
 }
 
 /**
@@ -244,6 +244,12 @@ export function makeQuadrupedAnimation(
   let walkPhase = 0
   let walkBlend = 0
   let eatBlend = 0
+  let sleepBlend = 0
+
+  const smoothstep = (e0: number, e1: number, x: number): number => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+  }
 
   return {
     legs,
@@ -251,40 +257,59 @@ export function makeQuadrupedAnimation(
     tail: tailPivot,
     body: torsoPivot,
     ears,
-    update: (delta: number, moving: boolean, grazing = false, _startled = false, running = false) => {
+    update: (delta: number, moving: boolean, grazing = false, _startled = false, running = false, sleeping = false) => {
       time += delta
-      const targetWalk = moving ? (running ? 1.0 : 0.72) : 0
-      walkBlend += (targetWalk - walkBlend) * Math.min(1, delta * 9)
-      if (moving) walkPhase += delta * (running ? runSpeed : walkSpeed)
+      const targetSleep = sleeping ? 1 : 0
+      sleepBlend += (targetSleep - sleepBlend) * Math.min(1, delta * (sleeping ? 1.35 : 1.75))
 
-      const targetEat = !moving && grazing ? 1 : 0
+      const targetWalk = moving && sleepBlend < 0.08 ? (running ? 1.0 : 0.72) : 0
+      walkBlend += (targetWalk - walkBlend) * Math.min(1, delta * 9)
+      if (moving && sleepBlend < 0.15) walkPhase += delta * (running ? runSpeed : walkSpeed)
+
+      const targetEat = !moving && grazing && !sleeping ? 1 : 0
       eatBlend += (targetEat - eatBlend) * Math.min(1, delta * 5)
 
-      // Legs swing
+      // Staged natural stand -> lie down -> sleep transition
+      const legTuck = smoothstep(0, 0.58, sleepBlend)
+      const bodyDrop = smoothstep(0.16, 1.0, sleepBlend)
+      const headRest = smoothstep(0.32, 1.0, sleepBlend)
+      const sleepBreathe = Math.sin(time * 0.95) * 0.016 * bodyDrop
+
+      // Legs swing when walking, fold/tuck naturally underneath when lying down
       for (const { pivot, side } of legs) {
-        pivot.rotation.x = Math.sin(walkPhase) * side * maxLegSwing * walkBlend
+        const isFront = pivot.position.z > 0
+        const walkRot = Math.sin(walkPhase) * side * maxLegSwing * walkBlend
+        const tuckRot = isFront ? -1.16 : 1.12
+        pivot.rotation.x = walkRot * (1 - legTuck) + tuckRot * legTuck
       }
 
-      // Lively torso bounce + subtle breathing
-      const breathe = Math.sin(time * 2.1) * 0.012
+      // Lively torso bounce while awake + gentle lower & slow breathing while asleep
+      const awakeBreathe = Math.sin(time * 2.1) * 0.012
       const bounce = Math.abs(Math.sin(walkPhase)) * bounceAmp * walkBlend
-      torsoPivot.position.y = baseTorsoY + bounce + breathe * (1 - walkBlend)
-      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.022 * walkBlend
+      const dropY = baseTorsoY * 0.44 * bodyDrop
+      torsoPivot.position.y = baseTorsoY - dropY + (bounce + awakeBreathe * (1 - walkBlend)) * (1 - bodyDrop) + sleepBreathe
+      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.022 * walkBlend * (1 - bodyDrop) + 0.075 * bodyDrop
+      torsoPivot.rotation.x = -0.05 * Math.sin(sleepBlend * Math.PI) // subtle forward dip while kneeling down
 
-      // Head dip when grazing + curious idle bob
+      // Head dip when grazing + sleepy nod & cozy tilt when resting
       const headDip = grazeAngle + Math.sin(time * 5.2) * 0.07
       const idleHeadX = Math.sin(time * 1.4) * 0.04
-      headPivot.rotation.x = idleHeadX * (1 - eatBlend) + headDip * eatBlend
-      headPivot.rotation.y = Math.sin(time * 0.85) * 0.14 * (1 - eatBlend) * (1 - walkBlend)
+      const awakeHeadX = idleHeadX * (1 - eatBlend) + headDip * eatBlend
+      const sleepHeadX = 0.34 + Math.sin(time * 0.95) * 0.03
+      headPivot.rotation.x = awakeHeadX * (1 - headRest) + sleepHeadX * headRest
+      headPivot.rotation.y = Math.sin(time * 0.85) * 0.14 * (1 - eatBlend) * (1 - walkBlend) * (1 - headRest) + 0.14 * headRest
+      headPivot.rotation.z = 0.08 * headRest
 
-      // Ear wiggle
+      // Ear wiggle awake, relax down when asleep
       for (const { pivot, side } of ears) {
-        pivot.rotation.z = Math.sin(time * earTwitchSpeed + side * 1.7) * earTwitchAmp
+        const twitch = Math.sin(time * earTwitchSpeed + side * 1.7) * earTwitchAmp
+        pivot.rotation.z = twitch * (1 - bodyDrop) - side * 0.18 * bodyDrop
       }
 
-      // Tail wag
-      tailPivot.rotation.z = Math.sin(time * (moving ? tailWagSpeedMoving : tailWagSpeed)) * tailWagAmp
-      tailPivot.rotation.x = tailBaseX + Math.sin(time * 1.9) * 0.08
+      // Tail wag awake, rests calmly when asleep
+      const wag = Math.sin(time * (moving ? tailWagSpeedMoving : tailWagSpeed)) * tailWagAmp
+      tailPivot.rotation.z = wag * (1 - bodyDrop)
+      tailPivot.rotation.x = (tailBaseX + Math.sin(time * 1.9) * 0.08) * (1 - bodyDrop) + 0.25 * bodyDrop
     },
   }
 }

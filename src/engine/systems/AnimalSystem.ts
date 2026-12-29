@@ -207,6 +207,7 @@ export interface AnimalUpdateOptions {
   throttleDistSq?: number
   frameCounter?: number
   separationPasses?: number
+  isNight?: boolean
 }
 
 export function updateAnimals(
@@ -217,7 +218,8 @@ export function updateAnimals(
   playerPosition?: THREE.Vector3,
   options?: AnimalUpdateOptions,
 ): void {
-  allocateRuminantEatingSlots(animals, dt, time)
+  const isNight = Boolean(options?.isNight)
+  if (!isNight) allocateRuminantEatingSlots(animals, dt, time)
   const camPos = options?.cameraPosition
   const throttleDistSq = options?.throttleDistSq ?? 784
   const frameCounter = options?.frameCounter ?? 0
@@ -227,6 +229,19 @@ export function updateAnimals(
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
     const rig = animal.userData.animation as Partial<CartoonAnimalRig> | undefined
     if (!ai) continue
+
+    if (isNight) {
+      ai.isEating = false
+      ai.eatTimer = 0
+      ai.eatQueueOrder = -1
+      ai.sheepFleeTimer = 0
+      ai.sheepJumpTimer = 0
+      ai.startleTimer = 0
+      const baseY = (animal.userData.baseY as number | undefined) ?? 0
+      animal.position.y = baseY
+      rig?.update?.(dt, false, false, false, false, true)
+      continue
+    }
 
     const farFromCam = camPos ? animal.position.distanceToSquared(camPos) > throttleDistSq : false
     const skipHeavyThisFrame = farFromCam && (frameCounter & 3) !== (animal.id & 3)
@@ -312,7 +327,7 @@ export function updateAnimals(
     const running = isSheep && ai.sheepFleeTimer > 0
     const startled = isChicken ? ai.startleTimer > 0 : running
     if (!skipHeavyThisFrame) {
-      rig?.update?.(dt, moving, grazing, startled, running)
+      rig?.update?.(dt, moving, grazing, startled, running, false)
     }
 
     const normalHop = ai.hop && moving ? Math.abs(Math.sin(ai.phase)) * 0.06 : 0

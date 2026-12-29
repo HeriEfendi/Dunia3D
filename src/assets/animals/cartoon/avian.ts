@@ -81,6 +81,7 @@ export function createCartoonChicken(seed = 1): THREE.Group {
   let walkPhase = 0
   let walkBlend = 0
   let peckBlend = 0
+  let sleepBlend = 0
 
   const rig: CartoonAnimalRig = {
     legs,
@@ -88,35 +89,38 @@ export function createCartoonChicken(seed = 1): THREE.Group {
     head: headPivot,
     tail: tailPivot,
     body: torsoPivot,
-    update: (delta: number, moving: boolean, grazing = false, startled = false) => {
+    update: (delta: number, moving: boolean, grazing = false, startled = false, _running = false, sleeping = false) => {
       time += delta
-      const targetWalk = moving ? 1 : 0
+      sleepBlend += ((sleeping ? 1 : 0) - sleepBlend) * Math.min(1, delta * (sleeping ? 1.5 : 1.9))
+      const targetWalk = moving && sleepBlend < 0.1 ? 1 : 0
       walkBlend += (targetWalk - walkBlend) * Math.min(1, delta * 12)
-      if (moving) walkPhase += delta * 15
+      if (moving && sleepBlend < 0.15) walkPhase += delta * 15
 
-      const targetPeck = !moving && grazing && !startled ? 1 : 0
+      const targetPeck = !moving && grazing && !startled && !sleeping ? 1 : 0
       peckBlend += (targetPeck - peckBlend) * Math.min(1, delta * 10)
 
       for (const { pivot, side } of legs) {
-        pivot.rotation.x = Math.sin(walkPhase) * side * 0.52 * walkBlend
+        pivot.rotation.x = Math.sin(walkPhase) * side * 0.52 * walkBlend * (1 - sleepBlend) + 1.05 * sleepBlend
       }
 
-      const flapAngle = startled
+      const flapAngle = startled && !sleeping
         ? 0.25 + Math.abs(Math.sin(time * 24)) * 1.05
-        : Math.sin(time * 2.2) * 0.04 * (1 - walkBlend)
+        : Math.sin(time * 2.2) * 0.04 * (1 - walkBlend) * (1 - sleepBlend)
       for (const { pivot, side } of wings) {
         pivot.rotation.z = side * flapAngle
       }
 
       const hop = moving ? Math.abs(Math.sin(walkPhase)) * 0.032 * walkBlend : 0
-      torsoPivot.position.y = 0.36 + hop
-      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.06 * walkBlend
+      const sleepBreathe = Math.sin(time * 1.1) * 0.01 * sleepBlend
+      torsoPivot.position.y = 0.36 - 0.12 * sleepBlend + hop * (1 - sleepBlend) + sleepBreathe
+      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.06 * walkBlend * (1 - sleepBlend)
 
       const peckNod = Math.max(0, Math.sin(time * 10.5)) * 0.55
-      headPivot.rotation.x = (moving ? Math.sin(walkPhase * 2) * 0.14 : Math.sin(time * 2.6) * 0.06) * (1 - peckBlend) + (0.42 + peckNod) * peckBlend
-      headPivot.rotation.y = !moving && !grazing ? Math.sin(time * 1.7) * 0.38 : 0
+      const awakeHeadX = (moving ? Math.sin(walkPhase * 2) * 0.14 : Math.sin(time * 2.6) * 0.06) * (1 - peckBlend) + (0.42 + peckNod) * peckBlend
+      headPivot.rotation.x = awakeHeadX * (1 - sleepBlend) + 0.3 * sleepBlend
+      headPivot.rotation.y = (!moving && !grazing ? Math.sin(time * 1.7) * 0.38 : 0) * (1 - sleepBlend) + 0.52 * sleepBlend
 
-      tailPivot.rotation.x = Math.sin(time * 4.5) * 0.09
+      tailPivot.rotation.x = Math.sin(time * 4.5) * 0.09 * (1 - sleepBlend)
     },
   }
 
@@ -197,24 +201,27 @@ export function createCartoonRooster(seed = 1): THREE.Group {
   let time = seed * 0.61
   let walkPhase = 0
   let walkBlend = 0
+  let sleepBlend = 0
   root.userData.animation = {
     legs,
     wings,
     head: headPivot,
     tail: tailPivot,
     body: torsoPivot,
-    update: (delta: number, moving: boolean, grazing = false, startled = false) => {
+    update: (delta: number, moving: boolean, grazing = false, startled = false, _running = false, sleeping = false) => {
       time += delta
-      walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, delta * 12)
-      if (moving) walkPhase += delta * 14
-      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.5 * walkBlend
-      const flap = startled ? 0.25 + Math.abs(Math.sin(time * 24)) * 1.05 : Math.sin(time * 2.1) * 0.04 * (1 - walkBlend)
+      sleepBlend += ((sleeping ? 1 : 0) - sleepBlend) * Math.min(1, delta * (sleeping ? 1.5 : 1.9))
+      walkBlend += (((moving && sleepBlend < 0.1) ? 1 : 0) - walkBlend) * Math.min(1, delta * 12)
+      if (moving && sleepBlend < 0.15) walkPhase += delta * 14
+      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.5 * walkBlend * (1 - sleepBlend) + 1.05 * sleepBlend
+      const flap = startled && !sleeping ? 0.25 + Math.abs(Math.sin(time * 24)) * 1.05 : Math.sin(time * 2.1) * 0.04 * (1 - walkBlend) * (1 - sleepBlend)
       for (const { pivot, side } of wings) pivot.rotation.z = side * flap
-      torsoPivot.position.y = 0.37 + (moving ? Math.abs(Math.sin(walkPhase)) * 0.03 * walkBlend : 0)
-      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.055 * walkBlend
-      headPivot.rotation.x = grazing ? 0.44 + Math.max(0, Math.sin(time * 10)) * 0.5 : Math.sin(time * 2.2) * 0.06
-      headPivot.rotation.y = !moving && !grazing ? Math.sin(time * 1.5) * 0.32 : 0
-      tailPivot.rotation.x = Math.sin(time * 3.8) * 0.08
+      torsoPivot.position.y = 0.37 - 0.12 * sleepBlend + (moving ? Math.abs(Math.sin(walkPhase)) * 0.03 * walkBlend : 0) * (1 - sleepBlend) + Math.sin(time * 1.05) * 0.01 * sleepBlend
+      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.055 * walkBlend * (1 - sleepBlend)
+      const awakeHeadX = grazing ? 0.44 + Math.max(0, Math.sin(time * 10)) * 0.5 : Math.sin(time * 2.2) * 0.06
+      headPivot.rotation.x = awakeHeadX * (1 - sleepBlend) + 0.3 * sleepBlend
+      headPivot.rotation.y = (!moving && !grazing ? Math.sin(time * 1.5) * 0.32 : 0) * (1 - sleepBlend) + 0.52 * sleepBlend
+      tailPivot.rotation.x = Math.sin(time * 3.8) * 0.08 * (1 - sleepBlend)
     },
   }
   root.userData.dispose = () => undefined
@@ -272,20 +279,23 @@ export function createCartoonChick(seed = 1): THREE.Group {
   let time = seed * 0.93
   let walkPhase = 0
   let walkBlend = 0
+  let sleepBlend = 0
   root.userData.animation = {
     legs,
     wings,
     head: headPivot,
     body: torsoPivot,
-    update: (delta: number, moving: boolean, grazing = false) => {
+    update: (delta: number, moving: boolean, grazing = false, _startled = false, _running = false, sleeping = false) => {
       time += delta
-      walkBlend += ((moving ? 1 : 0) - walkBlend) * Math.min(1, delta * 14)
-      if (moving) walkPhase += delta * 19
-      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.6 * walkBlend
-      for (const { pivot, side } of wings) pivot.rotation.z = side * (0.06 + Math.abs(Math.sin(time * 9)) * 0.12 * walkBlend)
-      torsoPivot.position.y = 0.28 + Math.abs(Math.sin(walkPhase)) * 0.045 * walkBlend
-      headPivot.rotation.x = grazing ? 0.48 + Math.max(0, Math.sin(time * 12)) * 0.45 : Math.sin(time * 3.5) * 0.08
-      headPivot.rotation.y = !moving && !grazing ? Math.sin(time * 2.2) * 0.35 : 0
+      sleepBlend += ((sleeping ? 1 : 0) - sleepBlend) * Math.min(1, delta * (sleeping ? 1.6 : 2.0))
+      walkBlend += (((moving && sleepBlend < 0.1) ? 1 : 0) - walkBlend) * Math.min(1, delta * 14)
+      if (moving && sleepBlend < 0.15) walkPhase += delta * 19
+      for (const { pivot, side } of legs) pivot.rotation.x = Math.sin(walkPhase) * side * 0.6 * walkBlend * (1 - sleepBlend) + 0.95 * sleepBlend
+      for (const { pivot, side } of wings) pivot.rotation.z = side * (0.06 + Math.abs(Math.sin(time * 9)) * 0.12 * walkBlend) * (1 - sleepBlend)
+      torsoPivot.position.y = 0.28 - 0.08 * sleepBlend + Math.abs(Math.sin(walkPhase)) * 0.045 * walkBlend * (1 - sleepBlend) + Math.sin(time * 1.2) * 0.008 * sleepBlend
+      const awakeHeadX = grazing ? 0.48 + Math.max(0, Math.sin(time * 12)) * 0.45 : Math.sin(time * 3.5) * 0.08
+      headPivot.rotation.x = awakeHeadX * (1 - sleepBlend) + 0.28 * sleepBlend
+      headPivot.rotation.y = (!moving && !grazing ? Math.sin(time * 2.2) * 0.35 : 0) * (1 - sleepBlend) + 0.45 * sleepBlend
     },
   }
   root.userData.dispose = () => undefined
@@ -382,6 +392,7 @@ function buildCartoonWaterfowl(seed: number, config: WaterfowlConfig): THREE.Gro
   let time = seed * 0.83
   let swimPhase = 0
   let moveBlend = 0
+  let sleepBlend = 0
 
   const rig: CartoonAnimalRig = {
     legs,
@@ -389,27 +400,29 @@ function buildCartoonWaterfowl(seed: number, config: WaterfowlConfig): THREE.Gro
     head: headPivot,
     tail: tailPivot,
     body: torsoPivot,
-    update: (delta: number, moving: boolean, grazing = false) => {
+    update: (delta: number, moving: boolean, grazing = false, _startled = false, _running = false, sleeping = false) => {
       time += delta
-      const target = moving ? 1 : 0
+      sleepBlend += ((sleeping ? 1 : 0) - sleepBlend) * Math.min(1, delta * (sleeping ? 1.4 : 1.8))
+      const target = moving && sleepBlend < 0.1 ? 1 : 0
       moveBlend += (target - moveBlend) * Math.min(1, delta * 9)
-      if (moving) swimPhase += delta * (config.species === 'goose' ? 7.5 : 9.5)
+      if (moving && sleepBlend < 0.15) swimPhase += delta * (config.species === 'goose' ? 7.5 : 9.5)
 
       for (const { pivot, side } of legs) {
-        pivot.rotation.x = Math.sin(swimPhase) * side * 0.42 * moveBlend
+        pivot.rotation.x = Math.sin(swimPhase) * side * 0.42 * moveBlend * (1 - sleepBlend)
       }
       for (const { pivot, side } of wings) {
-        pivot.rotation.z = side * (Math.sin(time * 2.0 + side) * 0.035)
+        pivot.rotation.z = side * (Math.sin(time * 2.0 + side) * 0.035) * (1 - sleepBlend)
       }
-      // Gentle water bob + cute side-to-side waddle
-      const bob = Math.sin(time * 2.6) * 0.018
+      // Gentle water bob + cute side-to-side waddle (calmer when sleeping)
+      const bob = Math.sin(time * (sleeping ? 1.1 : 2.6)) * (sleeping ? 0.012 : 0.018)
       torsoPivot.position.y = baseTorsoY + bob
-      torsoPivot.rotation.z = Math.sin(swimPhase) * 0.05 * moveBlend
-      headPivot.rotation.x = grazing
+      torsoPivot.rotation.z = Math.sin(swimPhase) * 0.05 * moveBlend * (1 - sleepBlend)
+      const awakeHeadX = grazing
         ? 0.48 + Math.sin(time * 6) * 0.12
         : Math.sin(time * 2.2) * 0.05 + Math.sin(swimPhase) * 0.05 * moveBlend
-      headPivot.rotation.y = !moving && !grazing ? Math.sin(time * 1.4) * 0.28 : 0
-      tailPivot.rotation.z = Math.sin(time * (moving ? 6.5 : 3.2)) * 0.18
+      headPivot.rotation.x = awakeHeadX * (1 - sleepBlend) + 0.36 * sleepBlend
+      headPivot.rotation.y = (!moving && !grazing ? Math.sin(time * 1.4) * 0.28 : 0) * (1 - sleepBlend) + 0.85 * sleepBlend
+      tailPivot.rotation.z = Math.sin(time * (moving ? 6.5 : 3.2)) * 0.18 * (1 - sleepBlend)
     },
   }
 

@@ -37,8 +37,8 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
       state.fill.intensity = 0.3
       state.fill.color.set(0x7aa6e0)
     }
-    state.lamp.intensity = 2.4
-    renderer.toneMappingExposure = 0.94
+    state.lamp.intensity = 5.5
+    renderer.toneMappingExposure = 0.98
 
     scene.background = nightHorizon.clone()
     if (scene.fog) scene.fog.color.copy(nightHorizon)
@@ -48,6 +48,8 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
       state.skyUniforms.uHorizon.value.copy(nightHorizon)
     }
     state.cloudMaterial.color.set(0x3a527a)
+    const outdoorLights = scene.userData.outdoorLights as THREE.PointLight[] | undefined
+    outdoorLights?.forEach((l) => { l.intensity = (l.userData.nightIntensity as number | undefined) ?? 1.8 })
     return
   }
 
@@ -71,6 +73,8 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     state.skyUniforms.uHorizon.value.copy(dayHorizon)
   }
   state.cloudMaterial.color.set(0xf5f9fc)
+  const outdoorLights = scene.userData.outdoorLights as THREE.PointLight[] | undefined
+  outdoorLights?.forEach((l) => { l.intensity = 0 })
 }
 
 /**
@@ -92,7 +96,7 @@ export function applyNightEmissives(scene: THREE.Scene, isNight: boolean): void 
       const hex = mat.emissive.getHex()
       if (hex === 0xf5b041 || hex === 0xffaa44) {
         // Street lamps, interior lamps, porch lanterns
-        mat.emissiveIntensity = isNight ? 1.9 : 0.45
+        mat.emissiveIntensity = isNight ? 2.6 : 0.45
       } else if (hex === 0xfde047) {
         // Vehicle headlights
         mat.emissiveIntensity = isNight ? 2.4 : 0.4
