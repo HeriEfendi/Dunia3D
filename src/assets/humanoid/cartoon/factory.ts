@@ -688,18 +688,19 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
         }
       }
 
-      const targetBlend = moving ? (running ? 1.0 : 0.72) : 0
-      blend += (targetBlend - blend) * Math.min(1, delta * 10)
-      if (moving) walkPhase += delta * (running ? 12.5 : 8.5)
+      const targetBlend = moving ? (running ? 1.15 : 1.0) : 0
+      blend += (targetBlend - blend) * Math.min(1, delta * 12)
+      if (moving) walkPhase += delta * (running ? 13.5 : 10.2)
 
-      // Legs swing + natural knee bend on walk/run backswing
+      // Legs swing + natural knee bend on forward swing phase (when foot lifts off ground)
       for (const { pivot, side, knee } of legs) {
-        const swing = Math.sin(walkPhase) * side * (0.68 * blend)
+        const swing = Math.sin(walkPhase) * side * (0.76 * blend)
         pivot.rotation.x = swing
+        const forwardSwingLift = Math.max(0, -Math.cos(walkPhase) * side)
         const targetKnee = moving
-          ? Math.max(0, Math.cos(walkPhase) * side) * (running ? 0.85 : 0.52) * blend
+          ? forwardSwingLift * (running ? 0.95 : 0.62) * blend
           : 0
-        knee.rotation.x += (targetKnee - knee.rotation.x) * Math.min(1, delta * 12)
+        knee.rotation.x += (targetKnee - knee.rotation.x) * Math.min(1, delta * 14)
       }
       // Arms swing opposite + lively pose presets
       for (const { pivot, side } of arms) {
@@ -717,7 +718,7 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
           pivot.rotation.z = side * 0.32
         } else {
           const idleSway = Math.sin(time * 2.1 + side) * 0.035 * (1 - blend)
-          pivot.rotation.x = -Math.sin(walkPhase) * side * (0.62 * blend)
+          pivot.rotation.x = -Math.sin(walkPhase) * side * (0.68 * blend)
           pivot.rotation.z = side * (0.06 + idleSway)
         }
       }

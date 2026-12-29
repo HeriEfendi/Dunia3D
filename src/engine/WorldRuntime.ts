@@ -1677,18 +1677,18 @@ export class WorldRuntime {
       }
     }
     if (!animation?.animator?.hasClipDriver && this.playerPosture === 'standing' && !this.mountedAnimal) {
-      const phase = elapsed * 8
+      const phase = elapsed * 10.2
       animation?.legs?.forEach(({ pivot, side, knee, ankle }) => {
         const swing = Math.sin(phase) * side
-        pivot.rotation.x = moving ? swing * 0.48 : pivot.rotation.x * 0.82
-        const bend = moving ? Math.max(0, Math.cos(phase) * side) * 0.52 : 0
+        pivot.rotation.x = moving ? swing * 0.72 : pivot.rotation.x * 0.82
+        const bend = moving ? Math.max(0, -Math.cos(phase) * side) * 0.62 : 0
         if (knee) knee.rotation.x = moving ? bend : knee.rotation.x * 0.78
         if (ankle) ankle.rotation.x = moving ? -bend * 0.42 + Math.sin(phase) * side * 0.08 : ankle.rotation.x * 0.78
       })
       animation?.arms?.forEach(({ pivot, side, elbow, wrist }) => {
         const swing = -Math.sin(phase) * side
-        pivot.rotation.x = moving ? swing * 0.42 : pivot.rotation.x * 0.82
-        const bend = moving ? 0.14 + Math.max(0, Math.cos(phase) * side) * 0.26 : 0
+        pivot.rotation.x = moving ? swing * 0.62 : pivot.rotation.x * 0.82
+        const bend = moving ? 0.14 + Math.max(0, -Math.cos(phase) * side) * 0.28 : 0
         if (elbow) elbow.rotation.x = moving ? bend : elbow.rotation.x * 0.78
         if (wrist) wrist.rotation.x = moving ? -bend * 0.25 : wrist.rotation.x * 0.78
       })

@@ -24,6 +24,8 @@ export interface AnimalRuntimeData {
   eatTimer: number
   eatCooldown: number
   eatQueueOrder: number
+  napTimer: number
+  napCooldown: number
 }
 
 const CHICKEN_STARTLE_RADIUS = 2.1
@@ -159,6 +161,8 @@ export function registerAnimal(
     eatTimer: 0,
     eatCooldown: 0,
     eatQueueOrder: -1,
+    napTimer: 0,
+    napCooldown: 12 + Math.abs(rand(seed * 3.1)) * 22,
   } satisfies AnimalRuntimeData
 }
 
@@ -237,6 +241,7 @@ export function updateAnimals(
       ai.sheepFleeTimer = 0
       ai.sheepJumpTimer = 0
       ai.startleTimer = 0
+      ai.napTimer = 0
       animal.userData.pendingAnimDt = 0
       const baseY = (animal.userData.baseY as number | undefined) ?? 0
       animal.position.y = baseY
@@ -253,10 +258,19 @@ export function updateAnimals(
     const waterArea = animal.userData.waterArea as WaterArea | undefined
 
     ai.startleCooldown = Math.max(0, ai.startleCooldown - dt)
+    ai.napCooldown = Math.max(0, ai.napCooldown - dt)
+    if (ai.napTimer > 0) {
+      ai.napTimer = Math.max(0, ai.napTimer - dt)
+      if (ai.napTimer === 0) {
+        ai.napCooldown = 28 + Math.abs(rand(time + animal.id * 5.7)) * 20
+        ai.wait = Math.max(ai.wait, 2.2)
+      }
+    }
     if ((isChicken || isSheep) && playerPosition) {
       const playerDistance = Math.hypot(playerPosition.x - animal.position.x, playerPosition.z - animal.position.z)
       const playerIsNear = playerDistance <= (isChicken ? CHICKEN_STARTLE_RADIUS : SHEEP_STARTLE_RADIUS)
       if (playerIsNear && !ai.playerWasNear && ai.startleCooldown <= 0) {
+        ai.napTimer = 0
         if (isChicken) {
           ai.startleTimer = CHICKEN_JUMP_DURATION
           ai.startleCooldown = CHICKEN_STARTLE_COOLDOWN
@@ -283,12 +297,21 @@ export function updateAnimals(
     }
 
     let moving = false
-    if (ai.wait > 0) ai.wait -= dt
+    if (ai.napTimer > 0) {
+      ai.isEating = false
+      ai.eatTimer = 0
+      ai.eatQueueOrder = -1
+    } else if (ai.wait > 0) ai.wait -= dt
     else {
       const dx = ai.target.x - animal.position.x
       const dz = ai.target.y - animal.position.z
       if (Math.hypot(dx, dz) < 0.35) {
         ai.wait = 2 + Math.abs(rand(time + animal.id)) * 5
+        // Occasional cozy daytime nap (~28% chance when resting & off cooldown)
+        if (!waterArea && ai.napCooldown <= 0 && ai.wait > 3.5 && Math.abs(rand(time * 1.7 + animal.id * 11.3)) < 0.28) {
+          ai.napTimer = 6 + Math.abs(rand(time * 0.9 + animal.id * 7.1)) * 5
+          ai.wait = ai.napTimer + 2.0
+        }
         if (waterArea) {
           const angle = Math.abs(rand(time + animal.id * 2)) * Math.PI * 2
           const dist = Math.sqrt(Math.abs(rand(time + animal.id * 3))) * Math.max(0.4, waterArea.radius - radius)
@@ -327,12 +350,13 @@ export function updateAnimals(
       : !moving && ai.wait > 0 && Math.sin(time * 0.45 + animal.id * 1.7) > 0.35
     const running = isSheep && ai.sheepFleeTimer > 0
     const startled = isChicken ? ai.startleTimer > 0 : running
+    const napping = ai.napTimer > 0
     if (skipHeavyThisFrame) {
       animal.userData.pendingAnimDt = ((animal.userData.pendingAnimDt as number | undefined) ?? 0) + dt
     } else {
       const pending = (animal.userData.pendingAnimDt as number | undefined) ?? 0
       animal.userData.pendingAnimDt = 0
-      rig?.update?.(dt + pending, moving, grazing, startled, running, false)
+      rig?.update?.(dt + pending, moving, grazing && !napping, startled, running, napping)
     }
 
     const normalHop = ai.hop && moving ? Math.abs(Math.sin(ai.phase)) * 0.06 : 0
