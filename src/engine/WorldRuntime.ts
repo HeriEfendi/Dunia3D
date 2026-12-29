@@ -224,6 +224,30 @@ export class WorldRuntime {
     label: string
     isVehicle: boolean
   } | null = null
+  private mountTransition: {
+    phase: 'mounting' | 'dismounting'
+    elapsed: number
+    duration: number
+    startPos: THREE.Vector3
+    endPos: THREE.Vector3
+    arcHeight: number
+    startYaw: number
+    endYaw: number
+    parkedEntityId?: string
+    parkedPos?: [number, number, number]
+    wasVehicle?: boolean
+  } | null = null
+  private pendingMount: {
+    object: THREE.Object3D
+    species: MountSpecies
+    label: string
+    isVehicle: boolean
+    seatHeight: number
+    seatOffsetZ: number
+    speedMult: number
+    colliderRadius: number
+    sideDist: number
+  } | null = null
   private atmosphere: AtmosphereSystem
   private graphicsQuality: GraphicsQuality = 'medium'
   private readonly vehicleHeadlight = new THREE.PointLight(0xfff3b0, 0, 18, 1.6)
@@ -365,6 +389,13 @@ export class WorldRuntime {
     this.onInteractTargetChange = cb
   }
 
+  private getPlayerModel(): THREE.Group | undefined {
+    for (const child of this.player.children) {
+      if (child instanceof THREE.Group) return child
+    }
+    return undefined
+  }
+
   private getAnimalKey(obj: THREE.Object3D): string {
     if (/^rooster_/i.test(obj.name)) return 'rooster'
     const sp = obj.userData?.species as string | undefined
@@ -454,7 +485,7 @@ export class WorldRuntime {
     }
 
     // Player lean forward, slight crouch & stroking right arm
-    const farmer = this.player.children[0] as THREE.Group | undefined
+    const farmer = this.getPlayerModel()
     if (farmer && this.playerPosture === 'standing') {
       farmer.rotation.x = env * 0.24
       farmer.position.y = -env * 0.16
@@ -537,7 +568,7 @@ export class WorldRuntime {
     if (bump && pet.hopVelocity > 0 && !obj.userData?.waterArea) {
       bump.hopVel = Math.max(bump.hopVel ?? 0, pet.hopVelocity)
     }
-    const playerFarmer = this.player.children[0] as THREE.Group | undefined
+    const playerFarmer = this.getPlayerModel()
     ;(playerFarmer?.userData.face as { setExpression?: (e: string) => void } | undefined)?.setExpression?.('love')
     this.pettingAnim = {
       animal: obj,
@@ -581,7 +612,7 @@ export class WorldRuntime {
   }
 
   triggerPlayerEmote(emote: { pose: string; expression: string; talkStyle?: string }): void {
-    const character = this.player.children[0]
+    const character = this.getPlayerModel()
     if (!character) return
     const playAction = character.userData?.playAction as ((pose: string) => boolean) | undefined
     const faceApi = character.userData?.face as {
@@ -983,7 +1014,7 @@ export class WorldRuntime {
     if (this.mountedAnimal || !this.nearbyMount || this.activeInterior) return false
     if (this.playerPosture !== 'standing') this.standUp()
     if (this.pettingAnim) {
-      const f = this.player.children[0] as THREE.Group | undefined
+      const f = this.getPlayerModel()
       if (f) { f.rotation.x = 0; f.position.y = 0 }
       this.pettingAnim.animal.rotation.z = this.pettingAnim.baseAnimalZRot
       this.pettingAnim = null
@@ -991,9 +1022,6 @@ export class WorldRuntime {
     const { object, species, label, isVehicle } = this.nearbyMount
     const wp = new THREE.Vector3()
     object.getWorldPosition(wp)
-    const origParent = object.parent
-    const origLocalPos = object.position.clone()
-    const origLocalRotY = object.rotation.y
     let seatHeight = 1.35
     let seatOffsetZ = 0
     let speedMult = 2.6
@@ -1007,8 +1035,51 @@ export class WorldRuntime {
       const cfg = MOUNT_CONFIG[species as 'cow' | 'buffalo' | 'horse']
       seatHeight = cfg.seatHeight
       speedMult = cfg.speedMult
-      object.userData.__isMounted = true
     }
+    const sideDist = isVehicle ? colliderRadius + 0.72 : 1.15
+    const targetYaw = object.rotation.y
+    const mountSpotX = wp.x - Math.cos(targetYaw) * sideDist
+    const mountSpotZ = wp.z + Math.sin(targetYaw) * sideDist
+    const distToSpot = Math.hypot(this.player.position.x - mountSpotX, this.player.position.z - mountSpotZ)
+    const distToCenter = Math.hypot(this.player.position.x - wp.x, this.player.position.z - wp.z)
+
+    // If not yet right beside the vehicle/animal, walk over automatically first!
+    if (distToSpot > 0.55 && distToCenter > sideDist + 0.35) {
+      this.pendingMount = {
+        object,
+        species,
+        label,
+        isVehicle,
+        seatHeight,
+        seatOffsetZ,
+        speedMult,
+        colliderRadius,
+        sideDist,
+      }
+      this.movePath = []
+      return true
+    }
+
+    this.startMountTransition(object, species, label, isVehicle, seatHeight, seatOffsetZ, speedMult, colliderRadius)
+    return true
+  }
+
+  private startMountTransition(
+    object: THREE.Object3D,
+    species: MountSpecies,
+    label: string,
+    isVehicle: boolean,
+    seatHeight: number,
+    seatOffsetZ: number,
+    speedMult: number,
+    colliderRadius: number,
+  ): void {
+    const wp = new THREE.Vector3()
+    object.getWorldPosition(wp)
+    const origParent = object.parent
+    const origLocalPos = object.position.clone()
+    const origLocalRotY = object.rotation.y
+    if (!isVehicle) object.userData.__isMounted = true
     if (origParent !== this.scene) {
       this.scene.attach(object)
     }
@@ -1026,30 +1097,70 @@ export class WorldRuntime {
       origLocalPos,
       origLocalRotY,
     }
-    this.player.position.set(wp.x, seatHeight, wp.z)
-    this.player.rotation.y = object.rotation.y
+    const targetYaw = object.rotation.y
+    const endPos = new THREE.Vector3(
+      wp.x + (isVehicle ? Math.sin(targetYaw) * seatOffsetZ : 0),
+      seatHeight,
+      wp.z + (isVehicle ? Math.cos(targetYaw) * seatOffsetZ : 0),
+    )
+    this.mountTransition = {
+      phase: 'mounting',
+      elapsed: 0,
+      duration: 0.42,
+      startPos: this.player.position.clone(),
+      endPos,
+      arcHeight: isVehicle ? 0.55 : 0.78,
+      startYaw: this.player.rotation.y,
+      endYaw: targetYaw,
+    }
     this.oldPlayerPosition.copy(this.player.position)
     this.movePath = []
     this.nearbyMount = null
     this.emitMountState()
-    return true
   }
 
   dismountAnimal(): boolean {
     const m = this.mountedAnimal
-    if (!m) return false
-    m.object.userData.__isMounted = false
-    m.object.rotation.z = 0
-    m.object.rotation.x = 0
+    if (!m || this.mountTransition?.phase === 'dismounting') return false
     const yaw = this.player.rotation.y
     const stepOut = m.isVehicle ? m.colliderRadius + 0.85 : 1.45
-    // Step down cleanly to the left side of the animal/vehicle
-    this.player.position.set(
+    const endPos = new THREE.Vector3(
       m.object.position.x - Math.cos(yaw) * stepOut,
       0,
       m.object.position.z + Math.sin(yaw) * stepOut,
     )
-    const farmer = this.player.children[0] as THREE.Group | undefined
+    const parkedPos: [number, number, number] = [
+      Number(m.object.position.x.toFixed(2)),
+      0,
+      Number(m.object.position.z.toFixed(2)),
+    ]
+    this.movePath = []
+    this.mountTransition = {
+      phase: 'dismounting',
+      elapsed: 0,
+      duration: 0.38,
+      startPos: this.player.position.clone(),
+      endPos,
+      arcHeight: m.isVehicle ? 0.48 : 0.65,
+      startYaw: yaw,
+      endYaw: yaw,
+      parkedEntityId: m.object.userData.entityId as string | undefined,
+      parkedPos,
+      wasVehicle: m.isVehicle,
+    }
+    return true
+  }
+
+  private finishDismount(): void {
+    const m = this.mountedAnimal
+    const tr = this.mountTransition
+    this.mountTransition = null
+    if (!m) return
+    m.object.userData.__isMounted = false
+    m.object.rotation.z = 0
+    m.object.rotation.x = 0
+    if (tr) this.player.position.copy(tr.endPos)
+    const farmer = this.getPlayerModel()
     if (farmer) {
       farmer.rotation.set(0, 0, 0)
       farmer.position.y = 0
@@ -1068,20 +1179,12 @@ export class WorldRuntime {
         if (knee) knee.rotation.x = 0
       })
     }
-    const parkedPos: [number, number, number] = [
-      Number(m.object.position.x.toFixed(2)),
-      0,
-      Number(m.object.position.z.toFixed(2)),
-    ]
-    const parkedEntityId = m.object.userData.entityId as string | undefined
-    const wasVehicle = m.isVehicle
     this.oldPlayerPosition.copy(this.player.position)
     this.mountedAnimal = null
     this.emitMountState()
-    if (wasVehicle && parkedEntityId) {
-      this.buildCallbacks.onMove?.(parkedEntityId, parkedPos)
+    if (tr?.wasVehicle && tr.parkedEntityId && tr.parkedPos) {
+      this.buildCallbacks.onMove?.(tr.parkedEntityId, tr.parkedPos)
     }
-    return true
   }
 
   private emitFurnitureState(): void {
@@ -1100,7 +1203,7 @@ export class WorldRuntime {
     this.savedStandingPos.copy(this.player.position)
     this.postureSpot = spot
     this.movePath = []
-    const farmer = this.player.children[0] as THREE.Group | undefined
+    const farmer = this.getPlayerModel()
     if (spot.kind === 'seat') {
       this.playerPosture = 'sitting'
       this.player.position.set(spot.x, spot.y, spot.z)
@@ -1132,7 +1235,7 @@ export class WorldRuntime {
 
   standUp(): boolean {
     if (this.playerPosture === 'standing') return false
-    const farmer = this.player.children[0] as THREE.Group | undefined
+    const farmer = this.getPlayerModel()
     if (farmer) {
       farmer.rotation.set(0, 0, 0)
       farmer.position.y = 0
@@ -1219,7 +1322,7 @@ export class WorldRuntime {
         return false
       }
       character.name = id
-      const previous = this.player.children[0]
+      const previous = this.getPlayerModel()
       if (previous) {
         this.player.remove(previous);
         (previous.userData.dispose as (() => void) | undefined)?.()
@@ -1299,10 +1402,27 @@ export class WorldRuntime {
     const sideways = Number(this.keys.has('d') || this.keys.has('arrowright')) - Number(this.keys.has('a') || this.keys.has('arrowleft')) + this.touchInput.x
     const direction = this.moveDirection.set(0, 0, 0)
     if (forward || sideways) {
+      this.pendingMount = null
       this.camera.getWorldDirection(this.cameraForward); this.cameraForward.y = 0; this.cameraForward.normalize()
       this.cameraRight.crossVectors(this.cameraForward, this.upAxis).normalize()
       direction.addScaledVector(this.cameraForward, forward).addScaledVector(this.cameraRight, sideways).normalize()
       this.movePath = []
+    } else if (this.pendingMount && !this.mountedAnimal && !this.mountTransition) {
+      const pm = this.pendingMount
+      const wp = new THREE.Vector3()
+      pm.object.getWorldPosition(wp)
+      const yaw = pm.object.rotation.y
+      const spotX = wp.x - Math.cos(yaw) * pm.sideDist
+      const spotZ = wp.z + Math.sin(yaw) * pm.sideDist
+      const dx = spotX - this.player.position.x
+      const dz = spotZ - this.player.position.z
+      const dist = Math.hypot(dx, dz)
+      if (dist <= 0.36) {
+        this.pendingMount = null
+        this.startMountTransition(pm.object, pm.species, pm.label, pm.isVehicle, pm.seatHeight, pm.seatOffsetZ, pm.speedMult, pm.colliderRadius)
+      } else {
+        direction.set(dx, 0, dz).normalize()
+      }
     } else if (this.movePath.length) {
       const waypoint = this.movePath[0]!
       direction.set(waypoint.x - this.player.position.x, 0, waypoint.z - this.player.position.z)
@@ -1310,7 +1430,7 @@ export class WorldRuntime {
     }
     const moving = this.playerPosture === 'standing' && direction.lengthSq() > 0
     if (moving && this.pettingAnim) {
-      const farmer = this.player.children[0] as THREE.Group | undefined
+      const farmer = this.getPlayerModel()
       if (farmer) {
         farmer.rotation.x = 0
         farmer.position.y = 0
@@ -1318,7 +1438,7 @@ export class WorldRuntime {
       this.pettingAnim.animal.rotation.z = this.pettingAnim.baseAnimalZRot
       this.pettingAnim = null
     }
-    if (moving) {
+    if (moving && !this.mountTransition) {
       this.oldPlayerPosition.copy(this.player.position)
       const baseSpeed = (this.keys.has('shift') || this.touchSprint) ? 4 : 2.6
       const speedMult = this.mountedAnimal ? this.mountedAnimal.speedMult : 1
@@ -1364,7 +1484,57 @@ export class WorldRuntime {
         ? (this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' || this.mountedAnimal.species === 'horse' ? 7.2 : 5.2)
         : 14.0
       this.player.rotation.y += yawDiff * Math.min(1, dt * turnRate)
-      if (this.mountedAnimal) {
+      if (this.mountedAnimal && this.mountTransition) {
+      const tr = this.mountTransition
+      const m = this.mountedAnimal
+      tr.elapsed = Math.min(tr.duration, tr.elapsed + dt)
+      const t = tr.elapsed / tr.duration
+      const ease = 1 - Math.pow(1 - t, 3)
+      const arc = Math.sin(t * Math.PI) * tr.arcHeight
+      this.player.position.lerpVectors(tr.startPos, tr.endPos, ease)
+      this.player.position.y = THREE.MathUtils.lerp(tr.startPos.y, tr.endPos.y, ease) + arc
+      let yawDiff = tr.endYaw - tr.startYaw
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2
+      this.player.rotation.y = tr.startYaw + yawDiff * ease
+
+      // Subtle suspension/weight dip when landing on mount or stepping off
+      m.object.rotation.z = Math.sin(t * Math.PI) * (tr.phase === 'mounting' ? -0.055 : 0.045)
+
+      const farmer = this.getPlayerModel()
+      if (farmer) {
+        const seatBlend = tr.phase === 'mounting' ? ease : 1 - ease
+        const spread = m.isVehicle ? 0.16 : 0.42
+        const rig = farmer.userData.animation as {
+          legs?: Array<{ pivot: THREE.Group; side?: number; knee?: THREE.Group }>
+          arms?: Array<{ pivot: THREE.Group; side?: number; elbow?: THREE.Group }>
+        } | undefined
+        farmer.rotation.x = Math.sin(t * Math.PI) * 0.18
+        rig?.legs?.forEach(({ pivot, side = 1, knee }) => {
+          pivot.rotation.x = -Math.PI * 0.48 * seatBlend
+          pivot.rotation.z = side * (spread * seatBlend + Math.sin(t * Math.PI) * 0.22)
+          if (knee) knee.rotation.x = Math.PI * 0.42 * seatBlend
+        })
+        rig?.arms?.forEach(({ pivot, side = 1, elbow }) => {
+          const targetX = m.isVehicle ? -1.05 : -0.82
+          const targetZ = side * (m.isVehicle ? -0.14 : 0.12)
+          pivot.rotation.x = targetX * seatBlend - Math.sin(t * Math.PI) * 0.35
+          pivot.rotation.z = targetZ * seatBlend + side * 0.06 * (1 - seatBlend)
+          if (elbow) elbow.rotation.x = (m.isVehicle ? 0.35 : 0.25) * seatBlend
+        })
+      }
+
+      if (t >= 1) {
+        m.object.rotation.z = 0
+        if (farmer) farmer.rotation.x = 0
+        if (tr.phase === 'mounting') {
+          this.mountTransition = null
+          this.oldPlayerPosition.copy(this.player.position)
+        } else {
+          this.finishDismount()
+        }
+      }
+    } else if (this.mountedAnimal) {
         const leanScale = this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' ? 0.14 : 0.06
         const targetLean = THREE.MathUtils.clamp(-yawDiff * 0.25, -leanScale, leanScale)
         this.mountedAnimal.object.rotation.z += (targetLean - this.mountedAnimal.object.rotation.z) * Math.min(1, dt * 8)
@@ -1375,7 +1545,57 @@ export class WorldRuntime {
     this.player.position.x = THREE.MathUtils.clamp(this.player.position.x, -290, 290)
     this.player.position.z = THREE.MathUtils.clamp(this.player.position.z, -290, 290)
     // Sync mounted animal/vehicle position, wheels & animation with player
-    if (this.mountedAnimal) {
+    if (this.mountedAnimal && this.mountTransition) {
+      const tr = this.mountTransition
+      const m = this.mountedAnimal
+      tr.elapsed = Math.min(tr.duration, tr.elapsed + dt)
+      const t = tr.elapsed / tr.duration
+      const ease = 1 - Math.pow(1 - t, 3)
+      const arc = Math.sin(t * Math.PI) * tr.arcHeight
+      this.player.position.lerpVectors(tr.startPos, tr.endPos, ease)
+      this.player.position.y = THREE.MathUtils.lerp(tr.startPos.y, tr.endPos.y, ease) + arc
+      let yawDiff = tr.endYaw - tr.startYaw
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2
+      this.player.rotation.y = tr.startYaw + yawDiff * ease
+
+      // Subtle suspension/weight dip when landing on mount or stepping off
+      m.object.rotation.z = Math.sin(t * Math.PI) * (tr.phase === 'mounting' ? -0.055 : 0.045)
+
+      const farmer = this.getPlayerModel()
+      if (farmer) {
+        const seatBlend = tr.phase === 'mounting' ? ease : 1 - ease
+        const spread = m.isVehicle ? 0.16 : 0.42
+        const rig = farmer.userData.animation as {
+          legs?: Array<{ pivot: THREE.Group; side?: number; knee?: THREE.Group }>
+          arms?: Array<{ pivot: THREE.Group; side?: number; elbow?: THREE.Group }>
+        } | undefined
+        farmer.rotation.x = Math.sin(t * Math.PI) * 0.18
+        rig?.legs?.forEach(({ pivot, side = 1, knee }) => {
+          pivot.rotation.x = -Math.PI * 0.48 * seatBlend
+          pivot.rotation.z = side * (spread * seatBlend + Math.sin(t * Math.PI) * 0.22)
+          if (knee) knee.rotation.x = Math.PI * 0.42 * seatBlend
+        })
+        rig?.arms?.forEach(({ pivot, side = 1, elbow }) => {
+          const targetX = m.isVehicle ? -1.05 : -0.82
+          const targetZ = side * (m.isVehicle ? -0.14 : 0.12)
+          pivot.rotation.x = targetX * seatBlend - Math.sin(t * Math.PI) * 0.35
+          pivot.rotation.z = targetZ * seatBlend + side * 0.06 * (1 - seatBlend)
+          if (elbow) elbow.rotation.x = (m.isVehicle ? 0.35 : 0.25) * seatBlend
+        })
+      }
+
+      if (t >= 1) {
+        m.object.rotation.z = 0
+        if (farmer) farmer.rotation.x = 0
+        if (tr.phase === 'mounting') {
+          this.mountTransition = null
+          this.oldPlayerPosition.copy(this.player.position)
+        } else {
+          this.finishDismount()
+        }
+      }
+    } else if (this.mountedAnimal) {
       const m = this.mountedAnimal
       if (m.isVehicle) {
         const yaw = this.player.rotation.y
@@ -1387,7 +1607,7 @@ export class WorldRuntime {
         )
         m.object.rotation.y = yaw
         this.player.position.y = m.seatHeight + rumble
-        if (moving) {
+        if (moving && !this.mountTransition) {
           const wheels = m.object.userData.wheels as THREE.Object3D[] | undefined
           wheels?.forEach((w) => { w.rotation.x += dt * m.speedMult * 3.1 })
         }
@@ -1405,14 +1625,16 @@ export class WorldRuntime {
     if (streamer && streamer.update(this.player.position.x, this.player.position.z)) {
       this.onChunkStats?.(streamer.getStats())
     }
-    const farmer = this.player.children[0] as THREE.Group | undefined
+    const farmer = this.getPlayerModel()
     const animation = farmer?.userData.animation as {
       legs?: Array<{ pivot: THREE.Group; side: number; knee?: THREE.Group; ankle?: THREE.Group }>
       arms?: Array<{ pivot: THREE.Group; side: number; elbow?: THREE.Group; wrist?: THREE.Group }>
       animator?: { hasClipDriver?: boolean }
       update?: (delta: number, moving?: boolean, running?: boolean) => void
     } | undefined
-    if (this.playerPosture === 'standing' && !this.mountedAnimal) {
+    if (this.mountTransition) {
+      // Pose is driven directly by the mount/dismount arc transition above.
+    } else if (this.playerPosture === 'standing' && !this.mountedAnimal) {
       animation?.update?.(dt, moving, moving && (this.keys.has('shift') || this.touchSprint))
     } else if (this.mountedAnimal && farmer) {
       const rig = farmer.userData.animation as {
