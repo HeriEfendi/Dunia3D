@@ -36,6 +36,7 @@ import {
   Menu,
   MessageCircle,
   Moon,
+  Music,
   Navigation,
   PawPrint,
   Pencil,
@@ -532,6 +533,7 @@ const loadingFailures = ref(0)
 const zoneLoadingName = ref<string | null>(null)
 const sidebarOpen = ref(false)
 const audioEnabled = ref(false)
+const musicEnabled = ref(true)
 const playerPos = ref({ x: 0, z: 5, yaw: 0 })
 const audio = new WorldAudioSystem()
 let minimapTimer: number | undefined
@@ -577,9 +579,22 @@ const QUICK_EMOTES: Array<{ id: string; icon: typeof Smile; label: string; pose:
   { id: 'surprised', icon: Zap, label: 'Kaget', pose: 'idle', expression: 'surprised' },
 ]
 
+function syncAudioEnvironment(): void {
+  audio.setEnvironment(
+    worldTime.value < 6 || worldTime.value >= 18.5,
+    Boolean(activeInterior.value),
+    activeZoneId.value,
+    weatherPhase.value === 'rain',
+  )
+}
+
 function toggleAudio(): void {
   audioEnabled.value = audio.toggle()
-  audio.setEnvironment(worldTime.value < 6 || worldTime.value >= 18.5, Boolean(activeInterior.value))
+  syncAudioEnvironment()
+}
+
+function toggleMusic(): void {
+  musicEnabled.value = audio.toggleMusic()
 }
 
 function triggerEmote(emote: { pose: string; expression: string; talkStyle?: string }): void {
@@ -791,6 +806,7 @@ function mountWorld(): void {
   world.setChunkStatsCallback((stats) => { chunkStats.value = stats })
   world.setZoneChangeCallback((zoneId) => {
     activeZoneId.value = zoneId
+    syncAudioEnvironment()
     if (project.value.locations.some((l) => l.id === zoneId)) {
       project.value.activeLocationId = zoneId
     }
@@ -805,7 +821,7 @@ function mountWorld(): void {
     nearbyDoor.value = state.nearby
     if (changed) audio.playDoorSound()
     if (entered) bumpActivity('visit_interior')
-    audio.setEnvironment(worldTime.value < 6 || worldTime.value >= 18.5, Boolean(state.active))
+    syncAudioEnvironment()
     if (state.active) closeDialogue()
   })
   world.setInteractionTargetCallback((target) => {
@@ -847,14 +863,19 @@ function mountWorld(): void {
     postureSpotLabel.value = state.spotLabel
   })
   world.setMountStateCallback((state) => {
+    const mountedNew = Boolean(state.mounted) && !mountedAnimal.value
     const mountedNewVehicle = Boolean(state.mounted?.isVehicle) && !mountedAnimal.value?.isVehicle
     nearbyMount.value = state.nearby
     mountedAnimal.value = state.mounted
+    if (mountedNew) audio.playMountSound(Boolean(state.mounted?.isVehicle))
     if (mountedNewVehicle) bumpActivity('drive_vehicle')
   })
   world.setTime(worldTime.value)
   world.setGraphicsQuality(graphicsQuality.value)
-  world.setWeatherPhaseCallback((phase) => { weatherPhase.value = phase })
+  world.setWeatherPhaseCallback((phase) => {
+    weatherPhase.value = phase
+    syncAudioEnvironment()
+  })
   world.setWeather(weather.value)
   world.teleport(activeLocation.value)
   chunkStats.value = world.getChunkStats()
@@ -1007,7 +1028,8 @@ function handleNpcAction(action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose'
     return
   }
   if (action === 'highfive' || action === 'hug') {
-    audio.playEmoteChime()
+    if (action === 'hug') audio.playHug()
+    else audio.playHighFive()
     bumpActivity('greet_npc')
     const gain = action === 'hug' ? 8 : 5
     social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + gain)
@@ -1019,13 +1041,16 @@ function handleNpcAction(action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose'
     const bonus = getNpcFavoriteBonus(res.npcName, giftItem)
     social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + bonus)
     addSocialXp(social.value, 12)
-    audio.playCoin()
+    audio.playGift()
     const info = ITEM_LABELS[giftItem]
     showActionToast(info.emoji, `+${bonus} ❤`, `${res.npcName} suka ${info.label}!`)
   } else if (action === 'pose') {
-    audio.playEmoteChime()
+    audio.playPoseShutter()
     bumpMission('photo_npc')
     showActionToast('📸', 'Pose!', res.message)
+  } else if (action === 'sit_together') {
+    audio.playSitSound()
+    showActionToast('🪑', '', res.message)
   } else if (action === 'show_animal') {
     audio.playEmoteChime()
     social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + 12)
@@ -1046,7 +1071,7 @@ function handleAnimalAction(action: 'pet' | 'feed' | 'carry' | 'groom' | 'harves
       return
     }
     social.value.inventory.feed--
-    audio.playEmoteChime()
+    audio.playFeedScatter()
     const res = world.performAnimalAction('feed')
     bumpMission('feed_animals')
     persistSocial()
@@ -1070,15 +1095,17 @@ function handleAnimalAction(action: 'pet' | 'feed' | 'carry' | 'groom' | 'harves
   } else if (action === 'harvest' && res.harvested) {
     social.value.inventory[res.harvested] = (social.value.inventory[res.harvested] ?? 0) + 1
     addSocialXp(social.value, 10)
-    audio.playCoin()
+    audio.playHarvest(res.harvested)
     const info = ITEM_LABELS[res.harvested]
     bumpMission('harvest_goods')
     showActionToast(info.emoji, `+1 ${info.label}`, 'Masuk ke tas!')
   } else if (action === 'play_ball') {
-    audio.playEmoteChime()
+    audio.playBallThrow()
     showActionToast('🎾', '', res.message)
   } else {
-    audio.playPetSound(res.speciesKey)
+    if (carriedAnimalLabel.value) audio.playCarry()
+    else audio.playDrop()
+    audio.playPetSound(res.speciesKey, 0.7)
     showActionToast('🤲', '', res.message)
   }
   persistSocial()
@@ -1201,7 +1228,10 @@ function handleRenameAnimal(entityKey: string, name: string): void {
 function handleDropAnimal(): void {
   if (!world) return
   const res = world.dropCarriedAnimal()
-  if (res.ok) showActionToast('⬇', '', res.message)
+  if (res.ok) {
+    audio.playDrop()
+    showActionToast('⬇', '', res.message)
+  }
 }
 
 function closeDialogue(): void {
@@ -1445,7 +1475,7 @@ function updateAssetProgress(progress: WorldAssetProgress): void {
 function setWorldTime(hour: number): void {
   worldTime.value = hour
   world?.setTime(hour)
-  audio.setEnvironment(hour < 6 || hour >= 18.5, Boolean(activeInterior.value))
+  syncAudioEnvironment()
 }
 
 async function switchCharacter(id: string): Promise<void> {
@@ -1743,6 +1773,9 @@ async function save(): Promise<void> {
                   </button>
                 </div>
               </div>
+              <button v-if="audioEnabled" class="compact-icon-btn" :class="{ active: musicEnabled }" :title="musicEnabled ? 'Matikan musik latar' : 'Nyalakan musik latar'" @click="toggleMusic">
+                <Music :size="17" />
+              </button>
               <button class="compact-icon-btn" :title="audioEnabled ? 'Matikan suara alam & efek' : 'Aktifkan suara alam & efek'" @click="toggleAudio">
                 <Volume2 v-if="audioEnabled" :size="18" />
                 <VolumeX v-else :size="18" />
