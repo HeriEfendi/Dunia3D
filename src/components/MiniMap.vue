@@ -104,8 +104,8 @@ export default defineComponent({
 .minimap-wrap {
   position: absolute;
   z-index: 14;
-  top: max(56px, calc(env(safe-area-inset-top) + 46px));
-  left: max(12px, env(safe-area-inset-left));
+  top: max(48px, calc(env(safe-area-inset-top) + 40px));
+  left: max(10px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -113,12 +113,12 @@ export default defineComponent({
 }
 
 .minimap-card {
-  width: 112px;
-  height: 112px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
 }
 
 .minimap-svg {
@@ -158,8 +158,8 @@ export default defineComponent({
 
 @media (max-width: 780px) {
   .minimap-card {
-    width: 88px;
-    height: 88px;
+    width: 72px;
+    height: 72px;
   }
 }
 </style>

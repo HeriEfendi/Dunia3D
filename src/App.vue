@@ -311,6 +311,10 @@ const isTouchDevice = ref(
   typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0),
 )
 
+const inForestHunting = computed(
+  () => activeZoneId.value === 'forest' && !activeInterior.value && mode.value === 'explore' && !photoMode.value,
+)
+
 const primaryTouchAction = computed(() => {
   if (mountedAnimal.value) {
     return { kind: 'dismount' as const, icon: ArrowUpFromLine, label: 'Turun', hint: `Turun dari ${mountedAnimal.value.label} (G)`, accent: 'mount' }
@@ -320,6 +324,9 @@ const primaryTouchAction = computed(() => {
   }
   if (playerPosture.value === 'sleeping') {
     return { kind: 'stand' as const, icon: Sunrise, label: 'Bangun', hint: 'Bangun Tidur (R)', accent: 'furniture' }
+  }
+  if (inForestHunting.value) {
+    return { kind: 'shoot' as const, icon: Focus, label: 'Tembak', hint: 'Tembak (F)', accent: 'shoot' }
   }
   if (nearbyMount.value) {
     return { kind: 'mount' as const, icon: Zap, label: 'Naik', hint: `Naik ${nearbyMount.value.label} (G)`, accent: 'mount' }
@@ -431,20 +438,20 @@ const orbitTouchActions = computed(() => {
   const list = secondaryTouchActions.value
   const count = list.length
   if (!count) return []
-  // Center of primary 76×76 orb inside .touch-action-pad (inset 6px from right/bottom)
-  const cx = 44
-  const cy = 44
+  // Center of primary 64×64 orb inside .touch-action-pad (inset 6px from right/bottom)
+  const cx = 38
+  const cy = 38
   const spanDeg = count <= 2 ? 62 : count === 3 ? 92 : count === 4 ? 102 : count === 5 ? 108 : 112
   const startDeg = (90 - spanDeg) * 0.5
-  const baseRadius = count <= 3 ? 82 : count === 4 ? 86 : count === 5 ? 92 : 98
+  const baseRadius = count <= 3 ? 70 : count === 4 ? 74 : count === 5 ? 79 : 84
   const stepDeg = count > 1 ? spanDeg / (count - 1) : 0
   const maxByChord = count > 1
     ? Math.floor(2 * baseRadius * Math.sin(((stepDeg * Math.PI) / 180) * 0.5) - 5)
-    : 48
-  const targetSize = count <= 3 ? 48 : count === 4 ? 44 : count === 5 ? 40 : 36
-  const size = Math.max(30, Math.min(targetSize, maxByChord))
-  const iconSize = size >= 44 ? 19 : size >= 38 ? 16 : 14
-  const showLabel = size >= 34
+    : 42
+  const targetSize = count <= 3 ? 42 : count === 4 ? 38 : count === 5 ? 35 : 32
+  const size = Math.max(28, Math.min(targetSize, maxByChord))
+  const iconSize = size >= 40 ? 17 : size >= 34 ? 15 : 13
+  const showLabel = size >= 32
 
   return list.map((act, i) => {
     const deg = count === 1 ? 45 : startDeg + stepDeg * i
@@ -469,6 +476,7 @@ const orbitTouchActions = computed(() => {
 function onPrimaryTouchAction(): void {
   const act = primaryTouchAction.value.kind
   if (act === 'dismount') dismountAnimal()
+  else if (act === 'shoot') fireHuntingWeapon()
   else if (act === 'mount') mountAnimal()
   else if (act === 'stand') standUpPlayer()
   else if (act === 'furniture') useFurniture()
@@ -1597,7 +1605,7 @@ async function save(): Promise<void> {
               :title="primaryTouchAction.hint"
               @click="onPrimaryTouchAction"
             >
-              <component :is="primaryTouchAction.icon" :size="26" />
+              <component :is="primaryTouchAction.icon" :size="22" />
               <small>{{ primaryTouchAction.label }}</small>
             </button>
           </div>
@@ -1701,10 +1709,9 @@ async function save(): Promise<void> {
       <HouseBuilderView v-if="showHouseBuilder" @exit="exitHouseBuilder" />
     </Transition>
     <HuntingHud
-      v-if="activeZoneId === 'forest' && !showHome && !showHouseBuilder && !activeInterior && mode === 'explore'"
+      v-if="activeZoneId === 'forest' && !showHome && !showHouseBuilder && !activeInterior && mode === 'explore' && !photoMode"
       :state="huntingState"
       @select-weapon="selectHuntingWeapon"
-      @fire="fireHuntingWeapon"
     />
     <CharacterEditorModal
       :open="showCharacterEditor"

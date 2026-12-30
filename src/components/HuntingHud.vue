@@ -10,7 +10,7 @@ export default defineComponent({
       required: true,
     },
   },
-  emits: ['select-weapon', 'fire'],
+  emits: ['select-weapon'],
   data() {
     return {
       weapons: HUNTING_WEAPONS,
@@ -46,9 +46,6 @@ export default defineComponent({
     chooseWeapon(id: HuntingWeaponId) {
       this.$emit('select-weapon', id)
     },
-    onFire() {
-      this.$emit('fire')
-    },
   },
 })
 </script>
@@ -61,7 +58,7 @@ export default defineComponent({
     <!-- Subtle center crosshair -->
     <div class="hunting-crosshair" aria-hidden="true"></div>
 
-    <!-- Top-left stats badge -->
+    <!-- Top-center compact level/HP/XP pill aligned with top bar -->
     <div class="hunting-stats">
       <div class="hunting-level">Lv.{{ state.level }}</div>
       <div class="hunting-meta">
@@ -74,11 +71,11 @@ export default defineComponent({
         <div class="hunting-xp-track" title="XP">
           <div class="hunting-xp-fill" :style="{ width: xpPercent + '%' }"></div>
         </div>
-        <div class="hunting-counters">
-          <span>XP {{ state.xp }}/{{ state.xpToNext }}</span>
-          <span>🪙 {{ state.coins }}</span>
-          <span>🎯 {{ state.kills }}</span>
-        </div>
+      </div>
+      <div class="hunting-counters">
+        <span class="hunting-xp-text">XP {{ state.xp }}/{{ state.xpToNext }}</span>
+        <span>🪙 {{ state.coins }}</span>
+        <span>🎯 {{ state.kills }}</span>
       </div>
     </div>
 
@@ -106,19 +103,6 @@ export default defineComponent({
         <span v-else class="weapon-dmg">{{ w.damage }} DMG</span>
       </button>
     </div>
-
-    <!-- Bottom-right fire button (great for Android touch & desktop click) -->
-    <button
-      type="button"
-      class="hunting-fire-btn"
-      :class="{ cooling: state.cooldownRemaining > 0.02 }"
-      aria-label="Tembak"
-      @pointerdown.stop.prevent="onFire"
-    >
-      <span class="fire-icon">🎯</span>
-      <span class="fire-label">TEMBAK</span>
-      <span class="fire-hint">F</span>
-    </button>
   </div>
 </template>
 
@@ -145,34 +129,39 @@ export default defineComponent({
 
 .hunting-stats {
   position: absolute;
-  top: 68px;
-  left: 14px;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  height: 32px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: rgba(16, 26, 20, 0.78);
+  gap: 7px;
+  padding: 0 9px 0 4px;
+  border-radius: 999px;
+  background: rgba(16, 26, 20, 0.72);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #f8fafc;
   pointer-events: auto;
+  white-space: nowrap;
 }
 
 .hunting-level {
   font-weight: 800;
-  font-size: 14px;
-  padding: 5px 9px;
-  border-radius: 10px;
+  font-size: 10.5px;
+  padding: 3px 7px;
+  border-radius: 999px;
   background: linear-gradient(135deg, #2ecc71, #1e8449);
   color: #ffffff;
+  line-height: 1.2;
 }
 
 .hunting-meta {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 132px;
+  gap: 3px;
+  width: 78px;
 }
 
 .hunting-hurt-vignette {
@@ -190,7 +179,7 @@ export default defineComponent({
 
 .hunting-hp-track {
   flex: 1;
-  height: 7px;
+  height: 5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.2);
   overflow: hidden;
@@ -204,15 +193,16 @@ export default defineComponent({
 }
 
 .hunting-hp-text {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   color: #fecaca;
-  min-width: 22px;
+  min-width: 18px;
   text-align: right;
+  line-height: 1;
 }
 
 .hunting-xp-track {
-  height: 6px;
+  height: 4px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
   overflow: hidden;
@@ -227,15 +217,16 @@ export default defineComponent({
 
 .hunting-counters {
   display: flex;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 600;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
   color: #e2e8f0;
 }
 
 .hunting-toast {
   position: absolute;
-  top: 112px;
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
   left: 50%;
   transform: translateX(-50%);
   padding: 7px 14px;
@@ -262,11 +253,11 @@ export default defineComponent({
 
 .hunting-weapons {
   position: absolute;
-  bottom: 16px;
+  bottom: max(10px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 8px;
+  gap: 6px;
   pointer-events: auto;
 }
 
@@ -274,14 +265,15 @@ export default defineComponent({
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 76px;
-  padding: 7px 10px;
-  border-radius: 12px;
+  min-width: 62px;
+  padding: 4px 8px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(16, 26, 20, 0.78);
+  background: rgba(16, 26, 20, 0.72);
   color: #f1f5f9;
   cursor: pointer;
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -296,96 +288,44 @@ export default defineComponent({
 }
 
 .weapon-key {
-  font-size: 10px;
+  font-size: 8.5px;
   color: #94a3b8;
   font-weight: 700;
-}
-
-.weapon-name {
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.weapon-lock {
-  font-size: 10px;
-  color: #fbbf24;
-  font-weight: 700;
-}
-
-.weapon-dmg {
-  font-size: 10px;
-  color: #86efac;
-  font-weight: 600;
-}
-
-.hunting-fire-btn {
-  position: absolute;
-  right: 20px;
-  bottom: 92px;
-  width: 78px;
-  height: 78px;
-  border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  background: radial-gradient(circle at 30% 30%, #ff8a3d, #c0392b);
-  color: #ffffff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
-  cursor: pointer;
-  pointer-events: auto;
-  touch-action: manipulation;
-  transition: transform 0.08s ease, opacity 0.12s ease;
-}
-
-.hunting-fire-btn:active {
-  transform: scale(0.92);
-}
-
-.hunting-fire-btn.cooling {
-  opacity: 0.72;
-}
-
-.fire-icon {
-  font-size: 20px;
   line-height: 1;
 }
 
-.fire-label {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+.weapon-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
-.fire-hint {
-  font-size: 9px;
-  opacity: 0.8;
+.weapon-lock {
+  font-size: 8.5px;
+  color: #fbbf24;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
-@media (max-width: 640px) {
-  .hunting-stats {
-    top: 58px;
-    left: 10px;
-    padding: 6px 9px;
+.weapon-dmg {
+  font-size: 8.5px;
+  color: #86efac;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+@media (max-width: 780px) {
+  .hunting-xp-text {
+    display: none;
   }
 
-  .hunting-weapons {
-    bottom: 12px;
-    gap: 6px;
+  .hunting-meta {
+    width: 62px;
   }
 
   .hunting-weapon-btn {
-    min-width: 64px;
-    padding: 6px 8px;
-  }
-
-  .hunting-fire-btn {
-    right: 16px;
-    bottom: 96px;
-    width: 72px;
-    height: 72px;
+    min-width: 54px;
+    padding: 3px 6px;
   }
 }
 </style>

@@ -101,10 +101,10 @@
 }
 
 .compact-icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(16, 24, 34, 0.2);
   backdrop-filter: blur(8px);
@@ -129,18 +129,18 @@
 }
 
 .compact-btn {
-  height: 36px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 11px;
-  border-radius: 12px;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(18, 25, 36, 0.72);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   color: #eef4fb;
-  font: 600 12px 'DM Sans', sans-serif;
+  font: 600 11px 'DM Sans', sans-serif;
   cursor: pointer;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
   white-space: nowrap;
@@ -396,8 +396,8 @@
 .top-right-meta {
   position: absolute;
   z-index: 17;
-  top: max(176px, calc(env(safe-area-inset-top) + 166px));
-  left: max(12px, env(safe-area-inset-left));
+  top: max(148px, calc(env(safe-area-inset-top) + 140px));
+  left: max(10px, env(safe-area-inset-left));
   right: auto;
   display: flex;
   align-items: center;
@@ -407,7 +407,7 @@
 
 @media (max-width: 780px) {
   .top-right-meta {
-    top: max(152px, calc(env(safe-area-inset-top) + 142px));
+    top: max(128px, calc(env(safe-area-inset-top) + 120px));
   }
 }
 
@@ -420,16 +420,16 @@
 }
 
 .perf-badge {
-  height: 36px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-  border-radius: 12px;
+  gap: 5px;
+  padding: 0 9px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(16, 24, 34, 0.45);
   color: #f4f8fc;
-  font: 600 11.5px 'DM Sans', sans-serif;
+  font: 600 11px 'DM Sans', sans-serif;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
   cursor: pointer;
@@ -503,8 +503,8 @@
 
 /* ---------------- Compact Bottom Dock ---------------- */
 .app-shell[data-ui='compact'] .time-controls {
-  top: max(54px, calc(env(safe-area-inset-top) + 46px));
-  right: max(12px, env(safe-area-inset-right));
+  top: max(48px, calc(env(safe-area-inset-top) + 40px));
+  right: max(10px, env(safe-area-inset-right));
   bottom: auto;
   width: auto;
   z-index: 18;
@@ -520,8 +520,8 @@
 }
 
 .time-toggle-btn {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(241, 196, 15, 0.16);
@@ -794,8 +794,8 @@
 .emote-dock {
   position: absolute;
   z-index: 18;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: max(188px, calc(env(safe-area-inset-bottom) + 178px));
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(160px, calc(env(safe-area-inset-bottom) + 150px));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1062,8 +1062,8 @@
 
 .activity-toggle {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1255,10 +1255,10 @@
   display: block;
   position: absolute;
   z-index: 16;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  width: 176px;
-  height: 176px;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: 156px;
+  height: 156px;
   pointer-events: none;
 }
 
@@ -1293,18 +1293,18 @@
 .touch-orb.primary {
   right: 6px;
   bottom: 6px;
-  width: 76px;
-  height: 76px;
+  width: 64px;
+  height: 64px;
 }
 
 .touch-orb.primary span {
-  font-size: 26px;
+  font-size: 22px;
   line-height: 1.05;
 }
 
 .touch-orb.primary small {
-  font: 700 10.5px 'DM Sans', sans-serif;
-  letter-spacing: 0.2px;
+  font: 700 9.5px 'DM Sans', sans-serif;
+  letter-spacing: 0.15px;
 }
 
 .touch-orb.primary.accent-talk {
@@ -1340,6 +1340,14 @@
   border-color: rgba(253, 186, 116, 0.56);
   background: rgba(124, 45, 18, 0.2);
   color: #fff2e0;
+}
+
+.touch-orb.primary.accent-shoot {
+  opacity: 0.94;
+  border-color: rgba(255, 255, 255, 0.55);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 138, 61, 0.88), rgba(192, 57, 43, 0.88));
+  color: #ffffff;
+  box-shadow: 0 6px 20px rgba(192, 57, 43, 0.42);
 }
 
 .touch-orb.orbit {
@@ -1493,10 +1501,10 @@
 .compact-cam-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: 12px;
+  gap: 5px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(16, 24, 34, 0.2);
   backdrop-filter: blur(8px);
