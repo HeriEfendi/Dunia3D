@@ -1586,3 +1586,63 @@
 .camera-option-check {
   color: #4ade80;
 }
+
+.camera-lock-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2eaf4;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.camera-lock-toggle.active {
+  background: rgba(241, 196, 15, 0.22);
+  border-color: rgba(241, 196, 15, 0.55);
+  color: #fde68a;
+}
+
+.camera-lock-toggle:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.camera-divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.camera-mode-tag {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  margin-left: 4px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  vertical-align: middle;
+}
+
+.camera-mode-tag.locked {
+  background: rgba(241, 196, 15, 0.2);
+  color: #fde68a;
+}
+
+.compact-cam-lock-btn.active {
+  background: rgba(241, 196, 15, 0.24);
+  color: #fde68a;
+  border-color: rgba(241, 196, 15, 0.55);
+}
+
+.compact-cam-lock-btn:disabled {
+  opacity: 0.82;
+}

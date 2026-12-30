@@ -31,6 +31,7 @@ import {
   Hand,
   Heart,
   Laugh,
+  Lock,
   MapPin,
   Menu,
   MessageCircle,
@@ -44,6 +45,7 @@ import {
   Sparkles,
   Sun,
   Sunrise,
+  Unlock,
   User,
   Video,
   Volume2,
@@ -258,17 +260,26 @@ const dialogue = ref<{ name: string; text: string; choices: NpcDialogueChoice[] 
 const petToast = ref<{ emoji: string; sound: string; message: string } | null>(null)
 const showCharacterEditor = ref(false)
 const cameraPreset = ref<CameraPreset>('medium')
+const cameraLocked = ref(false)
 const showCameraMenu = ref(false)
-const CAMERA_PRESETS: Array<{ id: CameraPreset; label: string; desc: string; icon: typeof Eye }> = [
-  { id: 'first_person', label: 'Karakter', desc: 'Mata karakter (FPS)', icon: Eye },
-  { id: 'follow', label: 'Depan', desc: 'Ikut arah hadap', icon: Navigation },
-  { id: 'near', label: 'Dekat', desc: 'Jarak dekat', icon: ZoomIn },
-  { id: 'medium', label: 'Sedang', desc: 'Jarak standar', icon: Focus },
-  { id: 'far', label: 'Jauh', desc: 'Tampilan luas', icon: ZoomOut },
-  { id: 'top', label: 'Atas', desc: 'Sudut diorama', icon: Compass },
-  { id: 'selfie', label: 'Selfie', desc: 'Hadap wajah', icon: User },
+const CAMERA_PRESETS: Array<{ id: CameraPreset; label: string; desc: string; locked: boolean; icon: typeof Eye }> = [
+  { id: 'first_person', label: 'Karakter', desc: 'POV terkunci (jalan lurus)', locked: true, icon: Eye },
+  { id: 'follow', label: 'Belakang', desc: 'Terkunci di belakang', locked: true, icon: Navigation },
+  { id: 'selfie', label: 'Selfie', desc: 'Hadap wajah terkunci', locked: true, icon: User },
+  { id: 'near', label: 'Dekat', desc: 'Bebas putar · ikut karakter', locked: false, icon: ZoomIn },
+  { id: 'medium', label: 'Sedang', desc: 'Bebas putar · ikut karakter', locked: false, icon: Focus },
+  { id: 'far', label: 'Jauh', desc: 'Bebas putar · ikut karakter', locked: false, icon: ZoomOut },
+  { id: 'top', label: 'Atas', desc: 'Sudut atas · ikut karakter', locked: false, icon: Compass },
 ]
 const activeCameraLabel = computed(() => CAMERA_PRESETS.find((p) => p.id === cameraPreset.value)?.label ?? 'Sedang')
+const isPresetLocked = computed(() => CAMERA_PRESETS.find((p) => p.id === cameraPreset.value)?.locked ?? false)
+const effectiveCameraLocked = computed(() => cameraLocked.value || isPresetLocked.value)
+
+function toggleCameraLock(): void {
+  if (isPresetLocked.value) return
+  cameraLocked.value = !cameraLocked.value
+  world?.setCameraLocked(cameraLocked.value)
+}
 const playerPosture = ref<PlayerPosture>('standing')
 const nearbyFurniture = ref<NearbyFurnitureTarget | null>(null)
 const postureSpotLabel = ref<string | null>(null)
@@ -794,6 +805,9 @@ function mountWorld(): void {
   world.setCameraPresetChangeCallback((preset) => {
     cameraPreset.value = preset
   })
+  world.setCameraLockChangeCallback((locked) => {
+    cameraLocked.value = locked
+  })
   world.setFurnitureStateCallback((state) => {
     nearbyFurniture.value = state.nearby
     playerPosture.value = state.posture
@@ -1238,7 +1252,18 @@ function moveJoystick(event: PointerEvent): void {
   const distance = Math.hypot(dx, dy), scale = distance > 42 ? 42 / distance : 1
   const x = dx * scale, y = dy * scale
   joystickTransform.value = `translate(${x}px, ${y}px)`
-  world?.setMoveInput(x / 42, -y / 42)
+  let nx = x / 42
+  let ny = -y / 42
+  const mag = Math.hypot(nx, ny)
+  if (mag < 0.14) {
+    world?.setMoveInput(0, 0)
+    return
+  }
+  // Snap slight thumb wobble so pushing up/down on touch stays straight.
+  if (Math.abs(ny) > 0.35 && Math.abs(nx) < 0.28) {
+    nx = 0
+  }
+  world?.setMoveInput(nx, ny)
 }
 
 function releaseJoystick(): void { joystickActive.value = false; joystickTransform.value = 'translate(0px, 0px)'; world?.setMoveInput(0, 0) }
@@ -1436,12 +1461,35 @@ async function save(): Promise<void> {
                   <div><span>Shaders</span><strong>{{ renderStats.programs }}</strong></div>
                 </div>
               </div>
+              <button
+                v-if="inForestHunting || isTouchDevice"
+                class="compact-icon-btn compact-cam-lock-btn"
+                :class="{ active: effectiveCameraLocked }"
+                :disabled="isPresetLocked"
+                :title="isPresetLocked ? 'Mode kamera ini otomatis terkunci' : (cameraLocked ? 'Lepas kunci putar kamera' : 'Kunci putar kamera agar tidak muter')"
+                @click="toggleCameraLock"
+              >
+                <Lock v-if="effectiveCameraLocked" :size="16" />
+                <Unlock v-else :size="16" />
+              </button>
               <div class="camera-menu-anchor">
                 <button class="compact-btn compact-cam-btn" :class="{ active: showCameraMenu }" :title="`Perspektif kamera: ${activeCameraLabel} (V)`" @click="showCameraMenu = !showCameraMenu">
                   <Video :size="16" />
                   <span class="compact-cam-label">{{ activeCameraLabel }}</span>
                 </button>
                 <div v-if="showCameraMenu" class="camera-popover" role="menu" aria-label="Pilih perspektif kamera">
+                  <button
+                    class="camera-lock-toggle"
+                    :class="{ active: effectiveCameraLocked }"
+                    :disabled="isPresetLocked"
+                    type="button"
+                    @click="toggleCameraLock"
+                  >
+                    <Lock v-if="effectiveCameraLocked" :size="14" />
+                    <Unlock v-else :size="14" />
+                    <span>{{ isPresetLocked ? 'Terkunci oleh mode ini' : (cameraLocked ? 'Putar kamera dikunci' : 'Kunci putar kamera') }}</span>
+                  </button>
+                  <div class="camera-divider"></div>
                   <button
                     v-for="p in CAMERA_PRESETS"
                     :key="p.id"
@@ -1452,7 +1500,7 @@ async function save(): Promise<void> {
                   >
                     <component :is="p.icon" :size="15" />
                     <span class="camera-option-text">
-                      <strong>{{ p.label }}</strong>
+                      <strong>{{ p.label }} <em class="camera-mode-tag" :class="{ locked: p.locked }">{{ p.locked ? 'Lock' : 'Bebas' }}</em></strong>
                       <small>{{ p.desc }}</small>
                     </span>
                     <Check v-if="cameraPreset === p.id" :size="14" class="camera-option-check" />

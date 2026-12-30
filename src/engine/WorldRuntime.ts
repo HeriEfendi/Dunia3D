@@ -22,7 +22,7 @@ import { disposeLampGlowAssets, getLampPoolGeometry, getLampPoolMaterial } from 
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
 import { type VehicleKind } from '../assets/vehicles/cartoon'
 import { CameraTimelineRunner, type CameraKeyframe } from './systems/CreatorSystem'
-import { computeCameraPresetPose, getCameraDistanceLimits, type CameraPreset } from './systems/CameraPresets'
+import { computeCameraPresetPose, getCameraDistanceLimits, isLockedCameraPreset, type CameraPreset } from './systems/CameraPresets'
 import { PettingFx } from './systems/PettingFx'
 
 export type { CameraPreset }
@@ -202,7 +202,7 @@ export class WorldRuntime {
   activeCharacterId = 'farmer'
   private readonly touchInput = new THREE.Vector2()
   private touchSprint = false
-  private pointerDown: [number, number, number] | null = null
+  private pointerDown: { id: number; x: number; y: number; t: number } | null = null
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -239,11 +239,14 @@ export class WorldRuntime {
   private cachedInteriors = new Map<string, BuiltInterior>()
   private companionObject: THREE.Object3D | null = null
   private cameraPreset: CameraPreset = 'medium'
+  private cameraLocked = false
   private timelineRunner: CameraTimelineRunner | null = null
   private onTimelineDone?: () => void
   private readonly desiredCamPos = new THREE.Vector3()
   private readonly desiredCamTarget = new THREE.Vector3()
+  private readonly lastCamFollowPos = new THREE.Vector3(0, 0, 5)
   private onCameraPresetChange?: (preset: CameraPreset) => void
+  private onCameraLockChange?: (locked: boolean) => void
   private playerPosture: PlayerPosture = 'standing'
   private postureSpot: InteriorInteractable | null = null
   private nearbyFurniture: InteriorInteractable | null = null
@@ -324,7 +327,10 @@ export class WorldRuntime {
   private readonly vehicleHeadlight = new THREE.PointLight(0xfff3b0, 0, 18, 1.6)
   private readonly vehicleHeadlightPool = new THREE.Mesh(getLampPoolGeometry(), getLampPoolMaterial())
   private onMountStateChange?: (state: MountState) => void
-  private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
+  private readonly onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || event.target !== this.renderer.domElement) return
+    this.pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now() }
+  }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
   private readonly onKeyDown = (event: KeyboardEvent) => {
     const k = event.key.toLowerCase()
@@ -365,10 +371,15 @@ export class WorldRuntime {
     host.appendChild(this.renderer.domElement)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enableDamping = true
+    this.controls.dampingFactor = 0.16
+    this.controls.enablePan = false
+    this.controls.rotateSpeed = isHighDprOrTouch ? 0.42 : 0.65
+    this.controls.zoomSpeed = isHighDprOrTouch ? 0.6 : 0.85
     this.controls.minDistance = 4
     this.controls.maxDistance = 60
     this.controls.maxPolarAngle = Math.PI / 2.03
     this.controls.target.set(0, 1.5, 0)
+    this.syncCameraControlsState()
     this.scene.userData.reportAssetProgress = onAssetProgress
     const ringGeo = new THREE.RingGeometry(0.9, 1.18, 28)
     ringGeo.rotateX(-Math.PI / 2)
@@ -380,6 +391,7 @@ export class WorldRuntime {
     this.selectionRing.position.y = 0.06
     this.scene.add(this.selectionRing)
     this.player.position.set(0, 0, 5)
+    this.lastCamFollowPos.copy(this.player.position)
     buildWorld(this.scene, this.player, project)
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)
@@ -543,6 +555,7 @@ export class WorldRuntime {
       this.target.set(location.position[0], 1.2, location.position[2])
       this.camera.position.set(location.position[0] + 14, 12, location.position[2] + 18)
       this.controls.target.copy(this.target)
+      this.lastCamFollowPos.copy(this.player.position)
       this.controls.update()
     }
     if (zoneManager) {
@@ -1023,6 +1036,7 @@ export class WorldRuntime {
     this.controls.target.set(0, 1.3, -0.4)
     const camSpan = Math.max(built.def.width * 0.62, built.def.depth * 0.85)
     this.camera.position.set(0, Math.max(5.8, camSpan * 0.72), built.def.depth * 0.5 + Math.max(5.6, camSpan * 0.65))
+    this.lastCamFollowPos.copy(this.player.position)
     this.controls.update()
     this.onInteriorChange?.({ active: def, nearby: null })
     return true
@@ -1069,6 +1083,7 @@ export class WorldRuntime {
     this.movePath = []
     this.controls.target.set(def.exitPos[0], 1.5, def.exitPos[1])
     this.camera.position.set(def.exitPos[0] + 10, 10, def.exitPos[1] + 13)
+    this.lastCamFollowPos.copy(this.player.position)
     this.controls.update()
     this.onInteriorChange?.({ active: null, nearby: null })
     return true
@@ -1329,6 +1344,31 @@ export class WorldRuntime {
 
   setCameraPresetChangeCallback(cb: (preset: CameraPreset) => void): void {
     this.onCameraPresetChange = cb
+  }
+
+  setCameraLockChangeCallback(cb: (locked: boolean) => void): void {
+    this.onCameraLockChange = cb
+  }
+
+  isCameraLocked(): boolean {
+    return this.cameraLocked
+  }
+
+  isCameraPresetLocked(): boolean {
+    return isLockedCameraPreset(this.cameraPreset)
+  }
+
+  setCameraLocked(locked: boolean): void {
+    this.cameraLocked = locked
+    this.syncCameraControlsState()
+    this.onCameraLockChange?.(locked)
+  }
+
+  private syncCameraControlsState(): void {
+    const lockRotate = this.cameraLocked || isLockedCameraPreset(this.cameraPreset)
+    this.controls.enableRotate = !lockRotate
+    this.controls.enablePan = false
+    this.controls.enableZoom = this.cameraPreset !== 'first_person'
   }
 
   setFurnitureStateCallback(cb: (state: FurnitureState) => void): void {
@@ -1656,7 +1696,9 @@ export class WorldRuntime {
     const limits = getCameraDistanceLimits(preset)
     this.controls.minDistance = limits.min
     this.controls.maxDistance = limits.max
-    this.applyCameraPreset(instant ? 1 : 0.65)
+    this.syncCameraControlsState()
+    this.lastCamFollowPos.copy(this.player.position)
+    this.applyCameraPreset(instant || preset === 'first_person' ? 1 : 0.65)
     this.onCameraPresetChange?.(preset)
   }
 
@@ -1802,14 +1844,38 @@ export class WorldRuntime {
     const animals = this.scene.userData.animals as THREE.Group[] | undefined
     const npcs = this.scene.userData.npcs as THREE.Group[] | undefined
     const forward = Number(this.keys.has('w') || this.keys.has('arrowup')) - Number(this.keys.has('s') || this.keys.has('arrowdown')) + this.touchInput.y
-    const sideways = Number(this.keys.has('d') || this.keys.has('arrowright')) - Number(this.keys.has('a') || this.keys.has('arrowleft')) + this.touchInput.x
+    let sideways = Number(this.keys.has('d') || this.keys.has('arrowright')) - Number(this.keys.has('a') || this.keys.has('arrowleft')) + this.touchInput.x
+    const lockedPov = isLockedCameraPreset(this.cameraPreset)
     const direction = this.moveDirection.set(0, 0, 0)
+    let steerLockedYaw = false
     if (forward || sideways) {
       this.pendingMount = null
-      this.camera.getWorldDirection(this.cameraForward); this.cameraForward.y = 0; this.cameraForward.normalize()
-      this.cameraRight.crossVectors(this.cameraForward, this.upAxis).normalize()
-      direction.addScaledVector(this.cameraForward, forward).addScaledVector(this.cameraRight, sideways).normalize()
       this.movePath = []
+      if (lockedPov) {
+        // Snap slight horizontal wobble to pure straight line when pushing forward/back in POV/follow.
+        if (Math.abs(forward) > 0.35 && Math.abs(sideways) < 0.28) {
+          sideways = 0
+        }
+        steerLockedYaw = true
+        // Steer player facing directly without camera-direction feedback loop.
+        if (sideways !== 0 && this.playerPosture === 'standing' && !this.mountTransition) {
+          const turnSpeed = this.mountedAnimal ? 1.85 : 2.15
+          this.player.rotation.y -= sideways * turnSpeed * dt
+        }
+        if (forward !== 0) {
+          const fx = Math.sin(this.player.rotation.y)
+          const fz = Math.cos(this.player.rotation.y)
+          direction.set(fx * forward, 0, fz * forward).normalize()
+        }
+      } else {
+        // Free/orbit cameras move relative to camera facing, with gentle straight-line assist.
+        if (Math.abs(forward) > 0.4 && Math.abs(sideways) < 0.22) {
+          sideways = 0
+        }
+        this.camera.getWorldDirection(this.cameraForward); this.cameraForward.y = 0; this.cameraForward.normalize()
+        this.cameraRight.crossVectors(this.cameraForward, this.upAxis).normalize()
+        direction.addScaledVector(this.cameraForward, forward).addScaledVector(this.cameraRight, sideways).normalize()
+      }
     } else if (this.pendingMount && !this.mountedAnimal && !this.mountTransition) {
       const pm = this.pendingMount
       pm.object.getWorldPosition(this.tmpVec)
@@ -1879,13 +1945,18 @@ export class WorldRuntime {
       }
       const playerMoved = this.player.position.distanceTo(this.oldPlayerPosition) > 0.002
       if (!playerMoved && this.movePath.length) this.movePath = []
-      const targetYaw = Math.atan2(direction.x, direction.z)
-      let yawDiff = (targetYaw - this.player.rotation.y + Math.PI) % (Math.PI * 2) - Math.PI
-      if (yawDiff < -Math.PI) yawDiff += Math.PI * 2
-      const turnRate = this.mountedAnimal
-        ? (this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' || this.mountedAnimal.species === 'horse' ? 7.2 : 5.2)
-        : 14.0
-      this.player.rotation.y += yawDiff * Math.min(1, dt * turnRate)
+      let yawDiff = 0
+      if (!steerLockedYaw) {
+        const targetYaw = Math.atan2(direction.x, direction.z)
+        yawDiff = (targetYaw - this.player.rotation.y + Math.PI) % (Math.PI * 2) - Math.PI
+        if (yawDiff < -Math.PI) yawDiff += Math.PI * 2
+        const turnRate = this.mountedAnimal
+          ? (this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' || this.mountedAnimal.species === 'horse' ? 7.2 : 5.2)
+          : 12.0
+        this.player.rotation.y += yawDiff * Math.min(1, dt * turnRate)
+      } else {
+        yawDiff = -sideways * 0.45
+      }
       if (this.mountedAnimal) {
         const leanScale = this.mountedAnimal.species === 'scooter' || this.mountedAnimal.species === 'atv' ? 0.14 : 0.06
         const targetLean = THREE.MathUtils.clamp(-yawDiff * 0.25, -leanScale, leanScale)
@@ -2101,13 +2172,11 @@ export class WorldRuntime {
       }
       this.updateNearbyTarget(interiorBodies, 3.0)
       this.updatePettingAndHearts(dt)
-      if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
-        this.applyCameraPreset(Math.min(1, dt * (moving ? 9 : 5)))
-      } else if (moving) {
-        this.tmpVec.copy(this.player.position).sub(this.oldPlayerPosition)
-        this.controls.target.add(this.tmpVec)
-        this.camera.position.add(this.tmpVec)
-        this.oldPlayerPosition.copy(this.player.position)
+      if (lockedPov) {
+        this.applyCameraPreset(this.cameraPreset === 'first_person' ? 1 : Math.min(1, dt * (moving ? 10 : 6)))
+        this.lastCamFollowPos.copy(this.player.position)
+      } else {
+        this.followPlayerWithOrbitCamera()
       }
       this.controls.update()
       if (this.graphicsQuality === 'medium' && !this.scene.userData.isNight && (this.frameCounter & 1) === 0) {
@@ -2390,13 +2459,14 @@ export class WorldRuntime {
       const sample = this.timelineRunner.step(dt)
       this.camera.position.set(...sample.position)
       this.controls.target.set(...sample.target)
+      this.lastCamFollowPos.copy(this.player.position)
       this.controls.update()
       if (sample.done) this.stopCameraTimeline()
-    } else if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
-      this.applyCameraPreset(Math.min(1, dt * (moving ? 9 : 5)))
+    } else if (lockedPov) {
+      this.applyCameraPreset(this.cameraPreset === 'first_person' ? 1 : Math.min(1, dt * (moving ? 10 : 6)))
+      this.lastCamFollowPos.copy(this.player.position)
     } else {
-      this.targetGoal.set(this.player.position.x, this.player.position.y + 1.2, this.player.position.z)
-      this.controls.target.lerp(this.targetGoal, 0.08)
+      this.followPlayerWithOrbitCamera()
       this.controls.update()
     }
     if (this.graphicsQuality === 'medium' && !isNightNow && (this.frameCounter & 1) === 0) {
@@ -2405,9 +2475,33 @@ export class WorldRuntime {
     this.renderer.render(this.scene, this.camera)
   }
 
+  /** Translates both camera and orbit target by player delta so free cameras never lag behind across maps. */
+  private followPlayerWithOrbitCamera(): void {
+    this.tmpVec.copy(this.player.position).sub(this.lastCamFollowPos)
+    if (this.tmpVec.lengthSq() > 0) {
+      this.controls.target.add(this.tmpVec)
+      this.camera.position.add(this.tmpVec)
+    }
+    this.targetGoal.set(this.player.position.x, this.player.position.y + 1.25, this.player.position.z)
+    const corrX = (this.targetGoal.x - this.controls.target.x) * 0.16
+    const corrY = (this.targetGoal.y - this.controls.target.y) * 0.16
+    const corrZ = (this.targetGoal.z - this.controls.target.z) * 0.16
+    this.controls.target.x += corrX
+    this.controls.target.y += corrY
+    this.controls.target.z += corrZ
+    this.camera.position.x += corrX
+    this.camera.position.y += corrY
+    this.camera.position.z += corrZ
+    this.lastCamFollowPos.copy(this.player.position)
+  }
+
   private setMoveTarget(event: PointerEvent): void {
-    const down = this.pointerDown; this.pointerDown = null
-    if (!down || event.button !== 0 || event.target !== this.renderer.domElement || Math.hypot(event.clientX - down[0], event.clientY - down[1]) > 6 || performance.now() - down[2] > 450) return
+    const down = this.pointerDown
+    if (!down || event.pointerId !== down.id) return
+    this.pointerDown = null
+    if (event.button !== 0 || event.target !== this.renderer.domElement || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6 || performance.now() - down.t > 450) return
+    // Ignore stray taps while steering with the touch joystick (e.g. during forest combat).
+    if (this.mode === 'explore' && this.touchInput.lengthSq() > 0.01) return
     const rect = this.renderer.domElement.getBoundingClientRect()
     this.pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1)
     this.raycaster.setFromCamera(this.pointer, this.camera)

@@ -9,6 +9,11 @@ export type CameraPreset =
   | 'top'
   | 'selfie'
 
+/** Presets locked behind/on the character facing direction (no manual orbit). */
+export function isLockedCameraPreset(preset: CameraPreset): boolean {
+  return preset === 'first_person' || preset === 'follow' || preset === 'selfie'
+}
+
 export function getCameraDistanceLimits(preset: CameraPreset): { min: number; max: number } {
   if (preset === 'first_person') return { min: 0.5, max: 4 }
   if (preset === 'follow' || preset === 'selfie') return { min: 2.0, max: 20 }
