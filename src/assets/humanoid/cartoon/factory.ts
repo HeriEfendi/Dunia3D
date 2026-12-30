@@ -12,7 +12,7 @@ import {
 } from './expressions'
 import { getCartoonFaceTextures, type CartoonExpression } from './face'
 
-export type CartoonPose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh' | 'highfive' | 'hug' | 'gift' | 'carry' | 'sit'
+export type CartoonPose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh' | 'highfive' | 'hug' | 'gift' | 'carry' | 'sit' | 'milk'
 
 export type CartoonHairStyle =
   | 'short'
@@ -611,6 +611,7 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
       pose === 'hug' ? 'love' :
       pose === 'gift' ? 'happy' :
       pose === 'carry' ? 'happy' :
+      pose === 'milk' ? 'working' :
       currentExpression
     setFaceTexture(faceTextures.getExpression(nextId, false))
   }
@@ -627,10 +628,11 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
       key === 'gift' || key === 'hadiah' ? 'gift' :
       key === 'carry' || key === 'gendong' ? 'carry' :
       key === 'sit' || key === 'duduk' ? 'sit' :
+      key === 'milk' || key === 'perah' ? 'milk' :
       key === 'idle' ? 'idle' : null
     if (!mapped) return false
     activePose = mapped
-    poseTimer = mapped === 'idle' || mapped === 'carry' || mapped === 'sit' ? 0 : mapped === 'highfive' ? 1.15 : mapped === 'hug' ? 1.65 : mapped === 'gift' ? 1.5 : 2.6
+    poseTimer = mapped === 'idle' || mapped === 'carry' || mapped === 'sit' ? 0 : mapped === 'highfive' ? 1.15 : mapped === 'hug' ? 1.65 : mapped === 'gift' ? 1.5 : mapped === 'milk' ? 2.4 : 2.6
     applyPoseFace(mapped)
     return true
   }
@@ -704,10 +706,17 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
 
       // Legs swing + natural knee bend on forward swing phase (when foot lifts off ground)
       const isSeatedPose = !moving && activePose === 'sit'
+      const isMilkingPose = !moving && activePose === 'milk'
       for (const { pivot, side, knee } of legs) {
         if (isSeatedPose) {
           pivot.rotation.x += (-Math.PI * 0.46 - pivot.rotation.x) * Math.min(1, delta * 10)
           knee.rotation.x += (Math.PI * 0.46 - knee.rotation.x) * Math.min(1, delta * 10)
+          continue
+        }
+        if (isMilkingPose) {
+          // Squat down next to the cow's udder
+          pivot.rotation.x += (-0.68 - pivot.rotation.x) * Math.min(1, delta * 10)
+          knee.rotation.x += (0.86 - knee.rotation.x) * Math.min(1, delta * 10)
           continue
         }
         const swing = Math.sin(walkPhase) * side * (0.76 * blend)
@@ -749,6 +758,11 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
         } else if (!moving && activePose === 'explain' && side === 1) {
           targetX = -1.05 + Math.sin(time * 5.2) * 0.18
           targetZ = 0.28
+        } else if (!moving && activePose === 'milk') {
+          // Alternating gentle downward milking motion with both hands in front
+          const pump = Math.sin(time * 9.5 + (side === 1 ? 0 : Math.PI))
+          targetX = -1.05 + pump * 0.16
+          targetZ = -side * 0.22
         } else if (!moving && activePose === 'working') {
           targetX = -0.85 + Math.sin(time * 6.5 + side * 0.6) * 0.28
           targetZ = side * 0.14
@@ -767,16 +781,22 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
       const breathe = Math.sin(time * 2.2) * 0.012
       const bounce = Math.abs(Math.sin(walkPhase)) * 0.055 * blend
       const laughBounce = !moving && activePose === 'laugh' ? Math.abs(Math.sin(time * 11)) * 0.035 : 0
-      const targetTorsoY = isSeatedPose ? hipY - 0.24 : hipY + bounce + laughBounce + breathe * (1 - blend)
+      const targetTorsoY = isSeatedPose
+        ? hipY - 0.24
+        : isMilkingPose
+          ? hipY - 0.18 + Math.sin(time * 4.5) * 0.015
+          : hipY + bounce + laughBounce + breathe * (1 - blend)
       const targetTorsoX = running
         ? 0.11 * blend
-        : !moving && activePose === 'working'
-          ? 0.26
-          : !moving && activePose === 'hug'
-            ? 0.18
-            : !moving && activePose === 'gift'
-              ? 0.1
-              : 0.04 * blend
+        : isMilkingPose
+          ? 0.46
+          : !moving && activePose === 'working'
+            ? 0.26
+            : !moving && activePose === 'hug'
+              ? 0.18
+              : !moving && activePose === 'gift'
+                ? 0.1
+                : 0.04 * blend
       const targetTorsoZ = Math.sin(walkPhase) * 0.035 * blend
       torsoPivot.position.y += (targetTorsoY - torsoPivot.position.y) * torsoLerp
       torsoPivot.rotation.x += (targetTorsoX - torsoPivot.rotation.x) * torsoLerp

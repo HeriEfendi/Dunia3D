@@ -883,11 +883,47 @@ export class WorldRuntime {
     }
 
     if (action === 'feed') {
+      const targetSp = this.nearbyTarget?.kind === 'animal' ? (this.nearbyTarget.speciesKey ?? '') : ''
+      const isHayEater = ['cow', 'buffalo', 'horse', 'sheep', 'goat', 'alpaca'].includes(targetSp)
+      const pPlayFeed = this.getPlayerModel()?.userData?.playAction as ((pose: string) => boolean) | undefined
+
+      if (isHayEater && this.nearbyTargetObject) {
+        const animalObj = this.nearbyTargetObject
+        const awp = new THREE.Vector3()
+        animalObj.getWorldPosition(awp)
+        // Place golden hay pile right in front of the animal's head
+        const hayPos = new THREE.Vector3(
+          awp.x + Math.sin(animalObj.rotation.y) * 1.15,
+          0,
+          awp.z + Math.cos(animalObj.rotation.y) * 1.15,
+        )
+        this.player.rotation.y = Math.atan2(hayPos.x - this.player.position.x, hayPos.z - this.player.position.z)
+        pPlayFeed?.('gift')
+        this.interactionFx.spawnHayPile(hayPos, 6.5)
+        this.interactionFx.spawnBurst(hayPos, 'straw', 6)
+
+        const ai = animalObj.userData?.animalAI as {
+          isEating?: boolean
+          eatTimer?: number
+          napTimer?: number
+          wait?: number
+        } | undefined
+        if (ai) {
+          ai.napTimer = 0
+          ai.isEating = true
+          ai.eatTimer = 4.5
+          ai.wait = 4.5
+        }
+        this.pettingFx.spawnHearts(animalObj, 2)
+        return { ok: true, message: `Memberi jerami untuk ${this.nearbyTarget?.label ?? 'hewan'}!` }
+      }
+
       const forwardPos = new THREE.Vector3(
         this.player.position.x + Math.sin(this.player.rotation.y) * 1.9,
         0.2,
         this.player.position.z + Math.cos(this.player.rotation.y) * 1.9,
       )
+      pPlayFeed?.('greet')
       this.interactionFx.spawnBurst(forwardPos, 'crumb', 8)
       const animals = this.getActiveAnimalsList()
       let count = 0
@@ -961,11 +997,13 @@ export class WorldRuntime {
     }
 
     if (action === 'groom') {
-      this.interactionFx.spawnBurst(wp, 'bubble', 8)
-      this.pettingFx.spawnHearts(obj, 2)
-      const bump = obj.userData?.__bumpState as { hopVel?: number } | undefined
-      if (bump && !obj.userData?.waterArea) bump.hopVel = Math.max(bump.hopVel ?? 0, 2.2)
-      return { ok: true, speciesKey, label, message: `${label} bersih & berkilau!` }
+      this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+      this.interactionFx.startBath(obj, this.player, () => {
+        this.pettingFx.spawnHearts(obj, 3)
+        const bump = obj.userData?.__bumpState as { hopVel?: number } | undefined
+        if (bump && !obj.userData?.waterArea) bump.hopVel = Math.max(bump.hopVel ?? 0, 2.4)
+      })
+      return { ok: true, speciesKey, label, message: `Memandikan ${label} (siram → gosok → bilas)!` }
     }
 
     const item = this.getHarvestItemForSpecies(speciesKey)
@@ -977,9 +1015,33 @@ export class WorldRuntime {
       return { ok: false, speciesKey, label, cooldownLeft: left, message: `Tunggu ${left} dtk lagi` }
     }
     this.harvestCooldowns.set(obj, now + 30_000)
+    const pModelHarvest = this.getPlayerModel()
+    const pPlayHarvest = pModelHarvest?.userData?.playAction as ((pose: string) => boolean) | undefined
+    if (speciesKey === 'cow') {
+      // Face the cow's side/udder and crouch down to milk
+      const cowYaw = obj.rotation.y
+      const sideRightX = Math.cos(cowYaw)
+      const sideRightZ = -Math.sin(cowYaw)
+      const backX = -Math.sin(cowYaw)
+      const backZ = -Math.cos(cowYaw)
+      const relX = this.player.position.x - wp.x
+      const relZ = this.player.position.z - wp.z
+      const sideSign = relX * sideRightX + relZ * sideRightZ >= 0 ? 1 : -1
+      const udderX = wp.x + backX * 0.28
+      const udderZ = wp.z + backZ * 0.28
+      const spotX = udderX + sideRightX * sideSign * 0.72
+      const spotZ = udderZ + sideRightZ * sideSign * 0.72
+      this.player.position.set(spotX, this.player.position.y, spotZ)
+      this.player.rotation.y = Math.atan2(udderX - spotX, udderZ - spotZ)
+      pPlayHarvest?.('milk')
+      this.interactionFx.spawnBurst(new THREE.Vector3(udderX, 0.55, udderZ), 'bubble', 7)
+    } else {
+      this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+      pPlayHarvest?.('working')
+    }
     this.interactionFx.spawnBurst(wp, 'star', 5)
     this.pettingFx.spawnHearts(obj, 2)
-    return { ok: true, speciesKey, label, harvested: item, message: `Panen berhasil!` }
+    return { ok: true, speciesKey, label, harvested: item, message: speciesKey === 'cow' ? 'Memerah susu sapi...' : `Panen berhasil!` }
   }
 
   dropCarriedAnimal(): { ok: boolean; label?: string; message: string } {
