@@ -20,7 +20,7 @@ Bangun aplikasi dunia 3D open-world untuk browser dan, melalui Tauri 2, Android,
   - Hewan sekeluarga harus memakai ulang builder bersama di `src/assets/animals/` (mis. bebek/angsa memakai `avian.ts` dengan `webbed: true` & paruh lebih pipih; kambing/rusa/babi memakai `common.ts` `buildQuadrupedLeg`, `addAnimalEye`, `addTaperedEar`, `addCurvedTail` dan `coat.ts` `furTexture`/`makeHideBumpTexture`; alpaka/domba memakai `fleece.ts`).
   - Bangunan, tumbuhan, dan tekstur alam baru memakai ulang komponen bersama di `src/assets/buildings/` (`materials.ts`, `addGableWall`, `addPitchedRoof`, `addWindow`), `src/assets/plants/` (`createFlaredTrunk`, `createScallopedCone`, `addCanopyClusters`), dan `src/assets/environment/` (`createGrassTextures`, `createDirtTexture`).
 - Muat dunia bertahap berdasarkan chunk. Jangan mengasumsikan seluruh dunia selalu berada di memori.
-- Perbarui `docs/STATUS.md` dan roadmap saat menyelesaikan fitur atau mengubah rencana.
+- **Kelola `docs/STATUS.md` secara ringkas (snapshot aktif, bukan changelog):** saat menyelesaikan fitur atau mengubah perilaku, **edit/ganti** entri terkait dan **hapus** bagian yang sudah tidak relevan/usang — jangan hanya menumpuk bullet baru di bawah (target `< 4 KB`). Simpan riwayat jangka panjang di `git log` atau [docs/CHANGELOG.md](docs/CHANGELOG.md) (jangan wajib dibaca agen tiap sesi).
 - Jangan menandai fitur sebagai selesai jika masih berupa placeholder.
 - **Build/verifikasi:** jangan jalankan `npm run build` atau build penuh secara otomatis; build proyek bisa lama. Gunakan diagnostics TypeScript/editor dan pemeriksaan statis yang relevan. Jalankan build penuh hanya jika pengguna secara eksplisit memintanya.
 
