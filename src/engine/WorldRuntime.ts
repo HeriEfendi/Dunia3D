@@ -2772,10 +2772,11 @@ export class WorldRuntime {
         this.movePath = []
       }
     }
-    const inFarmstead = !zoneManager || zoneManager.getActiveZoneId() === 'farmstead'
+    const activeZone = zoneManager?.getActiveZoneId() ?? 'farmstead'
+    const inFarmstead = activeZone === 'farmstead'
     // Detect nearby enterable building doorway
     const nextDoor = this.mode === 'explore'
-      ? findNearestDoor(zoneManager?.getActiveZoneId() ?? 'farmstead', this.player.position.x, this.player.position.z)
+      ? findNearestDoor(activeZone, this.player.position.x, this.player.position.z)
       : null
     if (nextDoor?.id !== this.nearbyDoor?.id) {
       this.nearbyDoor = nextDoor

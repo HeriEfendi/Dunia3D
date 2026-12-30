@@ -22,7 +22,7 @@ Terakhir diperbarui: 2026-12-30
 - **UI & Performa:** `HomeScreen.vue` (wallpaper `/images/home-wallpaper.jpg`), `MiniMap.vue`, switcher grafik `Rendah`/`Sedang`/`Tinggi` (auto `low` di perangkat sentuh), serta HUD FPS/`renderer.info`.
 
 ## Verifikasi & Utilitas
-- Type-check rutin: `npx vue-tsc --noEmit` (jangan jalankan `npm run build` penuh kecuali diminta eksplisit).
+- Type-check rutin: `npx vue-tsc -p tsconfig.app.json --noEmit` (jangan jalankan `npm run build` penuh kecuali diminta eksplisit).
 - Unit test dasar: `npm test` (`tests/core.test.ts`).
 - CLI proyek: `npm run cli -- validate|inspect|diff`.
 
