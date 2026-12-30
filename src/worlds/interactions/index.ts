@@ -7,3 +7,22 @@ export {
   type NpcDialogueChoice,
   type NpcDialogueProfile,
 } from './catalog'
+export {
+  ITEM_LABELS,
+  SHOP_CATALOG,
+  addSocialXp,
+  createDefaultSocialState,
+  getNpcFavoriteBonus,
+  loadSocialState,
+  pickGiftFromInventory,
+  pickNextMission,
+  progressMission,
+  saveSocialState,
+  xpNeededForLevel,
+  type CompanionCommand,
+  type InventoryItemId,
+  type MissionKind,
+  type ShopItemDef,
+  type SocialMission,
+  type SocialState,
+} from './actionSystem'

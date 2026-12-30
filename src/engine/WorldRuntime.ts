@@ -17,7 +17,8 @@ import {
   type HuntingWeaponId,
 } from '../worlds/zones/hunting'
 import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior, type InteriorInteractable } from '../worlds/interiors'
-import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
+import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type CompanionCommand, type InventoryItemId, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
+import { InteractionFx } from './systems/InteractionFx'
 import { disposeLampGlowAssets, getLampPoolGeometry, getLampPoolMaterial } from '../assets/core'
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
 import { type VehicleKind } from '../assets/vehicles/cartoon'
@@ -141,6 +142,7 @@ export interface NearbyInteractionTarget {
   key: string
   label: string
   speciesKey?: string
+  entityKey?: string
 }
 
 export interface InteractionResult {
@@ -263,6 +265,33 @@ export class WorldRuntime {
     canScoot: boolean
   } | null = null
   private pettingFx: PettingFx
+  private interactionFx: InteractionFx
+  private companionCommand: CompanionCommand = 'follow'
+  private companionJumpVel = 0
+  private onBallReturnedCb?: () => void
+  private followingNpc: {
+    object: THREE.Object3D
+    name: string
+    origParent: THREE.Object3D | null
+    origPos: THREE.Vector3
+    origRotY: number
+    originZone: WorldZoneId
+  } | null = null
+  private carriedAnimal: {
+    object: THREE.Object3D
+    speciesKey: string
+    label: string
+    origParent: THREE.Object3D | null
+    origPos: THREE.Vector3
+    origRotY: number
+    originZone: WorldZoneId
+  } | null = null
+  private harvestCooldowns = new WeakMap<THREE.Object3D, number>()
+  private npcPoseCycle = new WeakMap<THREE.Object3D, number>()
+  private animalCustomNames: Record<string, string> = {}
+  private onSocialStateSync?: (info: { followingNpcName: string | null; carriedAnimalLabel: string | null; nearWater: boolean; hasCompanion: boolean }) => void
+  private lastNearWater = false
+  private rainUmbrellaCheckTimer = 0
   private mountedAnimal: {
     object: THREE.Object3D
     species: MountSpecies
@@ -276,6 +305,7 @@ export class WorldRuntime {
     origParent: THREE.Object3D | null
     origLocalPos: THREE.Vector3
     origLocalRotY: number
+    originZone: WorldZoneId
   } | null = null
   private nearbyMount: {
     object: THREE.Object3D
@@ -407,6 +437,7 @@ export class WorldRuntime {
     this.player.add(this.vehicleHeadlightPool)
     this.atmosphere = new AtmosphereSystem(this.scene)
     this.pettingFx = new PettingFx(this.scene)
+    this.interactionFx = new InteractionFx(this.scene)
     this.setGraphicsQuality(this.graphicsQuality)
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
@@ -534,7 +565,7 @@ export class WorldRuntime {
   }
 
   teleport(location: WorldLocation): void {
-    if (this.mountedAnimal) this.dismountAnimal()
+    if (this.mountedAnimal) this.dismountAnimal(true)
     if (this.playerPosture !== 'standing') this.standUp()
     if (this.activeInterior) {
       this.exitInterior()
@@ -603,6 +634,436 @@ export class WorldRuntime {
 
   setInteractionTargetCallback(cb: (target: NearbyInteractionTarget | null) => void): void {
     this.onInteractTargetChange = cb
+  }
+
+  setBallReturnedCallback(cb: () => void): void {
+    this.onBallReturnedCb = cb
+  }
+
+  setSocialStatusCallback(cb: (info: { followingNpcName: string | null; carriedAnimalLabel: string | null; nearWater: boolean; hasCompanion: boolean }) => void): void {
+    this.onSocialStateSync = cb
+    this.emitSocialStatus()
+  }
+
+  setAnimalCustomNames(names: Record<string, string>): void {
+    this.animalCustomNames = { ...names }
+    if (this.nearbyTarget?.kind === 'animal' && this.nearbyTargetObject) {
+      const entityKey = this.nearbyTarget.entityKey ?? this.getEntityKey(this.nearbyTargetObject, this.nearbyTarget.key)
+      const custom = this.animalCustomNames[entityKey]
+      if (custom && custom !== this.nearbyTarget.label) {
+        this.nearbyTarget = { ...this.nearbyTarget, label: custom }
+        this.onInteractTargetChange?.(this.nearbyTarget)
+      }
+    }
+  }
+
+  private emitSocialStatus(): void {
+    this.onSocialStateSync?.({
+      followingNpcName: this.followingNpc?.name ?? null,
+      carriedAnimalLabel: this.carriedAnimal?.label ?? null,
+      nearWater: this.isNearWater(),
+      hasCompanion: Boolean(this.companionObject),
+    })
+  }
+
+  private getEntityKey(obj: THREE.Object3D, fallback: string): string {
+    const id = obj.userData?.entityId
+    if (typeof id === 'string' && id) return id
+    return obj.name || fallback
+  }
+
+  isNearWater(): boolean {
+    if (this.activeInterior) return false
+    const zone = this.getActiveZoneId()
+    const px = this.player.position.x
+    const pz = this.player.position.z
+    if (zone === 'farmstead') return Math.hypot(px - 13, pz + 15) <= 10.5
+    if (zone === 'irrigation') return true
+    if (zone === 'city') return pz >= 46
+    return false
+  }
+
+  canCarrySpecies(speciesKey?: string): boolean {
+    return ['chicken', 'rooster', 'chick', 'rabbit', 'cat', 'duck', 'goose'].includes(speciesKey ?? '')
+  }
+
+  getHarvestItemForSpecies(speciesKey?: string): InventoryItemId | null {
+    if (speciesKey === 'cow') return 'milk'
+    if (speciesKey === 'chicken' || speciesKey === 'rooster') return 'egg'
+    if (speciesKey === 'sheep') return 'wool'
+    return null
+  }
+
+  setCompanionCommand(cmd: CompanionCommand): void {
+    this.companionCommand = cmd
+    if (this.companionObject) {
+      const wp = new THREE.Vector3()
+      this.companionObject.getWorldPosition(wp)
+      this.interactionFx.spawnBurst(wp, 'star', 2)
+    }
+  }
+
+  triggerCompanionJump(): boolean {
+    if (!this.companionObject) return false
+    this.companionJumpVel = 4.6
+    this.pettingFx.spawnHearts(this.companionObject, 2)
+    return true
+  }
+
+  private getActiveNpcsList(): THREE.Object3D[] {
+    const npcs: THREE.Object3D[] = []
+    if (this.activeInterior) {
+      for (const a of this.activeInterior.actors) {
+        if (a.kind === 'npc') npcs.push(a.object)
+      }
+      return npcs
+    }
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    if (!zoneManager || zoneManager.getActiveZoneId() === 'farmstead') {
+      const list = this.scene.userData.npcs as THREE.Object3D[] | undefined
+      if (list) npcs.push(...list)
+    } else {
+      for (const a of zoneManager.getActiveActors()) {
+        if (a.kind === 'npc') npcs.push(a.object)
+      }
+    }
+    return npcs
+  }
+
+  private getActiveAnimalsList(): THREE.Object3D[] {
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    if (!zoneManager || zoneManager.getActiveZoneId() === 'farmstead') {
+      return (this.scene.userData.animals as THREE.Object3D[] | undefined) ?? []
+    }
+    return zoneManager.getActiveActors().filter((a) => a.kind === 'animal').map((a) => a.object)
+  }
+
+  private releaseFollower(f: NonNullable<typeof this.followingNpc>): void {
+    if (this.getActiveZoneId() !== f.originZone) {
+      f.object.position.copy(f.origPos)
+      f.object.rotation.y = f.origRotY
+      if (f.origParent && f.object.parent !== f.origParent) f.origParent.add(f.object)
+    } else if (f.origParent && f.object.parent !== f.origParent) {
+      f.origParent.attach(f.object)
+    }
+  }
+
+  performNpcAction(
+    action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose' | 'sit_together' | 'show_animal',
+  ): { ok: boolean; npcName: string; message: string; posed?: string } {
+    const obj = action === 'follow' && this.followingNpc && (!this.nearbyTargetObject || this.nearbyTarget?.kind !== 'npc')
+      ? this.followingNpc.object
+      : this.nearbyTarget?.kind === 'npc'
+        ? this.nearbyTargetObject
+        : this.followingNpc?.object ?? null
+    if (!obj) return { ok: false, npcName: '', message: 'Dekati warga dulu' }
+    const npcName =
+      (obj.name || (obj.userData?.displayName as string | undefined) || this.nearbyTarget?.label || this.followingNpc?.name || 'Warga')
+
+    const wp = new THREE.Vector3()
+    obj.getWorldPosition(wp)
+    const playAction = obj.userData?.playAction as ((pose: string) => boolean) | undefined
+    const faceApi = obj.userData?.face as {
+      setExpression?: (id: string) => void
+      startTalking?: (style: string, duration?: number) => void
+    } | undefined
+    const pModel = this.getPlayerModel()
+    const pPlay = pModel?.userData?.playAction as ((pose: string) => boolean) | undefined
+    const pFace = pModel?.userData?.face as { setExpression?: (id: string) => void } | undefined
+
+    if (action === 'follow') {
+      if (this.followingNpc && this.followingNpc.object === obj) {
+        const f = this.followingNpc
+        this.followingNpc = null
+        this.releaseFollower(f)
+        this.emitSocialStatus()
+        return { ok: true, npcName: f.name, message: `${f.name} berhenti mengikuti` }
+      }
+      if (this.followingNpc) {
+        const prev = this.followingNpc
+        this.followingNpc = null
+        this.releaseFollower(prev)
+      }
+      const origParent = obj.parent
+      const origPos = obj.position.clone()
+      const origRotY = obj.rotation.y
+      const originZone = this.getActiveZoneId()
+      if (origParent !== this.scene) this.scene.attach(obj)
+      this.followingNpc = { object: obj, name: npcName, origParent, origPos, origRotY, originZone }
+      playAction?.('greet')
+      faceApi?.setExpression?.('happy')
+      this.pettingFx.spawnHearts(obj, 2)
+      this.emitSocialStatus()
+      return { ok: true, npcName, message: `${npcName} ikut jalan!` }
+    }
+
+    if (action === 'pose') {
+      const poses = ['greet', 'laugh', 'explain', 'working']
+      const idx = (this.npcPoseCycle.get(obj) ?? 0) % poses.length
+      const nextPose = poses[idx]!
+      this.npcPoseCycle.set(obj, idx + 1)
+      obj.rotation.y = Math.atan2(this.camera.position.x - wp.x, this.camera.position.z - wp.z)
+      playAction?.(nextPose)
+      faceApi?.setExpression?.(idx % 2 === 0 ? 'wink' : 'laughing')
+      this.interactionFx.spawnBurst(wp, 'star', 4)
+      return { ok: true, npcName, message: `${npcName} pose foto!`, posed: nextPose }
+    }
+
+    this.turnActorTowardPlayer(obj)
+    if (Math.hypot(wp.x - this.player.position.x, wp.z - this.player.position.z) > 0.05 && this.playerPosture === 'standing') {
+      this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+    }
+
+    if (action === 'highfive') {
+      pPlay?.('greet')
+      pFace?.setExpression?.('laughing')
+      playAction?.('greet')
+      faceApi?.setExpression?.('laughing')
+      this.interactionFx.spawnBurst(wp, 'star', 5)
+      this.pettingFx.spawnHearts(obj, 2)
+      return { ok: true, npcName, message: `Tos dengan ${npcName}!` }
+    }
+
+    if (action === 'hug') {
+      pPlay?.('greet')
+      pFace?.setExpression?.('love')
+      playAction?.('laugh')
+      faceApi?.setExpression?.('love')
+      this.pettingFx.spawnHearts(obj, 4)
+      return { ok: true, npcName, message: `Peluk hangat ${npcName}!` }
+    }
+
+    if (action === 'gift') {
+      pPlay?.('greet')
+      pFace?.setExpression?.('happy')
+      playAction?.('laugh')
+      faceApi?.setExpression?.('love')
+      this.pettingFx.spawnHearts(obj, 3)
+      this.interactionFx.spawnBurst(wp, 'star', 4)
+      return { ok: true, npcName, message: `${npcName} senang menerima hadiah!` }
+    }
+
+    if (action === 'sit_together') {
+      const sideX = this.player.position.x + Math.cos(this.player.rotation.y) * 1.15
+      const sideZ = this.player.position.z - Math.sin(this.player.rotation.y) * 1.15
+      obj.position.set(sideX, this.player.position.y, sideZ)
+      obj.rotation.y = this.player.rotation.y
+      playAction?.('idle')
+      faceApi?.setExpression?.('happy')
+      pFace?.setExpression?.('happy')
+      this.pettingFx.spawnHearts(obj, 2)
+      return { ok: true, npcName, message: `Duduk bareng ${npcName}!` }
+    }
+
+    if (!this.carriedAnimal && !this.companionObject) {
+      return { ok: false, npcName, message: 'Gendong hewan atau bawa peliharaan dulu!' }
+    }
+    const petName = this.carriedAnimal?.label ?? 'Peliharaan'
+    playAction?.('laugh')
+    faceApi?.setExpression?.('love')
+    this.pettingFx.spawnHearts(obj, 3)
+    this.interactionFx.spawnBurst(wp, 'star', 4)
+    return { ok: true, npcName, message: `${npcName}: Lucunya ${petName}!` }
+  }
+
+  performAnimalAction(
+    action: 'pet' | 'feed' | 'carry' | 'groom' | 'harvest' | 'play_ball',
+  ): { ok: boolean; speciesKey?: string; label?: string; harvested?: InventoryItemId; cooldownLeft?: number; message: string } {
+    if (action === 'play_ball') {
+      this.interactionFx.throwBall(this.player.position, this.player.rotation.y)
+      const pPlay = this.getPlayerModel()?.userData?.playAction as ((p: string) => boolean) | undefined
+      pPlay?.('greet')
+      return { ok: true, message: 'Bola dilempar! Peliharaan mengejar!' }
+    }
+
+    if (action === 'carry' && this.carriedAnimal) {
+      return this.dropCarriedAnimal()
+    }
+
+    if (action === 'feed') {
+      const forwardPos = new THREE.Vector3(
+        this.player.position.x + Math.sin(this.player.rotation.y) * 1.9,
+        0.2,
+        this.player.position.z + Math.cos(this.player.rotation.y) * 1.9,
+      )
+      this.interactionFx.spawnBurst(forwardPos, 'crumb', 8)
+      const animals = this.getActiveAnimalsList()
+      let count = 0
+      const wp = new THREE.Vector3()
+      for (const a of animals) {
+        if (a === this.mountedAnimal?.object || a === this.carriedAnimal?.object) continue
+        a.getWorldPosition(wp)
+        if (Math.hypot(wp.x - forwardPos.x, wp.z - forwardPos.z) <= 8.5) {
+          count++
+          const ai = a.userData?.animalAI as { target?: THREE.Vector2; state?: string; waitTimer?: number } | undefined
+          if (ai?.target && !a.userData?.waterArea) {
+            ai.target.set(
+              forwardPos.x + (Math.random() - 0.5) * 1.8,
+              forwardPos.z + (Math.random() - 0.5) * 1.8,
+            )
+            ai.state = 'walk'
+            ai.waitTimer = 0
+          }
+          a.rotation.y = Math.atan2(forwardPos.x - wp.x, forwardPos.z - wp.z)
+          this.pettingFx.spawnHearts(a, 1)
+        }
+      }
+      if (this.companionObject) {
+        this.pettingFx.spawnHearts(this.companionObject, 2)
+        count++
+      }
+      return { ok: true, message: count > 0 ? `Pakan ditabur (${count} hewan datang!)` : 'Pakan ditabur!' }
+    }
+
+    const target = this.nearbyTarget
+    const obj = this.nearbyTargetObject
+    if (!target || target.kind !== 'animal' || !obj) {
+      return { ok: false, message: 'Dekati hewan dulu' }
+    }
+
+    const speciesKey = target.speciesKey ?? 'animal'
+    const label = target.label
+    const wp = new THREE.Vector3()
+    obj.getWorldPosition(wp)
+
+    if (action === 'pet') {
+      const res = this.interactWithNearby()
+      return { ok: Boolean(res), speciesKey, label, message: res?.pet?.message ?? `${label} senang dielus!` }
+    }
+
+    if (action === 'carry') {
+      if (!this.canCarrySpecies(speciesKey)) {
+        return { ok: false, speciesKey, label, message: `${label} terlalu besar untuk digendong` }
+      }
+      if (this.mountedAnimal) return { ok: false, speciesKey, label, message: 'Turun dulu sebelum menggendong' }
+      const origParent = obj.parent
+      const origPos = obj.position.clone()
+      const origRotY = obj.rotation.y
+      const originZone = this.getActiveZoneId()
+      obj.userData.__isMounted = true
+      this.player.add(obj)
+      obj.position.set(0, 1.05, 0.72)
+      obj.rotation.set(0, 0, 0)
+      this.carriedAnimal = { object: obj, speciesKey, label, origParent, origPos, origRotY, originZone }
+      this.pettingFx.spawnHearts(obj, 2)
+      this.emitSocialStatus()
+      return { ok: true, speciesKey, label, message: `Menggendong ${label}` }
+    }
+
+    if (action === 'groom') {
+      this.interactionFx.spawnBurst(wp, 'bubble', 8)
+      this.pettingFx.spawnHearts(obj, 2)
+      const bump = obj.userData?.__bumpState as { hopVel?: number } | undefined
+      if (bump && !obj.userData?.waterArea) bump.hopVel = Math.max(bump.hopVel ?? 0, 2.2)
+      return { ok: true, speciesKey, label, message: `${label} bersih & berkilau!` }
+    }
+
+    const item = this.getHarvestItemForSpecies(speciesKey)
+    if (!item) return { ok: false, speciesKey, label, message: `${label} tidak menghasilkan panen` }
+    const now = performance.now()
+    const readyAt = this.harvestCooldowns.get(obj) ?? 0
+    if (now < readyAt) {
+      const left = Math.ceil((readyAt - now) / 1000)
+      return { ok: false, speciesKey, label, cooldownLeft: left, message: `Tunggu ${left} dtk lagi` }
+    }
+    this.harvestCooldowns.set(obj, now + 30_000)
+    this.interactionFx.spawnBurst(wp, 'star', 5)
+    this.pettingFx.spawnHearts(obj, 2)
+    return { ok: true, speciesKey, label, harvested: item, message: `Panen berhasil!` }
+  }
+
+  dropCarriedAnimal(): { ok: boolean; label?: string; message: string } {
+    const c = this.carriedAnimal
+    if (!c) return { ok: false, message: 'Tidak sedang menggendong hewan' }
+    this.carriedAnimal = null
+    c.object.userData.__isMounted = false
+    c.object.rotation.set(0, c.origRotY, 0)
+    if (this.getActiveZoneId() !== c.originZone) {
+      c.object.position.copy(c.origPos)
+      if (c.origParent) c.origParent.add(c.object)
+      const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
+      streamer?.update(this.player.position.x, this.player.position.z, true)
+      this.emitSocialStatus()
+      return { ok: true, label: c.label, message: `${c.label} kembali ke asalnya` }
+    }
+    const dropX = this.player.position.x + Math.sin(this.player.rotation.y) * 1.1
+    const dropZ = this.player.position.z + Math.cos(this.player.rotation.y) * 1.1
+    if (c.origParent) {
+      c.origParent.add(c.object)
+      c.object.position.set(dropX, 0, dropZ)
+    } else {
+      this.scene.add(c.object)
+      c.object.position.set(dropX, 0, dropZ)
+    }
+    this.emitSocialStatus()
+    return { ok: true, label: c.label, message: `${c.label} diturunkan` }
+  }
+
+  whistleCallAnimals(): number {
+    this.interactionFx.spawnBurst(this.player.position, 'whistle', 1)
+    let called = 0
+    const animals = this.getActiveAnimalsList()
+    const wp = new THREE.Vector3()
+    for (const a of animals) {
+      if (a === this.mountedAnimal?.object || a === this.carriedAnimal?.object || a.userData?.waterArea) continue
+      a.getWorldPosition(wp)
+      if (Math.hypot(wp.x - this.player.position.x, wp.z - this.player.position.z) <= 16) {
+        const ai = a.userData?.animalAI as { target?: THREE.Vector2; state?: string; waitTimer?: number } | undefined
+        if (ai?.target) {
+          ai.target.set(
+            this.player.position.x + (Math.random() - 0.5) * 3.0,
+            this.player.position.z + (Math.random() - 0.5) * 3.0,
+          )
+          ai.state = 'walk'
+          ai.waitTimer = 0
+        }
+        a.rotation.y = Math.atan2(this.player.position.x - wp.x, this.player.position.z - wp.z)
+        this.pettingFx.spawnHearts(a, 1)
+        called++
+      }
+    }
+    if (this.companionObject) {
+      this.companionCommand = 'follow'
+      this.companionJumpVel = 3.2
+      called++
+    }
+    return called
+  }
+
+  tossBreadInWater(): { ok: boolean; ducks: number } {
+    if (!this.isNearWater()) return { ok: false, ducks: 0 }
+    const target = new THREE.Vector3(
+      this.player.position.x + Math.sin(this.player.rotation.y) * 3.2,
+      0.25,
+      this.player.position.z + Math.cos(this.player.rotation.y) * 3.2,
+    )
+    this.interactionFx.spawnBurst(target, 'crumb', 7)
+    let ducks = 0
+    const wp = new THREE.Vector3()
+    for (const a of this.getActiveAnimalsList()) {
+      if (!a.userData?.waterArea) continue
+      a.getWorldPosition(wp)
+      if (Math.hypot(wp.x - target.x, wp.z - target.z) <= 14) {
+        const ai = a.userData?.animalAI as { target?: THREE.Vector2; state?: string } | undefined
+        if (ai?.target) {
+          ai.target.set(target.x + (Math.random() - 0.5) * 1.4, target.z + (Math.random() - 0.5) * 1.4)
+          ai.state = 'walk'
+        }
+        this.pettingFx.spawnHearts(a, 1)
+        ducks++
+      }
+    }
+    return { ok: true, ducks }
+  }
+
+  spawnFishRewardFx(): void {
+    const pos = new THREE.Vector3(
+      this.player.position.x + Math.sin(this.player.rotation.y) * 1.8,
+      0.8,
+      this.player.position.z + Math.cos(this.player.rotation.y) * 1.8,
+    )
+    this.interactionFx.spawnBurst(pos, 'star', 5)
+    this.interactionFx.spawnBurst(pos, 'bubble', 4)
   }
 
   setHuntingChangeCallback(cb: (state: HuntingState) => void): void {
@@ -718,9 +1179,11 @@ export class WorldRuntime {
     } else {
       const speciesKey = this.getAnimalKey(best.object)
       const reaction = getAnimalPetReaction(speciesKey)
+      const entityKey = this.getEntityKey(best.object, `animal:${best.object.uuid}`)
+      const displayLabel = this.animalCustomNames[entityKey] || reaction.label
       const key = `animal:${best.object.uuid}`
-      if (this.nearbyTarget?.key !== key) {
-        this.nearbyTarget = { kind: 'animal', key, label: reaction.label, speciesKey }
+      if (this.nearbyTarget?.key !== key || this.nearbyTarget.label !== displayLabel) {
+        this.nearbyTarget = { kind: 'animal', key, label: displayLabel, speciesKey, entityKey }
         this.nearbyTargetObject = best.object
         this.onInteractTargetChange?.(this.nearbyTarget)
       }
@@ -992,7 +1455,7 @@ export class WorldRuntime {
 
   enterInterior(id: string): boolean {
     if (this.activeInterior) return false
-    if (this.mountedAnimal) this.dismountAnimal()
+    if (this.mountedAnimal) this.dismountAnimal(true)
     const def = getInteriorDef(id)
     if (!def) return false
     let built = this.cachedInteriors.get(id)
@@ -1127,11 +1590,36 @@ export class WorldRuntime {
     pet.position.set(this.player.position.x + backX, 0, this.player.position.z + backZ)
     this.scene.add(pet)
     this.companionObject = pet
+    this.emitSocialStatus()
   }
 
   private updateCompanionPet(dt: number): void {
     const pet = this.companionObject
     if (!pet) return
+    if (this.companionJumpVel !== 0 || pet.position.y > 0) {
+      this.companionJumpVel -= 14 * dt
+      pet.position.y += this.companionJumpVel * dt
+      if (pet.position.y <= 0) {
+        pet.position.y = 0
+        this.companionJumpVel = 0
+      }
+    }
+    const anim = pet.userData?.animation as { update?: (d: number, m?: boolean, g?: boolean) => void } | undefined
+    if (this.interactionFx.getBallState()) {
+      // Ball retrieval drives companion position inside InteractionFx
+      anim?.update?.(dt, true, false)
+      return
+    }
+    if (this.companionCommand === 'stay' || this.companionCommand === 'sit') {
+      anim?.update?.(dt, false, false)
+      if (this.companionCommand === 'sit') {
+        pet.scale.y = 0.86
+      } else {
+        pet.scale.y = 1
+      }
+      return
+    }
+    pet.scale.y = 1
     const sideOffset = 0.85
     const backDist = 1.65
     const targetX = this.player.position.x - Math.sin(this.player.rotation.y) * backDist + Math.cos(this.player.rotation.y) * sideOffset
@@ -1141,7 +1629,7 @@ export class WorldRuntime {
     const dist = Math.hypot(dx, dz)
 
     if (dist > 16) {
-      pet.position.set(targetX, 0, targetZ)
+      pet.position.set(targetX, pet.position.y, targetZ)
       pet.rotation.y = this.player.rotation.y
     }
 
@@ -1161,8 +1649,39 @@ export class WorldRuntime {
       pet.rotation.y += diff * Math.min(1, dt * 7.5)
     }
 
-    const anim = pet.userData?.animation as { update?: (d: number, m?: boolean, g?: boolean) => void } | undefined
     anim?.update?.(dt, isMoving, false)
+  }
+
+  private updateFollowingNpc(dt: number): void {
+    const f = this.followingNpc
+    if (!f) return
+    const sideOffset = -1.1
+    const backDist = 1.85
+    const targetX = this.player.position.x - Math.sin(this.player.rotation.y) * backDist + Math.cos(this.player.rotation.y) * sideOffset
+    const targetZ = this.player.position.z - Math.cos(this.player.rotation.y) * backDist - Math.sin(this.player.rotation.y) * sideOffset
+    const dx = targetX - f.object.position.x
+    const dz = targetZ - f.object.position.z
+    const dist = Math.hypot(dx, dz)
+    if (dist > 18) {
+      f.object.position.set(targetX, 0, targetZ)
+    }
+    let isMoving = false
+    if (dist > 0.6) {
+      isMoving = true
+      const speed = Math.min(dist * 2.3, (this.keys.has('shift') || this.touchSprint) ? 4.1 : 2.75)
+      const step = Math.min(dist - 0.45, speed * dt)
+      if (step > 0) {
+        f.object.position.x += (dx / dist) * step
+        f.object.position.z += (dz / dist) * step
+      }
+      const targetYaw = Math.atan2(dx, dz)
+      let diff = targetYaw - f.object.rotation.y
+      while (diff > Math.PI) diff -= Math.PI * 2
+      while (diff < -Math.PI) diff += Math.PI * 2
+      f.object.rotation.y += diff * Math.min(1, dt * 7.5)
+    }
+    const anim = f.object.userData?.animation as { update?: (d: number, m?: boolean) => void } | undefined
+    anim?.update?.(dt, isMoving)
   }
 
   setTime(hour: number): void {
@@ -1463,7 +1982,9 @@ export class WorldRuntime {
     const origParent = object.parent
     const origLocalPos = object.position.clone()
     const origLocalRotY = object.rotation.y
-    if (!isVehicle) object.userData.__isMounted = true
+    const originZone = this.getActiveZoneId()
+    // Keep both animals and vehicles alive across chunk unloads and visible across zone swaps while ridden.
+    object.userData.__isMounted = true
     if (origParent !== this.scene) {
       this.scene.attach(object)
     }
@@ -1480,6 +2001,7 @@ export class WorldRuntime {
       origParent,
       origLocalPos,
       origLocalRotY,
+      originZone,
     }
     const targetYaw = object.rotation.y
     const endPos = new THREE.Vector3(
@@ -1503,9 +2025,9 @@ export class WorldRuntime {
     this.emitMountState()
   }
 
-  dismountAnimal(): boolean {
+  dismountAnimal(immediate = false): boolean {
     const m = this.mountedAnimal
-    if (!m || this.mountTransition?.phase === 'dismounting') return false
+    if (!m || (!immediate && this.mountTransition?.phase === 'dismounting')) return false
     const yaw = this.player.rotation.y
     const stepOut = m.isVehicle ? m.colliderRadius + 0.85 : 1.45
     const endPos = new THREE.Vector3(
@@ -1521,8 +2043,8 @@ export class WorldRuntime {
     this.movePath = []
     this.mountTransition = {
       phase: 'dismounting',
-      elapsed: 0,
-      duration: 0.38,
+      elapsed: immediate ? 1 : 0,
+      duration: immediate ? 0.001 : 0.38,
       startPos: this.player.position.clone(),
       endPos,
       arcHeight: m.isVehicle ? 0.48 : 0.65,
@@ -1532,6 +2054,7 @@ export class WorldRuntime {
       parkedPos,
       wasVehicle: m.isVehicle,
     }
+    if (immediate) this.finishDismount()
     return true
   }
 
@@ -1563,10 +2086,26 @@ export class WorldRuntime {
         if (knee) knee.rotation.x = 0
       })
     }
+
+    const dismountedAwayFromOrigin = this.getActiveZoneId() !== m.originZone
+    if (dismountedAwayFromOrigin) {
+      // Disappear immediately from the foreign zone and return to original home position & parent.
+      m.object.position.copy(m.origLocalPos)
+      m.object.rotation.set(0, m.origLocalRotY, 0)
+      if (m.origParent && m.object.parent !== m.origParent) {
+        m.origParent.add(m.object)
+      }
+      const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
+      streamer?.update(this.player.position.x, this.player.position.z, true)
+    } else if (m.origParent && m.object.parent !== m.origParent) {
+      // Keep world position where player dismounted inside the origin zone.
+      m.origParent.attach(m.object)
+    }
+
     this.oldPlayerPosition.copy(this.player.position)
     this.mountedAnimal = null
     this.emitMountState()
-    if (tr?.wasVehicle && tr.parkedEntityId && tr.parkedPos) {
+    if (!dismountedAwayFromOrigin && tr?.wasVehicle && tr.parkedEntityId && tr.parkedPos) {
       this.buildCallbacks.onMove?.(tr.parkedEntityId, tr.parkedPos)
     }
   }
@@ -1812,6 +2351,7 @@ export class WorldRuntime {
     this.stopCameraTimeline()
     this.atmosphere.dispose()
     this.pettingFx.dispose()
+    this.interactionFx.dispose()
     disposeLampGlowAssets()
     this.cachedInteriors.clear()
     this.activeInterior = null
@@ -1921,7 +2461,7 @@ export class WorldRuntime {
         const satObs = zoneManager?.getAllSatelliteObstacles()
         const liveVehicles = (this.scene.userData.vehicles as THREE.Group[] | undefined) ?? []
         const vehicleCircles = liveVehicles
-          .filter((v) => v !== mountedObj)
+          .filter((v) => v !== mountedObj && (activeZone === 'farmstead' || v.parent === this.scene))
           .map((v) => [v.position.x, v.position.z, (v.userData.colliderRadius as number | undefined) ?? 1.25] as [number, number, number])
         const dynamic: WorldObstacles = activeZone === 'farmstead'
           ? {
@@ -2124,6 +2664,11 @@ export class WorldRuntime {
     if (this.activeInterior) {
       this.activeInterior.update(dt)
       this.updateCompanionPet(dt)
+      this.updateFollowingNpc(dt)
+      this.interactionFx.update(dt, this.player.position, this.companionObject, () => {
+        if (this.companionObject) this.pettingFx.spawnHearts(this.companionObject, 3)
+        this.onBallReturnedCb?.()
+      })
       const interiorBodies: ActorBody[] = this.playerPosture === 'standing'
         ? [
             { object: this.player, kind: 'player', radius: 0.48, mass: 1.5, canHop: false, baseY: 0 },
@@ -2187,6 +2732,26 @@ export class WorldRuntime {
     }
 
     this.updateCompanionPet(dt)
+    this.updateFollowingNpc(dt)
+    const nowNearWater = this.isNearWater()
+    if (nowNearWater !== this.lastNearWater) {
+      this.lastNearWater = nowNearWater
+      this.emitSocialStatus()
+    }
+    const ballRetriever = this.companionObject ?? this.getActiveAnimalsList().find((a) => {
+      const sp = this.getAnimalKey(a)
+      return sp === 'dog' || sp === 'cat' || sp === 'rabbit'
+    }) ?? null
+    this.interactionFx.update(dt, this.player.position, ballRetriever, () => {
+      if (ballRetriever) this.pettingFx.spawnHearts(ballRetriever, 3)
+      this.onBallReturnedCb?.()
+    })
+    this.rainUmbrellaCheckTimer += dt
+    if (this.rainUmbrellaCheckTimer >= 0.8) {
+      this.rainUmbrellaCheckTimer = 0
+      const rainingDay = !this.scene.userData.isNight && !this.activeInterior && this.atmosphere.getPhase() === 'rain'
+      this.interactionFx.syncRainUmbrellas(rainingDay ? this.getActiveNpcsList() : [], rainingDay)
+    }
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     zoneManager?.update(dt, this.player.position.x, this.player.position.z)
     const activeWildlife = zoneManager?.getActiveWildlife() ?? null
@@ -2320,6 +2885,7 @@ export class WorldRuntime {
       let bestDist = Infinity
       const liveVehicles = (this.scene.userData.vehicles as THREE.Group[] | undefined) ?? []
       for (const v of liveVehicles) {
+        if (!inFarmstead && v.parent !== this.scene) continue
         const d = Math.hypot(this.player.position.x - v.position.x, this.player.position.z - v.position.z)
         if (d <= 4.0 && d < bestDist) {
           bestDist = d

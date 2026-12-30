@@ -232,11 +232,9 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
       animals.push(object)
     }
     if (entity.type === 'vehicle' && object instanceof THREE.Group) {
-      scene.add(object)
       vehicles.push(object)
-    } else {
-      farmsteadDetail.add(object)
     }
+    farmsteadDetail.add(object)
     entityIndex.set(entity.id, object)
     rebuildObstacles(scene, colliderMap)
     return object

@@ -60,6 +60,21 @@ import CharacterEditorModal from './components/CharacterEditorModal.vue'
 import HomeScreen from './components/HomeScreen.vue'
 import HouseBuilderView from './components/HouseBuilderView.vue'
 import MiniMap from './components/MiniMap.vue'
+import InteractionBar from './components/InteractionBar.vue'
+import {
+  ITEM_LABELS,
+  addSocialXp,
+  getNpcFavoriteBonus,
+  loadSocialState,
+  pickGiftFromInventory,
+  pickNextMission,
+  progressMission,
+  saveSocialState,
+  type CompanionCommand,
+  type MissionKind,
+  type ShopItemDef,
+  type SocialState,
+} from './worlds/interactions'
 import { WorldAudioSystem } from './engine/systems/AudioSystem'
 import type { WeatherKind, WeatherPhase } from './engine/systems/AtmosphereSystem'
 import {
@@ -258,6 +273,13 @@ const nearbyDoor = ref<BuildingInteriorDef | null>(null)
 const nearbyInteract = ref<NearbyInteractionTarget | null>(null)
 const dialogue = ref<{ name: string; text: string; choices: NpcDialogueChoice[] } | null>(null)
 const petToast = ref<{ emoji: string; sound: string; message: string } | null>(null)
+const social = ref<SocialState>(loadSocialState())
+const followingNpcName = ref<string | null>(null)
+const carriedAnimalLabel = ref<string | null>(null)
+const nearWater = ref(false)
+const hasCompanion = ref(false)
+const fishingActive = ref(false)
+let fishingTimer: number | undefined
 const showCharacterEditor = ref(false)
 const cameraPreset = ref<CameraPreset>('medium')
 const cameraLocked = ref(false)
@@ -792,6 +814,17 @@ function mountWorld(): void {
       closeDialogue()
     }
   })
+  world.setAnimalCustomNames(social.value.animalNames)
+  world.setSocialStatusCallback((info) => {
+    followingNpcName.value = info.followingNpcName
+    carriedAnimalLabel.value = info.carriedAnimalLabel
+    nearWater.value = info.nearWater
+    hasCompanion.value = info.hasCompanion
+  })
+  world.setBallReturnedCallback(() => {
+    audio.playEmoteChime()
+    showActionToast('🎾', 'Yeay!', 'Bola berhasil dikembalikan!')
+  })
   world.setHuntingChangeCallback((state) => {
     huntingState.value = state
   })
@@ -864,6 +897,7 @@ onBeforeUnmount(() => {
   if (perfTimer !== undefined) window.clearInterval(perfTimer)
   if (petToastTimer !== undefined) window.clearTimeout(petToastTimer)
   if (dialogueCloseTimer !== undefined) window.clearTimeout(dialogueCloseTimer)
+  if (fishingTimer !== undefined) window.clearTimeout(fishingTimer)
   if (activityToastTimer !== undefined) window.clearTimeout(activityToastTimer)
   void stopVideoRecording()
   stopCameraTimeline()
@@ -926,46 +960,248 @@ function onDoorKeyDown(event: KeyboardEvent): void {
   }
 }
 
-function triggerInteract(): void {
-  if (!world) return
-  const result = world.interactWithNearby()
-  if (!result) return
-  if (result.kind === 'npc' && result.dialogue) {
-    audio.playDialoguePop()
-    bumpActivity('greet_npc')
-    if (dialogueCloseTimer) window.clearTimeout(dialogueCloseTimer)
-    dialogue.value = {
-      name: result.name,
-      text: result.dialogue.greeting,
-      choices: result.dialogue.choices,
-    }
-  } else if (result.kind === 'animal' && result.pet) {
-    audio.playPetSound(nearbyInteract.value?.speciesKey)
-    bumpActivity('pet_animal')
-    petToast.value = {
-      emoji: result.pet.emoji,
-      sound: result.pet.sound,
-      message: result.pet.message,
-    }
-    if (petToastTimer) window.clearTimeout(petToastTimer)
-    petToastTimer = window.setTimeout(() => { petToast.value = null }, 2400)
+function showActionToast(emoji: string, sound: string, message: string, ms = 2200): void {
+  petToast.value = { emoji, sound, message }
+  if (petToastTimer) window.clearTimeout(petToastTimer)
+  petToastTimer = window.setTimeout(() => { petToast.value = null }, ms)
+}
+
+function persistSocial(): void {
+  saveSocialState(social.value)
+}
+
+function bumpMission(kind: MissionKind): void {
+  const doneNow = progressMission(social.value, kind, 1)
+  persistSocial()
+  if (doneNow) {
+    audio.playMissionDone()
+    showActionToast('🎁', 'Misi selesai!', 'Tekan tombol Misi untuk klaim hadiah', 2800)
   }
 }
 
-function chooseDialogueReply(choice: NpcDialogueChoice): void {
-  if (!world || !dialogue.value) return
-  world.replyToNpc(choice)
-  dialogue.value = {
-    ...dialogue.value,
-    text: choice.reply,
-    choices: choice.close ? [] : dialogue.value.choices,
+function triggerInteract(): void {
+  if (!world) return
+  if (nearbyInteract.value?.kind === 'npc') {
+    handleNpcAction('highfive')
+    return
   }
-  if (choice.close) {
-    if (dialogueCloseTimer) window.clearTimeout(dialogueCloseTimer)
-    dialogueCloseTimer = window.setTimeout(() => {
-      dialogue.value = null
-    }, 1500)
+  const result = world.interactWithNearby()
+  if (!result) return
+  if (result.kind === 'animal' && result.pet) {
+    audio.playPetSound(nearbyInteract.value?.speciesKey)
+    bumpActivity('pet_animal')
+    showActionToast(result.pet.emoji, result.pet.sound, result.pet.message, 2400)
   }
+}
+
+function handleNpcAction(action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose' | 'sit_together' | 'show_animal'): void {
+  if (!world) return
+  let giftItem = action === 'gift' ? pickGiftFromInventory(social.value) : null
+  if (action === 'gift' && !giftItem) {
+    showActionToast('🎁', 'Kosong', 'Beli bunga atau panen dulu untuk hadiah!')
+    return
+  }
+  const res = world.performNpcAction(action)
+  if (!res.ok) {
+    showActionToast('ℹ️', '', res.message)
+    return
+  }
+  if (action === 'highfive' || action === 'hug') {
+    audio.playEmoteChime()
+    bumpActivity('greet_npc')
+    const gain = action === 'hug' ? 8 : 5
+    social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + gain)
+    addSocialXp(social.value, 6)
+    bumpMission('greet_npc')
+    showActionToast(action === 'hug' ? '🤗' : '🙌', `+${gain} ❤`, res.message)
+  } else if (action === 'gift' && giftItem) {
+    social.value.inventory[giftItem] = Math.max(0, social.value.inventory[giftItem] - 1)
+    const bonus = getNpcFavoriteBonus(res.npcName, giftItem)
+    social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + bonus)
+    addSocialXp(social.value, 12)
+    audio.playCoin()
+    const info = ITEM_LABELS[giftItem]
+    showActionToast(info.emoji, `+${bonus} ❤`, `${res.npcName} suka ${info.label}!`)
+  } else if (action === 'pose') {
+    audio.playEmoteChime()
+    bumpMission('photo_npc')
+    showActionToast('📸', 'Pose!', res.message)
+  } else if (action === 'show_animal') {
+    audio.playEmoteChime()
+    social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + 12)
+    bumpMission('show_pet')
+    showActionToast('🐾', '+12 ❤', res.message)
+  } else {
+    audio.playEmoteChime()
+    showActionToast('🚶', '', res.message)
+  }
+  persistSocial()
+}
+
+function handleAnimalAction(action: 'pet' | 'feed' | 'carry' | 'groom' | 'harvest' | 'play_ball'): void {
+  if (!world) return
+  if (action === 'feed') {
+    if (social.value.inventory.feed <= 0) {
+      showActionToast('🌾', 'Habis', 'Beli pakan dulu di tombol Toko!')
+      return
+    }
+    social.value.inventory.feed--
+    audio.playEmoteChime()
+    const res = world.performAnimalAction('feed')
+    bumpMission('feed_animals')
+    persistSocial()
+    showActionToast('🌾', '', res.message)
+    return
+  }
+  const res = world.performAnimalAction(action)
+  if (!res.ok) {
+    showActionToast('ℹ️', '', res.message)
+    return
+  }
+  if (action === 'pet') {
+    audio.playPetSound(res.speciesKey)
+    bumpActivity('pet_animal')
+    showActionToast('❤', '', res.message)
+  } else if (action === 'groom') {
+    audio.playBubble()
+    addSocialXp(social.value, 8)
+    bumpMission('groom_animals')
+    showActionToast('🫧', '+8 XP', res.message)
+  } else if (action === 'harvest' && res.harvested) {
+    social.value.inventory[res.harvested] = (social.value.inventory[res.harvested] ?? 0) + 1
+    addSocialXp(social.value, 10)
+    audio.playCoin()
+    const info = ITEM_LABELS[res.harvested]
+    bumpMission('harvest_goods')
+    showActionToast(info.emoji, `+1 ${info.label}`, 'Masuk ke tas!')
+  } else if (action === 'play_ball') {
+    audio.playEmoteChime()
+    showActionToast('🎾', '', res.message)
+  } else {
+    audio.playPetSound(res.speciesKey)
+    showActionToast('🤲', '', res.message)
+  }
+  persistSocial()
+}
+
+function handleWhistle(): void {
+  if (!world) return
+  audio.playWhistle()
+  const count = world.whistleCallAnimals()
+  showActionToast('🎵', 'Prit!', count > 0 ? `${count} hewan datang!` : 'Belum ada hewan di dekat sini')
+}
+
+function handleTossBread(): void {
+  if (!world) return
+  if (social.value.inventory.bread <= 0) {
+    showActionToast('🍞', 'Habis', 'Beli roti dulu di Toko!')
+    return
+  }
+  const res = world.tossBreadInWater()
+  if (!res.ok) return
+  social.value.inventory.bread--
+  audio.playSplash()
+  persistSocial()
+  showActionToast('🍞', 'Plung!', res.ducks > 0 ? `${res.ducks} bebek berkumpul!` : 'Remah roti dilempar!')
+}
+
+function handleFish(): void {
+  if (!world || fishingActive.value) return
+  fishingActive.value = true
+  audio.playSplash()
+  showActionToast('🎣', 'Tunggu...', 'Menunggu ikan menyambar...')
+  fishingTimer = window.setTimeout(() => {
+    fishingActive.value = false
+    fishingTimer = undefined
+    social.value.inventory.fish++
+    social.value.coins += 12
+    addSocialXp(social.value, 12)
+    world?.spawnFishRewardFx()
+    audio.playCoin()
+    bumpMission('catch_fish')
+    persistSocial()
+    showActionToast('🐟', '+1 Ikan', 'Dapat ikan & +12🪙!')
+  }, 2400)
+}
+
+function handleCompanionCmd(cmd: CompanionCommand): void {
+  social.value.companionCommand = cmd
+  world?.setCompanionCommand(cmd)
+  persistSocial()
+  audio.playEmoteChime()
+  showActionToast('🐾', '', cmd === 'follow' ? 'Mengikuti' : cmd === 'stay' ? 'Menunggu di sini' : 'Duduk manis')
+}
+
+function handleCompanionJump(): void {
+  if (world?.triggerCompanionJump()) {
+    audio.playPetSound('dog')
+    showActionToast('🐾', 'Hop!', 'Peliharaan melompat!')
+  }
+}
+
+function handleShopTrade(item: ShopItemDef): void {
+  if (item.mode === 'buy') {
+    if (social.value.coins < item.price) return
+    if (item.unlockId) {
+      if (social.value.ownedItems.includes(item.unlockId)) return
+      social.value.coins -= item.price
+      social.value.ownedItems.push(item.unlockId)
+      audio.playCoin()
+      showActionToast(item.emoji, 'Terbeli!', item.label)
+    } else if (item.itemId) {
+      social.value.coins -= item.price
+      social.value.inventory[item.itemId] += item.qty
+      audio.playCoin()
+      showActionToast(item.emoji, `+${item.qty}`, `${item.label} dibeli!`)
+    }
+  } else if (item.itemId) {
+    if (social.value.inventory[item.itemId] < item.qty) return
+    social.value.inventory[item.itemId] -= item.qty
+    social.value.coins += item.price
+    audio.playCoin()
+    if (item.itemId === 'crate' && activeZoneId.value === 'market') {
+      bumpMission('deliver_crate')
+    }
+    showActionToast('🪙', `+${item.price}`, `${item.label} terjual!`)
+  }
+  persistSocial()
+}
+
+function handleMissionAction(): void {
+  const m = social.value.activeMission
+  if (m && m.done) {
+    social.value.coins += m.rewardCoins
+    const leveled = addSocialXp(social.value, m.rewardXp)
+    social.value.completedMissions++
+    social.value.activeMission = null
+    audio.playMissionDone()
+    showActionToast('🎉', `+${m.rewardCoins}🪙`, leveled ? `Naik ke Lv.${social.value.level}!` : 'Misi selesai diklaim!')
+    persistSocial()
+    return
+  }
+  if (!m) {
+    const giver = nearbyInteract.value?.kind === 'npc' ? nearbyInteract.value.label : 'Warga'
+    social.value.activeMission = pickNextMission(social.value, giver)
+    audio.playEmoteChime()
+    showActionToast('📋', 'Misi baru!', social.value.activeMission.label, 2800)
+    persistSocial()
+    return
+  }
+  showActionToast('📋', `${m.progress}/${m.target}`, m.label)
+}
+
+function handleRenameAnimal(entityKey: string, name: string): void {
+  social.value.animalNames[entityKey] = name
+  world?.setAnimalCustomNames(social.value.animalNames)
+  persistSocial()
+  audio.playEmoteChime()
+  showActionToast('✎', name, 'Nama hewan disimpan!')
+}
+
+function handleDropAnimal(): void {
+  if (!world) return
+  const res = world.dropCarriedAnimal()
+  if (res.ok) showActionToast('⬇', '', res.message)
 }
 
 function closeDialogue(): void {
@@ -1533,21 +1769,27 @@ async function save(): Promise<void> {
             <span class="pet-toast-emoji"><Heart :size="16" fill="currentColor" /></span>
             <span><strong>{{ petToast.sound }}</strong> {{ petToast.message }}</span>
           </div>
-          <div v-if="dialogue" class="npc-dialogue" role="dialog" :aria-label="`Dialog dengan ${dialogue.name}`">
-            <div class="npc-dialogue-head">
-              <strong>{{ dialogue.name }}</strong>
-              <button class="npc-dialogue-close" aria-label="Tutup dialog" @click="closeDialogue"><X :size="14" /></button>
-            </div>
-            <p class="npc-dialogue-text">{{ dialogue.text }}</p>
-            <div v-if="dialogue.choices.length" class="npc-dialogue-choices">
-              <button
-                v-for="(choice, idx) in dialogue.choices"
-                :key="idx"
-                class="npc-choice-btn"
-                @click="chooseDialogueReply(choice)"
-              >{{ choice.label }}</button>
-            </div>
-          </div>
+          <InteractionBar
+            :target="nearbyInteract"
+            :social="social"
+            :following-npc-name="followingNpcName"
+            :carried-animal-label="carriedAnimalLabel"
+            :near-water="nearWater"
+            :has-companion="hasCompanion"
+            :fishing-active="fishingActive"
+            :visible="mode === 'explore' && !photoMode && !inForestHunting"
+            @npc-action="handleNpcAction"
+            @animal-action="handleAnimalAction"
+            @whistle="handleWhistle"
+            @toss-bread="handleTossBread"
+            @fish="handleFish"
+            @companion-cmd="handleCompanionCmd"
+            @companion-jump="handleCompanionJump"
+            @shop-trade="handleShopTrade"
+            @mission-action="handleMissionAction"
+            @rename-animal="handleRenameAnimal"
+            @drop-animal="handleDropAnimal"
+          />
           <MiniMap
             v-if="mode === 'explore' && !photoMode && !activeInterior"
             :player-x="playerPos.x"
