@@ -44,6 +44,8 @@ export class AtmosphereSystem {
   private dustCooldown = 0
   private readonly maxFireflies = 44
   private readonly maxRainLines = 280
+  private activeFireflyCount = 44
+  private fireflyUpdateTimer = 0
   private qualityScale = 1
 
   constructor(private readonly scene: THREE.Scene) {
@@ -143,8 +145,9 @@ export class AtmosphereSystem {
   }
 
   setQualityScale(scale: number): void {
-    this.qualityScale = THREE.MathUtils.clamp(scale, 0.35, 1)
-    this.fireflies.geometry.setDrawRange(0, Math.round(this.maxFireflies * this.qualityScale))
+    this.qualityScale = THREE.MathUtils.clamp(scale, 0.3, 1)
+    this.activeFireflyCount = Math.round(this.maxFireflies * this.qualityScale)
+    this.fireflies.geometry.setDrawRange(0, this.activeFireflyCount)
     this.rainLines.geometry.setDrawRange(0, Math.round(this.maxRainLines * this.qualityScale) * 2)
   }
 
@@ -165,6 +168,7 @@ export class AtmosphereSystem {
     isMoving: boolean,
     isNight: boolean,
     isIndoor: boolean,
+    allowFireflies = true,
   ): void {
     // Daytime-only random weather state machine: clear -> overcast -> rain -> clear
     if (isNight) {
@@ -203,20 +207,25 @@ export class AtmosphereSystem {
       }
     }
 
-    // Fireflies: soft warm float at night outdoors
-    this.fireflies.visible = isNight && !isIndoor
-    if (this.fireflies.visible) {
-      const posAttr = this.fireflies.geometry.attributes.position as THREE.BufferAttribute
-      const arr = posAttr.array as Float32Array
-      for (let i = 0; i < arr.length / 3; i++) {
-        const bx = this.fireflyBase[i * 3]!
-        const by = this.fireflyBase[i * 3 + 1]!
-        const bz = this.fireflyBase[i * 3 + 2]!
-        arr[i * 3] = playerPos.x + bx + Math.sin(elapsed * 0.7 + i * 1.1) * 0.65
-        arr[i * 3 + 1] = by + Math.sin(elapsed * 1.4 + i * 0.9) * 0.35
-        arr[i * 3 + 2] = playerPos.z + bz + Math.cos(elapsed * 0.6 + i * 1.3) * 0.65
+    // Fireflies: soft warm float at night outdoors in calm/natural areas only (skip cities/crowded zones)
+    const showFireflies = isNight && !isIndoor && allowFireflies && this.activeFireflyCount > 0
+    this.fireflies.visible = showFireflies
+    if (showFireflies) {
+      this.fireflies.position.set(playerPos.x, 0, playerPos.z)
+      this.fireflyUpdateTimer -= dt
+      if (this.fireflyUpdateTimer <= 0) {
+        this.fireflyUpdateTimer = 0.065 // ~15 Hz buffer upload (smooth slow drift, low GPU bandwidth)
+        const posAttr = this.fireflies.geometry.attributes.position as THREE.BufferAttribute
+        const arr = posAttr.array as Float32Array
+        const count = this.activeFireflyCount
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3
+          arr[i3] = this.fireflyBase[i3]! + Math.sin(elapsed * 0.7 + i * 1.1) * 0.65
+          arr[i3 + 1] = this.fireflyBase[i3 + 1]! + Math.sin(elapsed * 1.4 + i * 0.9) * 0.35
+          arr[i3 + 2] = this.fireflyBase[i3 + 2]! + Math.cos(elapsed * 0.6 + i * 1.3) * 0.65
+        }
+        posAttr.needsUpdate = true
       }
-      posAttr.needsUpdate = true
       const ffMat = this.fireflies.material as THREE.PointsMaterial
       ffMat.opacity = 0.62 + Math.sin(elapsed * 3.1) * 0.24
     }

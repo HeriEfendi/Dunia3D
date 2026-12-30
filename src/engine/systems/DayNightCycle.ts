@@ -27,19 +27,22 @@ const nightHorizon = new THREE.Color(0x223b66)
  */
 export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, state: DayNightState, hour: number): void {
   const isNight = hour < 6 || hour >= 18.5
+  const outdoorLights = scene.userData.outdoorLights as THREE.PointLight[] | undefined
 
   if (isNight) {
     state.sun.position.set(-28, 46, 36)
-    state.sun.intensity = 0.28
+    state.sun.intensity = 0.36
     state.sun.color.set(0x9ec5ff)
-    state.hemisphere.intensity = 0.56
+    state.hemisphere.intensity = 0.72
     if (state.fill) {
-      state.fill.intensity = 0.3
-      state.fill.color.set(0x7aa6e0)
+      state.fill.intensity = 0.38
+      state.fill.color.set(0x8bb4eb)
     }
-    state.lamp.intensity = 5.5
-    state.lamp.visible = true
-    renderer.toneMappingExposure = 0.98
+    // Keep the legacy single farm lamp off when managed outdoorLights exist (avoids duplicate PointLight shader cost).
+    const useLegacyLamp = !outdoorLights?.length
+    state.lamp.intensity = useLegacyLamp ? 4.2 : 0
+    state.lamp.visible = useLegacyLamp
+    renderer.toneMappingExposure = 1.0
 
     scene.background = nightHorizon.clone()
     if (scene.fog) scene.fog.color.copy(nightHorizon)
@@ -49,11 +52,6 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
       state.skyUniforms.uHorizon.value.copy(nightHorizon)
     }
     state.cloudMaterial.color.set(0x3a527a)
-    const outdoorLights = scene.userData.outdoorLights as THREE.PointLight[] | undefined
-    outdoorLights?.forEach((l) => {
-      l.intensity = (l.userData.nightIntensity as number | undefined) ?? 1.8
-      l.visible = true
-    })
     return
   }
 
@@ -78,7 +76,6 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     state.skyUniforms.uHorizon.value.copy(dayHorizon)
   }
   state.cloudMaterial.color.set(0xf5f9fc)
-  const outdoorLights = scene.userData.outdoorLights as THREE.PointLight[] | undefined
   outdoorLights?.forEach((l) => {
     l.intensity = 0
     l.visible = false
@@ -87,15 +84,19 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
 
 /**
  * Automatically brightens street lamps, porch lanterns, vehicle headlights/taillights,
- * and warms building windows when night mode is active.
+ * toggles fake lamp glows (halo + ground pool), and warms building windows when night mode is active.
  */
-export function applyNightEmissives(scene: THREE.Scene, isNight: boolean): void {
+export function applyNightEmissives(root: THREE.Object3D, isNight: boolean): void {
   const warmWindow = 0xffd27d
   const coolWindowBuilding = 0x1e4e70
   const coolWindowEnv = 0x2980b9
   const visited = new Set<THREE.Material>()
 
-  scene.traverse((obj) => {
+  root.traverse((obj) => {
+    if (obj.userData?.nightGlow) {
+      obj.visible = isNight
+      return
+    }
     if (!(obj instanceof THREE.Mesh)) return
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
     for (const mat of mats) {

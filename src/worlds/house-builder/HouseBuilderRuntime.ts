@@ -112,6 +112,7 @@ export class HouseBuilderRuntime {
     this.scene.add(this.sun)
     this.nightLamp = new THREE.PointLight(0xffcb78, 0, 32, 0.9)
     this.nightLamp.position.set(0, 4.5, 4)
+    this.nightLamp.visible = false
     this.scene.add(this.nightLamp)
 
     this.scene.add(this.groundGroup)
@@ -612,6 +613,7 @@ export class HouseBuilderRuntime {
     this.sun.intensity = isNight ? 0.25 : 1.15
     this.sun.color.set(isNight ? 0x9ec5ff : 0xfff6e5)
     this.hemi.intensity = isNight ? 0.45 : 1.28
+    this.nightLamp.visible = isNight
     this.nightLamp.intensity = isNight ? 6.5 : 0
     this.renderer.toneMappingExposure = isNight ? 0.96 : 1.0
   }

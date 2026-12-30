@@ -5,6 +5,7 @@ import {
   createCartoonDog,
   solidMat,
 } from '../../assets/animals/cartoon'
+import { addFakeLampGlow } from '../../assets/core'
 import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSidingMaterial } from '../../assets/buildings'
 import { createGrassTextures } from '../../assets/environment'
 import { addCanopyClusters, createBushCluster, createFlaredTrunk } from '../../assets/plants'
@@ -245,6 +246,12 @@ function addStreetLamp(parent: THREE.Object3D, x: number, z: number): void {
   addCartoonBox(parent, 0.18, 3.8, 0.18, 1, 0.03, pole, x, 1.9, z)
   addCartoonBox(parent, 0.85, 0.12, 0.16, 1, 0.02, pole, x + 0.32, 3.72, z)
   addCartoonBox(parent, 0.34, 0.24, 0.34, 2, 0.08, bulb, x + 0.62, 3.55, z, false, false)
+  addFakeLampGlow(parent, x + 0.62, 3.55, z, {
+    groundY: z > 54 ? 0.64 : 0.06,
+    poolRadius: 5.2,
+    haloScale: 2.15,
+    visible: false,
+  })
 }
 
 function addBuildingMesh(parent: THREE.Object3D, spec: CityBuildingSpec): void {

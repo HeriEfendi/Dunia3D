@@ -18,6 +18,7 @@ import {
 } from '../worlds/zones/hunting'
 import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior, type InteriorInteractable } from '../worlds/interiors'
 import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
+import { disposeLampGlowAssets, getLampPoolGeometry, getLampPoolMaterial } from '../assets/core'
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
 import { type VehicleKind } from '../assets/vehicles/cartoon'
 import { CameraTimelineRunner, type CameraKeyframe } from './systems/CreatorSystem'
@@ -45,17 +46,20 @@ interface QualityProfile {
   hideDistantLandmarks: boolean
 }
 
+/** Crowded/urban zones where fireflies should stay hidden at night. */
+const CROWDED_NO_FIREFLY_ZONES = new Set<WorldZoneId>(['city', 'market', 'mill'])
+
 const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
   low: {
     pixelRatioCap: 1.0,
     shadows: false,
     shadowMapSize: 512,
     visibleClouds: 4,
-    particleScale: 0.45,
+    particleScale: 0.32,
     npcThrottleDistSq: 256,     // 16 m
     animalThrottleDistSq: 196,  // 14 m
     animalSeparationPasses: 1,
-    maxNightLights: 2,
+    maxNightLights: 0,
     cameraFar: 135,
     fogRange: [42, 120],
     anisotropy: 1,
@@ -71,7 +75,7 @@ const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
     npcThrottleDistSq: 784,     // 28 m
     animalThrottleDistSq: 625,  // 25 m
     animalSeparationPasses: 2,
-    maxNightLights: 4,
+    maxNightLights: 1,
     cameraFar: 240,
     fogRange: [75, 220],
     anisotropy: 2,
@@ -87,7 +91,7 @@ const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
     npcThrottleDistSq: 1764,    // 42 m
     animalThrottleDistSq: 1444, // 38 m
     animalSeparationPasses: 3,
-    maxNightLights: 5,
+    maxNightLights: 2,
     cameraFar: 380,
     fogRange: [95, 310],
     anisotropy: 4,
@@ -318,6 +322,7 @@ export class WorldRuntime {
   private atmosphere: AtmosphereSystem
   private graphicsQuality: GraphicsQuality = 'medium'
   private readonly vehicleHeadlight = new THREE.PointLight(0xfff3b0, 0, 18, 1.6)
+  private readonly vehicleHeadlightPool = new THREE.Mesh(getLampPoolGeometry(), getLampPoolMaterial())
   private onMountStateChange?: (state: MountState) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
@@ -382,6 +387,12 @@ export class WorldRuntime {
     this.vehicleHeadlight.position.set(0, 1.35, 2.2)
     this.vehicleHeadlight.visible = false
     this.player.add(this.vehicleHeadlight)
+    this.vehicleHeadlightPool.position.set(0, 0.06, 4.4)
+    this.vehicleHeadlightPool.scale.set(4.8, 1, 8.2)
+    this.vehicleHeadlightPool.visible = false
+    this.vehicleHeadlightPool.castShadow = false
+    this.vehicleHeadlightPool.receiveShadow = false
+    this.player.add(this.vehicleHeadlightPool)
     this.atmosphere = new AtmosphereSystem(this.scene)
     this.pettingFx = new PettingFx(this.scene)
     this.setGraphicsQuality(this.graphicsQuality)
@@ -554,9 +565,15 @@ export class WorldRuntime {
     this.onZoneChange = cb
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     if (zoneManager) {
-      zoneManager.setOnChange((zoneId) => this.onZoneChange?.(zoneId))
+      zoneManager.setOnChange((zoneId) => {
+        this.updateNearestOutdoorLights(Boolean(this.scene.userData.isNight))
+        this.onZoneChange?.(zoneId)
+      })
       zoneManager.setOnLoading((name) => this.onZoneLoading?.(name))
-      zoneManager.setOnDetailAttached((detail) => this.applyQualityToSubtree(detail))
+      zoneManager.setOnDetailAttached((detail) => {
+        this.applyQualityToSubtree(detail)
+        if (this.scene.userData.isNight) applyNightEmissives(detail, true)
+      })
       cb(zoneManager.getActiveZoneId())
     }
   }
@@ -985,6 +1002,16 @@ export class WorldRuntime {
     this.scene.add(built.group)
     this.applyQualityToSubtree(built.group)
     this.activeInterior = built
+    // Ensure zero outdoor PointLights bleed into interior shaders (prevents indoor night FPS drop).
+    this.updateNearestOutdoorLights(false)
+    const dayNightIn = this.scene.userData.dayNight as DayNightState | undefined
+    if (dayNightIn?.lamp) {
+      dayNightIn.lamp.visible = false
+      dayNightIn.lamp.intensity = 0
+    }
+    this.vehicleHeadlight.visible = false
+    this.vehicleHeadlight.intensity = 0
+    this.vehicleHeadlightPool.visible = false
     this.nearbyDoor = null
     this.player.position.set(built.spawnPos[0], 0, built.spawnPos[1])
     this.oldPlayerPosition.copy(this.player.position)
@@ -1024,6 +1051,15 @@ export class WorldRuntime {
       if (obj) obj.visible = !profile.hideDistantLandmarks
     }
     this.activeInterior = null
+    const isNightExit = Boolean(this.scene.userData.isNight)
+    const dayNightOut = this.scene.userData.dayNight as DayNightState | undefined
+    const outdoorLights = this.scene.userData.outdoorLights as THREE.PointLight[] | undefined
+    if (dayNightOut?.lamp) {
+      const useLegacyLamp = isNightExit && !outdoorLights?.length
+      dayNightOut.lamp.visible = useLegacyLamp
+      dayNightOut.lamp.intensity = useLegacyLamp ? 4.2 : 0
+    }
+    this.updateNearestOutdoorLights(isNightExit)
     this.player.position.set(def.exitPos[0], 0, def.exitPos[1])
     this.oldPlayerPosition.copy(this.player.position)
     this.player.rotation.y = 0
@@ -1121,35 +1157,60 @@ export class WorldRuntime {
     const dayNight = this.scene.userData.dayNight as DayNightState | undefined
     const cloudMaterial = this.scene.userData.cloudMaterial as THREE.MeshBasicMaterial | undefined
     if (dayNight && cloudMaterial) updateDayNight(this.scene, this.renderer, { ...dayNight, cloudMaterial }, this.currentTime)
+    if (dayNight?.lamp && this.activeInterior) {
+      dayNight.lamp.visible = false
+      dayNight.lamp.intensity = 0
+    }
     applyNightEmissives(this.scene, isNight)
     this.updateNearestOutdoorLights(isNight)
-    this.renderer.shadowMap.needsUpdate = true
+    if (QUALITY_PROFILES[this.graphicsQuality].shadows) {
+      this.renderer.shadowMap.needsUpdate = true
+    }
   }
 
   private updateNearestOutdoorLights(isNight: boolean): void {
     const lights = this.scene.userData.outdoorLights as THREE.PointLight[] | undefined
     if (!lights?.length) return
-    if (!isNight) {
+    const maxActive = QUALITY_PROFILES[this.graphicsQuality].maxNightLights
+    if (!isNight || this.activeInterior || maxActive <= 0 || this.getActiveZoneId() !== 'farmstead') {
       for (const l of lights) {
         l.intensity = 0
         l.visible = false
       }
       return
     }
-    const maxActive = QUALITY_PROFILES[this.graphicsQuality].maxNightLights
     const px = this.player.position.x
     const pz = this.player.position.z
-    const ranked = lights.map((light) => ({
-      light,
-      distSq: (light.position.x - px) ** 2 + (light.position.z - pz) ** 2,
-    }))
-    ranked.sort((a, b) => a.distSq - b.distSq)
-    for (let i = 0; i < ranked.length; i++) {
-      const entry = ranked[i]!
-      const active = i < maxActive
-      entry.light.visible = active
-      entry.light.intensity =
-        active ? ((entry.light.userData.nightIntensity as number | undefined) ?? 5.8) : 0
+    // Allocation-free selection of up to `maxActive` nearest lights
+    const chosen: number[] = []
+    const chosenDist: number[] = []
+    for (let i = 0; i < lights.length; i++) {
+      const l = lights[i]!
+      const dx = l.position.x - px
+      const dz = l.position.z - pz
+      const distSq = dx * dx + dz * dz
+      let pos = chosen.length
+      if (pos < maxActive) {
+        chosen.push(i)
+        chosenDist.push(distSq)
+      } else if (distSq < chosenDist[pos - 1]!) {
+        pos--
+        chosen[pos] = i
+        chosenDist[pos] = distSq
+      } else {
+        continue
+      }
+      while (pos > 0 && chosenDist[pos]! < chosenDist[pos - 1]!) {
+        const ti = chosen[pos - 1]!; chosen[pos - 1] = chosen[pos]!; chosen[pos] = ti
+        const td = chosenDist[pos - 1]!; chosenDist[pos - 1] = chosenDist[pos]!; chosenDist[pos] = td
+        pos--
+      }
+    }
+    for (let i = 0; i < lights.length; i++) {
+      const l = lights[i]!
+      const active = chosen.includes(i)
+      l.visible = active
+      l.intensity = active ? ((l.userData.nightIntensity as number | undefined) ?? 5.8) : 0
     }
   }
 
@@ -1681,6 +1742,7 @@ export class WorldRuntime {
       root.traverse((object) => {
         if (disposedObjects.has(object)) return
         disposedObjects.add(object)
+        if (object.userData?.nightGlow || object === this.vehicleHeadlightPool) return
         if (object.userData?.dispose && typeof object.userData.dispose === 'function') object.userData.dispose()
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose()
@@ -1708,6 +1770,7 @@ export class WorldRuntime {
     this.stopCameraTimeline()
     this.atmosphere.dispose()
     this.pettingFx.dispose()
+    disposeLampGlowAssets()
     this.cachedInteriors.clear()
     this.activeInterior = null
     this.companionObject = null
@@ -2047,7 +2110,7 @@ export class WorldRuntime {
         this.oldPlayerPosition.copy(this.player.position)
       }
       this.controls.update()
-      if (this.graphicsQuality === 'medium' && (this.frameCounter & 1) === 0) {
+      if (this.graphicsQuality === 'medium' && !this.scene.userData.isNight && (this.frameCounter & 1) === 0) {
       this.renderer.shadowMap.needsUpdate = true
     }
     this.renderer.render(this.scene, this.camera)
@@ -2262,7 +2325,7 @@ export class WorldRuntime {
       })
     }
     const isNightNow = Boolean(this.scene.userData.isNight)
-    if (isNightNow) {
+    if (isNightNow && !this.activeInterior && inFarmstead && qualityProfile.maxNightLights > 0) {
       this.lightCullTimer += dt
       if (this.lightCullTimer >= 0.25) {
         this.lightCullTimer = 0
@@ -2288,10 +2351,13 @@ export class WorldRuntime {
     if (this.selectionRing.visible) this.syncSelectionRing()
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (inFarmstead && blades) blades.rotation.z += dt * 0.9
-    const headlightOn = isNightNow && Boolean(this.mountedAnimal?.isVehicle)
-    this.vehicleHeadlight.visible = headlightOn
-    this.vehicleHeadlight.intensity = headlightOn ? 2.6 : 0
-    this.atmosphere.update(dt, elapsed, this.player.position, moving, isNightNow, Boolean(this.activeInterior))
+    const headlightOn = isNightNow && !this.activeInterior && Boolean(this.mountedAnimal?.isVehicle)
+    const useHeadlightPoint = headlightOn && qualityProfile.maxNightLights > 0
+    this.vehicleHeadlight.visible = useHeadlightPoint
+    this.vehicleHeadlight.intensity = useHeadlightPoint ? 2.6 : 0
+    this.vehicleHeadlightPool.visible = headlightOn
+    const allowFireflies = !CROWDED_NO_FIREFLY_ZONES.has(activeZone)
+    this.atmosphere.update(dt, elapsed, this.player.position, moving, isNightNow, Boolean(this.activeInterior), allowFireflies)
     // Blend thick dark clouds and dimmed sun during daytime overcast/rain
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     const cover = isNightNow ? 0 : this.atmosphere.getCloudCover()
@@ -2333,7 +2399,7 @@ export class WorldRuntime {
       this.controls.target.lerp(this.targetGoal, 0.08)
       this.controls.update()
     }
-    if (this.graphicsQuality === 'medium' && (this.frameCounter & 1) === 0) {
+    if (this.graphicsQuality === 'medium' && !isNightNow && (this.frameCounter & 1) === 0) {
       this.renderer.shadowMap.needsUpdate = true
     }
     this.renderer.render(this.scene, this.camera)

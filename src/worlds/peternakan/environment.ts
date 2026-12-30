@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { box, cylinder, mat, mesh } from '../../assets/core'
+import { addFakeLampGlow, box, cylinder, mat, mesh } from '../../assets/core'
 import {
   getHayMaterial,
   getIronMaterial,
@@ -396,15 +396,16 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   const bulbGeo = new THREE.BoxGeometry(0.24, 0.28, 0.24)
   const outdoorLights: THREE.PointLight[] = []
 
+  const isNightInit = Boolean(scene.userData.isNight)
   const lampSpots: Array<{ x: number; z: number; rotY: number; intensity: number; distance: number }> = [
-    { x: 2.2, z: 4.9, rotY: Math.PI * 0.25, intensity: 6.5, distance: 38 },   // Gerbang paddock
-    { x: -1.4, z: -1.1, rotY: Math.PI * 0.5, intensity: 6.0, distance: 36 },  // Jalan utama
-    { x: -7.5, z: 4.2, rotY: Math.PI * 0.65, intensity: 6.8, distance: 38 },  // Teras rumah
-    { x: -6.2, z: -6.6, rotY: 0, intensity: 7.0, distance: 40 },              // Depan lumbung
-    { x: -16.5, z: 6.2, rotY: Math.PI * 0.4, intensity: 5.8, distance: 36 },  // Kandang ayam
-    { x: 8.2, z: -15.4, rotY: -Math.PI * 0.25, intensity: 5.8, distance: 36 },// Tepi kolam
-    { x: -0.6, z: -17.4, rotY: Math.PI, intensity: 5.5, distance: 34 },       // Kincir angin
-    { x: 17.8, z: -6.8, rotY: -Math.PI * 0.5, intensity: 5.8, distance: 36 }, // Bak minum paddock
+    { x: 2.2, z: 4.9, rotY: Math.PI * 0.25, intensity: 6.5, distance: 22 },   // Gerbang paddock
+    { x: -1.4, z: -1.1, rotY: Math.PI * 0.5, intensity: 6.0, distance: 20 },  // Jalan utama
+    { x: -7.5, z: 4.2, rotY: Math.PI * 0.65, intensity: 6.8, distance: 22 },  // Teras rumah
+    { x: -6.2, z: -6.6, rotY: 0, intensity: 7.0, distance: 22 },              // Depan lumbung
+    { x: -16.5, z: 6.2, rotY: Math.PI * 0.4, intensity: 5.8, distance: 20 },  // Kandang ayam
+    { x: 8.2, z: -15.4, rotY: -Math.PI * 0.25, intensity: 5.8, distance: 20 },// Tepi kolam
+    { x: -0.6, z: -17.4, rotY: Math.PI, intensity: 5.5, distance: 18 },       // Kincir angin
+    { x: 17.8, z: -6.8, rotY: -Math.PI * 0.5, intensity: 5.8, distance: 20 }, // Bak minum paddock
   ]
 
   for (const spot of lampSpots) {
@@ -419,9 +420,11 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
     cap.castShadow = false
     const bulb = mesh(g, bulbGeo, lampBulbMat, [0.46, 2.44, 0])
     bulb.castShadow = false
+    // Zero-cost additive halo + warm ground pool so every lantern glows even when PointLights are culled.
+    addFakeLampGlow(g, 0.46, 2.44, 0, { groundY: 0.04, poolRadius: 4.8, haloScale: 1.9, visible: isNightInit })
     scene.add(g)
 
-    const pt = new THREE.PointLight(0xffcb78, 0, spot.distance, 0.9)
+    const pt = new THREE.PointLight(0xffcb78, 0, spot.distance, 1.1)
     pt.position.set(spot.x, 2.75, spot.z)
     pt.userData.nightIntensity = spot.intensity
     pt.visible = false

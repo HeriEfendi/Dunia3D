@@ -12,6 +12,7 @@ import {
   solidMat,
 } from '../../assets/animals/cartoon'
 import { createRosterCharacter } from '../characters/roster'
+import { addFakeLampGlow } from '../../assets/core'
 import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSidingMaterial } from '../../assets/buildings'
 import { addCanopyClusters, createBushCluster, createFlaredTrunk, createPalmTree } from '../../assets/plants'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
@@ -452,6 +453,12 @@ function addLanternPost(parent: THREE.Object3D, x: number, z: number): void {
   addCartoonBox(parent, 0.16, 2.7, 0.16, 1, 0.03, wood, x, 1.4, z)
   addCartoonBox(parent, 0.65, 0.12, 0.14, 1, 0.03, wood, x + 0.28, 2.65, z)
   addCartoonBox(parent, 0.28, 0.32, 0.28, 1, 0.08, bulb, x + 0.52, 2.42, z, false, false)
+  addFakeLampGlow(parent, x + 0.52, 2.42, z, {
+    groundY: 0.04,
+    poolRadius: 4.2,
+    haloScale: 1.75,
+    visible: false,
+  })
 }
 
 function addBroadleafTree(parent: THREE.Object3D, x: number, z: number, scale = 1, fruitColor?: string): void {
