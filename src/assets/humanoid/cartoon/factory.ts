@@ -12,7 +12,7 @@ import {
 } from './expressions'
 import { getCartoonFaceTextures, type CartoonExpression } from './face'
 
-export type CartoonPose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh'
+export type CartoonPose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh' | 'highfive' | 'hug' | 'gift' | 'carry' | 'sit'
 
 export type CartoonHairStyle =
   | 'short'
@@ -607,6 +607,10 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     const nextId: FaceExpressionId =
       pose === 'laugh' ? 'laughing' :
       pose === 'working' ? 'working' :
+      pose === 'highfive' ? 'laughing' :
+      pose === 'hug' ? 'love' :
+      pose === 'gift' ? 'happy' :
+      pose === 'carry' ? 'happy' :
       currentExpression
     setFaceTexture(faceTextures.getExpression(nextId, false))
   }
@@ -618,10 +622,15 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
       key === 'explain' || key === 'talk' ? 'explain' :
       key === 'working' || key === 'plant' || key === 'harvest' ? 'working' :
       key === 'laugh' || key === 'happy' ? 'laugh' :
+      key === 'highfive' || key === 'tos' ? 'highfive' :
+      key === 'hug' || key === 'peluk' ? 'hug' :
+      key === 'gift' || key === 'hadiah' ? 'gift' :
+      key === 'carry' || key === 'gendong' ? 'carry' :
+      key === 'sit' || key === 'duduk' ? 'sit' :
       key === 'idle' ? 'idle' : null
     if (!mapped) return false
     activePose = mapped
-    poseTimer = mapped === 'idle' ? 0 : 2.6
+    poseTimer = mapped === 'idle' || mapped === 'carry' || mapped === 'sit' ? 0 : mapped === 'highfive' ? 1.15 : mapped === 'hug' ? 1.65 : mapped === 'gift' ? 1.5 : 2.6
     applyPoseFace(mapped)
     return true
   }
@@ -641,7 +650,8 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     arms,
     update: (delta: number, moving = false, running = false) => {
       time += delta
-      if (moving && activePose !== 'idle') {
+      // Keep 'carry' pose active even while walking so hands keep cradling the animal
+      if (moving && activePose !== 'idle' && activePose !== 'carry') {
         activePose = 'idle'
         poseTimer = 0
         applyPoseFace('idle')
@@ -693,49 +703,89 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
       if (moving) walkPhase += delta * (running ? 13.5 : 10.2)
 
       // Legs swing + natural knee bend on forward swing phase (when foot lifts off ground)
+      const isSeatedPose = !moving && activePose === 'sit'
       for (const { pivot, side, knee } of legs) {
+        if (isSeatedPose) {
+          pivot.rotation.x += (-Math.PI * 0.46 - pivot.rotation.x) * Math.min(1, delta * 10)
+          knee.rotation.x += (Math.PI * 0.46 - knee.rotation.x) * Math.min(1, delta * 10)
+          continue
+        }
         const swing = Math.sin(walkPhase) * side * (0.76 * blend)
-        pivot.rotation.x = swing
+        pivot.rotation.x += (swing - pivot.rotation.x) * Math.min(1, delta * 14)
         const forwardSwingLift = Math.max(0, -Math.cos(walkPhase) * side)
         const targetKnee = moving
           ? forwardSwingLift * (running ? 0.95 : 0.62) * blend
           : 0
         knee.rotation.x += (targetKnee - knee.rotation.x) * Math.min(1, delta * 14)
       }
-      // Arms swing opposite + lively pose presets
+      // Smoothly interpolate arm poses for natural, non-snapping transitions
+      const armLerp = Math.min(1, delta * 11)
       for (const { pivot, side } of arms) {
-        if (!moving && activePose === 'greet' && side === 1) {
-          pivot.rotation.x = -2.35
-          pivot.rotation.z = 0.35 + Math.sin(time * 12) * 0.28
+        let targetX = -Math.sin(walkPhase) * side * (0.68 * blend)
+        let targetZ = side * (0.06 + Math.sin(time * 2.1 + side) * 0.035 * (1 - blend))
+        if (activePose === 'carry') {
+          // Both arms bent forward cradling an animal at waist/chest height
+          const carryBob = Math.sin(walkPhase * 2) * 0.05 * blend
+          targetX = -1.08 + carryBob
+          targetZ = -side * 0.24
+        } else if (!moving && activePose === 'greet' && side === 1) {
+          targetX = -2.35
+          targetZ = 0.35 + Math.sin(time * 12) * 0.28
+        } else if (!moving && activePose === 'highfive' && side === 1) {
+          // Quick slap upward and slightly inward
+          const slap = Math.sin(Math.min(1, (1.15 - poseTimer) / 0.45) * Math.PI)
+          targetX = -2.15 - slap * 0.35
+          targetZ = -0.18 + slap * 0.1
+        } else if (!moving && activePose === 'hug') {
+          // Both arms open briefly then wrap warmly forward/inward
+          const elapsed = 1.65 - poseTimer
+          const wrap = Math.min(1, Math.max(0, (elapsed - 0.15) / 0.3))
+          targetX = -1.25 - wrap * 0.22
+          targetZ = THREE.MathUtils.lerp(side * 0.55, -side * 0.48, wrap)
+        } else if (!moving && activePose === 'gift') {
+          // Hold out gift gently with both hands
+          targetX = -1.35 + Math.sin(time * 4) * 0.05
+          targetZ = -side * 0.18
         } else if (!moving && activePose === 'explain' && side === 1) {
-          pivot.rotation.x = -1.05 + Math.sin(time * 5.2) * 0.18
-          pivot.rotation.z = 0.28
+          targetX = -1.05 + Math.sin(time * 5.2) * 0.18
+          targetZ = 0.28
         } else if (!moving && activePose === 'working') {
-          pivot.rotation.x = -0.85 + Math.sin(time * 6.5 + side * 0.6) * 0.28
-          pivot.rotation.z = side * 0.14
+          targetX = -0.85 + Math.sin(time * 6.5 + side * 0.6) * 0.28
+          targetZ = side * 0.14
         } else if (!moving && activePose === 'laugh') {
-          pivot.rotation.x = -0.45 + Math.sin(time * 10) * 0.12
-          pivot.rotation.z = side * 0.32
-        } else {
-          const idleSway = Math.sin(time * 2.1 + side) * 0.035 * (1 - blend)
-          pivot.rotation.x = -Math.sin(walkPhase) * side * (0.68 * blend)
-          pivot.rotation.z = side * (0.06 + idleSway)
+          targetX = -0.45 + Math.sin(time * 10) * 0.12
+          targetZ = side * 0.32
+        } else if (isSeatedPose) {
+          targetX = -0.35
+          targetZ = side * 0.12
         }
+        pivot.rotation.x += (targetX - pivot.rotation.x) * armLerp
+        pivot.rotation.z += (targetZ - pivot.rotation.z) * armLerp
       }
-      // Lively torso bounce + lean forward when running/working + breathing
+      // Smooth torso bounce, lean, and head bob
+      const torsoLerp = Math.min(1, delta * 10)
       const breathe = Math.sin(time * 2.2) * 0.012
       const bounce = Math.abs(Math.sin(walkPhase)) * 0.055 * blend
       const laughBounce = !moving && activePose === 'laugh' ? Math.abs(Math.sin(time * 11)) * 0.035 : 0
-      torsoPivot.position.y = hipY + bounce + laughBounce + breathe * (1 - blend)
-      torsoPivot.rotation.x = running
+      const targetTorsoY = isSeatedPose ? hipY - 0.24 : hipY + bounce + laughBounce + breathe * (1 - blend)
+      const targetTorsoX = running
         ? 0.11 * blend
         : !moving && activePose === 'working'
           ? 0.26
-          : 0.04 * blend
-      torsoPivot.rotation.z = Math.sin(walkPhase) * 0.035 * blend
+          : !moving && activePose === 'hug'
+            ? 0.18
+            : !moving && activePose === 'gift'
+              ? 0.1
+              : 0.04 * blend
+      const targetTorsoZ = Math.sin(walkPhase) * 0.035 * blend
+      torsoPivot.position.y += (targetTorsoY - torsoPivot.position.y) * torsoLerp
+      torsoPivot.rotation.x += (targetTorsoX - torsoPivot.rotation.x) * torsoLerp
+      torsoPivot.rotation.z += (targetTorsoZ - torsoPivot.rotation.z) * torsoLerp
       // Gentle head look bob
-      headPivot.rotation.y = Math.sin(time * 1.1) * 0.06 * (1 - blend)
-      headPivot.rotation.x = Math.sin(time * 2.2) * 0.025 * (1 - blend) - torsoPivot.rotation.x * 0.5
+      const targetHeadY = Math.sin(time * 1.1) * 0.06 * (1 - blend)
+      const targetHeadX = Math.sin(time * 2.2) * 0.025 * (1 - blend) - targetTorsoX * 0.5
+      headPivot.rotation.y += (targetHeadY - headPivot.rotation.y) * torsoLerp
+      headPivot.rotation.x += (targetHeadX - headPivot.rotation.x) * torsoLerp
     },
     playAction: (clipName: string) => playPose(clipName),
   }

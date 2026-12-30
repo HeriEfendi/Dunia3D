@@ -1547,6 +1547,43 @@ async function onCharacterDeleted(deletedId: string): Promise<void> {
   }
 }
 
+let activeJoystickPointerId: number | null = null
+let lastOrbPointerTime = 0
+
+function onJoystickDown(event: PointerEvent): void {
+  if (activeJoystickPointerId !== null) return
+  activeJoystickPointerId = event.pointerId
+  const el = event.currentTarget as HTMLElement
+  try {
+    el.setPointerCapture(event.pointerId)
+  } catch {
+    // Ignore synthetic/non-capturable pointer events
+  }
+  moveJoystick(event)
+}
+
+function onJoystickMove(event: PointerEvent): void {
+  if (event.pointerId !== activeJoystickPointerId) return
+  moveJoystick(event)
+}
+
+function onJoystickUp(event: PointerEvent): void {
+  if (event.pointerId !== activeJoystickPointerId) return
+  activeJoystickPointerId = null
+  releaseJoystick()
+}
+
+function runTouchOrb(event: PointerEvent | MouseEvent, fn: () => void): void {
+  if (event.type === 'pointerdown') {
+    lastOrbPointerTime = performance.now()
+    fn()
+    return
+  }
+  // Suppress synthetic click emitted right after pointerdown
+  if (performance.now() - lastOrbPointerTime < 420) return
+  fn()
+}
+
 function moveJoystick(event: PointerEvent): void {
   joystickActive.value = true
   const ring = event.currentTarget as HTMLElement
@@ -1944,7 +1981,15 @@ async function save(): Promise<void> {
               </button>
             </div>
           </div>
-          <div class="touch-joystick" :class="{ 'is-active': joystickActive, 'is-touch-visible': isTouchDevice && mode === 'explore' && !photoMode }" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
+          <div
+            class="touch-joystick"
+            :class="{ 'is-active': joystickActive, 'is-touch-visible': isTouchDevice && mode === 'explore' && !photoMode }"
+            @pointerdown.stop.prevent="onJoystickDown"
+            @pointermove.stop.prevent="onJoystickMove"
+            @pointerup.stop.prevent="onJoystickUp"
+            @pointercancel.stop.prevent="onJoystickUp"
+            @lostpointercapture="onJoystickUp"
+          ><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
           <div v-if="mode === 'explore' && !photoMode" class="touch-action-pad">
             <button
               v-for="act in orbitTouchActions"
@@ -1954,7 +1999,8 @@ async function save(): Promise<void> {
               :style="act.style"
               :aria-label="act.hint"
               :title="act.hint"
-              @click="act.run()"
+              @pointerdown.stop.prevent="(e) => runTouchOrb(e, act.run)"
+              @click.stop="(e) => runTouchOrb(e, act.run)"
             >
               <component :is="act.icon" :size="act.iconSize" />
               <small v-if="act.showLabel">{{ act.label }}</small>
@@ -1964,7 +2010,8 @@ async function save(): Promise<void> {
               :class="`accent-${primaryTouchAction.accent}`"
               :aria-label="primaryTouchAction.hint"
               :title="primaryTouchAction.hint"
-              @click="onPrimaryTouchAction"
+              @pointerdown.stop.prevent="(e) => runTouchOrb(e, onPrimaryTouchAction)"
+              @click.stop="(e) => runTouchOrb(e, onPrimaryTouchAction)"
             >
               <component :is="primaryTouchAction.icon" :size="22" />
               <small>{{ primaryTouchAction.label }}</small>

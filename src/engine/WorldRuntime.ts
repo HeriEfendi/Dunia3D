@@ -817,9 +817,9 @@ export class WorldRuntime {
     }
 
     if (action === 'highfive') {
-      pPlay?.('greet')
+      pPlay?.('highfive')
       pFace?.setExpression?.('laughing')
-      playAction?.('greet')
+      playAction?.('highfive')
       faceApi?.setExpression?.('laughing')
       this.interactionFx.spawnBurst(wp, 'star', 5)
       this.pettingFx.spawnHearts(obj, 2)
@@ -827,16 +827,16 @@ export class WorldRuntime {
     }
 
     if (action === 'hug') {
-      pPlay?.('greet')
+      pPlay?.('hug')
       pFace?.setExpression?.('love')
-      playAction?.('laugh')
+      playAction?.('hug')
       faceApi?.setExpression?.('love')
       this.pettingFx.spawnHearts(obj, 4)
       return { ok: true, npcName, message: `Peluk hangat ${npcName}!` }
     }
 
     if (action === 'gift') {
-      pPlay?.('greet')
+      pPlay?.('gift')
       pFace?.setExpression?.('happy')
       playAction?.('laugh')
       faceApi?.setExpression?.('love')
@@ -850,7 +850,7 @@ export class WorldRuntime {
       const sideZ = this.player.position.z - Math.sin(this.player.rotation.y) * 1.15
       obj.position.set(sideX, this.player.position.y, sideZ)
       obj.rotation.y = this.player.rotation.y
-      playAction?.('idle')
+      playAction?.('sit')
       faceApi?.setExpression?.('happy')
       pFace?.setExpression?.('happy')
       this.pettingFx.spawnHearts(obj, 2)
@@ -944,8 +944,16 @@ export class WorldRuntime {
       const originZone = this.getActiveZoneId()
       obj.userData.__isMounted = true
       this.player.add(obj)
-      obj.position.set(0, 1.05, 0.72)
-      obj.rotation.set(0, 0, 0)
+      // Cradle small animals right in front of the character's hands at waist/chest height
+      const carryY = speciesKey === 'chicken' || speciesKey === 'rooster' || speciesKey === 'duck' || speciesKey === 'goose'
+        ? 0.66
+        : speciesKey === 'chick' || speciesKey === 'rabbit'
+          ? 0.72
+          : 0.62
+      obj.position.set(0, carryY, 0.44)
+      obj.rotation.set(0, Math.PI * 0.5, 0)
+      const pPlayCarry = this.getPlayerModel()?.userData?.playAction as ((pose: string) => boolean) | undefined
+      pPlayCarry?.('carry')
       this.carriedAnimal = { object: obj, speciesKey, label, origParent, origPos, origRotY, originZone }
       this.pettingFx.spawnHearts(obj, 2)
       this.emitSocialStatus()
@@ -979,6 +987,8 @@ export class WorldRuntime {
     if (!c) return { ok: false, message: 'Tidak sedang menggendong hewan' }
     this.carriedAnimal = null
     c.object.userData.__isMounted = false
+    const pPlayIdle = this.getPlayerModel()?.userData?.playAction as ((pose: string) => boolean) | undefined
+    pPlayIdle?.('idle')
     c.object.rotation.set(0, c.origRotY, 0)
     if (this.getActiveZoneId() !== c.originZone) {
       c.object.position.copy(c.origPos)
