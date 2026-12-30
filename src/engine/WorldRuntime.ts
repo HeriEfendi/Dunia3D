@@ -872,10 +872,14 @@ export class WorldRuntime {
     action: 'pet' | 'feed' | 'carry' | 'groom' | 'harvest' | 'play_ball',
   ): { ok: boolean; speciesKey?: string; label?: string; harvested?: InventoryItemId; cooldownLeft?: number; message: string } {
     if (action === 'play_ball') {
+      const targetSp = this.nearbyTarget?.kind === 'animal' ? (this.nearbyTarget.speciesKey ?? '') : ''
+      if (targetSp && targetSp !== 'dog' && targetSp !== 'cat') {
+        return { ok: false, message: 'Hanya anjing dan kucing yang bisa main bola!' }
+      }
       this.interactionFx.throwBall(this.player.position, this.player.rotation.y)
       const pPlay = this.getPlayerModel()?.userData?.playAction as ((p: string) => boolean) | undefined
       pPlay?.('greet')
-      return { ok: true, message: 'Bola dilempar! Peliharaan mengejar!' }
+      return { ok: true, message: 'Bola dilempar! Anjing/kucing mengejar!' }
     }
 
     if (action === 'carry' && this.carriedAnimal) {
@@ -2823,9 +2827,12 @@ export class WorldRuntime {
       this.lastNearWater = nowNearWater
       this.emitSocialStatus()
     }
-    const ballRetriever = this.companionObject ?? this.getActiveAnimalsList().find((a) => {
+    const companionSp = this.companionObject ? this.getAnimalKey(this.companionObject) : ''
+    const ballRetriever = (this.companionObject && (companionSp === 'dog' || companionSp === 'cat')
+      ? this.companionObject
+      : null) ?? this.getActiveAnimalsList().find((a) => {
       const sp = this.getAnimalKey(a)
-      return sp === 'dog' || sp === 'cat' || sp === 'rabbit'
+      return sp === 'dog' || sp === 'cat'
     }) ?? null
     this.interactionFx.update(dt, this.player.position, ballRetriever, () => {
       if (ballRetriever) this.pettingFx.spawnHearts(ballRetriever, 3)

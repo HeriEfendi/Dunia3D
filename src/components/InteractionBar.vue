@@ -159,8 +159,11 @@ export default defineComponent({
         list.push(
           { key: 'feed', label: `🌾 Makan ${this.social.inventory.feed}`, run: () => this.$emit('animal-action', 'feed') },
           { key: 'groom', label: '🫧 Sikat', run: () => this.$emit('animal-action', 'groom') },
-          { key: 'ball', label: '🎾 Bola', run: () => this.$emit('animal-action', 'play_ball') },
         )
+        const sp = this.target?.speciesKey ?? ''
+        if (sp === 'dog' || sp === 'cat') {
+          list.push({ key: 'ball', label: '🎾 Bola', run: () => this.$emit('animal-action', 'play_ball') })
+        }
         return list
       }
 
