@@ -41,6 +41,7 @@ const RUMINANT_EAT_DURATION_RANGE = 2.5
 
 const scratchAway = new THREE.Vector2()
 const scratchBefore = new THREE.Vector3()
+const scratchDynObstacles: WorldObstacles = { boxes: [], circles: [] }
 let nextEatQueueOrder = 0
 
 export function getAnimalWorldPosition(animal: THREE.Group): THREE.Vector3 {
@@ -114,28 +115,37 @@ function pickRegionTarget(ai: AnimalRuntimeData, pad: number, seed: number): voi
   )
 }
 
-function buildDynamicObstacles(
+function fillDynamicObstacles(
   animals: THREE.Group[],
   self: THREE.Group,
   obstacles?: WorldObstacles,
   playerPosition?: THREE.Vector3,
   skipPond?: WaterArea,
 ): WorldObstacles {
-  const circles: Array<[number, number, number]> = []
+  const circles = scratchDynObstacles.circles
+  circles.length = 0
   if (obstacles) {
-    for (const circle of obstacles.circles) {
-      if (skipPond && Math.hypot(circle[0] - skipPond.x, circle[1] - skipPond.z) < 0.5) continue
+    const src = obstacles.circles
+    for (let i = 0; i < src.length; i++) {
+      const circle = src[i]!
+      if (skipPond) {
+        const dx = circle[0] - skipPond.x
+        const dz = circle[1] - skipPond.z
+        if (dx * dx + dz * dz < 0.25) continue
+      }
       circles.push(circle)
     }
   }
-  for (const other of animals) {
+  for (let i = 0; i < animals.length; i++) {
+    const other = animals[i]!
     if (other === self) continue
     circles.push([other.position.x, other.position.z, getAnimalCollisionRadius(other)])
   }
   if (playerPosition) {
     circles.push([playerPosition.x, playerPosition.z, 0.5])
   }
-  return { boxes: obstacles ? obstacles.boxes : [], circles }
+  scratchDynObstacles.boxes = obstacles ? obstacles.boxes : []
+  return scratchDynObstacles
 }
 
 export function registerAnimal(
@@ -331,7 +341,7 @@ export function updateAnimals(
           if (waterArea) clampToWaterArea(animal.position, waterArea, radius)
           else clampToRegion(animal.position, ai.region, radius)
           if (obstacles && !skipHeavyThisFrame) {
-            const dynamic = buildDynamicObstacles(animals, animal, obstacles, playerPosition, waterArea)
+            const dynamic = fillDynamicObstacles(animals, animal, obstacles, playerPosition, waterArea)
             resolveWorldCollision(animal.position, radius, dynamic)
           }
           moving = animal.position.distanceTo(scratchBefore) > 0.001
@@ -371,16 +381,18 @@ export function updateAnimals(
   // Pairwise positional separation keeps every animal solid against every other animal.
   for (let pass = 0; pass < separationPasses; pass++) {
     for (let i = 0; i < animals.length; i++) {
+      const first = animals[i]!
+      const firstRadius = getAnimalCollisionRadius(first)
+      const firstWater = first.userData.waterArea as WaterArea | undefined
       for (let j = i + 1; j < animals.length; j++) {
-        const first = animals[i]!
         const second = animals[j]!
-        const firstRadius = getAnimalCollisionRadius(first)
         const secondRadius = getAnimalCollisionRadius(second)
         const minDistance = firstRadius + secondRadius
         const dx = second.position.x - first.position.x
         const dz = second.position.z - first.position.z
-        const distance = Math.hypot(dx, dz)
-        if (distance >= minDistance) continue
+        const distSq = dx * dx + dz * dz
+        if (distSq >= minDistance * minDistance) continue
+        const distance = Math.sqrt(distSq)
         const angle = distance > 1e-5 ? Math.atan2(dz, dx) : (first.id * 17 + second.id * 31) % 628 / 100
         const overlap = (minDistance - distance) / 2
         const nx = Math.cos(angle)
@@ -389,7 +401,6 @@ export function updateAnimals(
         first.position.z -= nz * overlap
         second.position.x += nx * overlap
         second.position.z += nz * overlap
-        const firstWater = first.userData.waterArea as WaterArea | undefined
         const secondWater = second.userData.waterArea as WaterArea | undefined
         if (firstWater) clampToWaterArea(first.position, firstWater, firstRadius)
         if (secondWater) clampToWaterArea(second.position, secondWater, secondRadius)

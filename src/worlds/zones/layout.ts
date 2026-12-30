@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createDirtTexture } from '../../assets/environment'
 import type { WorldZoneDef, WorldZoneId } from './types'
 
@@ -129,14 +130,18 @@ export function getNearestZoneId(x: number, z: number): WorldZoneId {
   return best
 }
 
-/** Draw lightweight packed-dirt roads linking all 6 zones. */
+/** Draw lightweight packed-dirt roads linking all zones as a single merged mesh. */
 export function addWorldNetworkRoads(scene: THREE.Scene): void {
   const roadMat = new THREE.MeshStandardMaterial({
     map: createDirtTexture(2, 1, 91),
     roughness: 0.74,
   })
-  const group = new THREE.Group()
-  group.name = 'WorldNetworkRoads'
+  const geometries: THREE.BufferGeometry[] = []
+  const pos = new THREE.Vector3()
+  const quat = new THREE.Quaternion()
+  const euler = new THREE.Euler()
+  const scale = new THREE.Vector3(1, 1, 1)
+  const mat4 = new THREE.Matrix4()
   for (const points of WORLD_ROAD_SEGMENTS) {
     const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0, z)))
     const samples = curve.getPoints(18)
@@ -146,12 +151,21 @@ export function addWorldNetworkRoads(scene: THREE.Scene): void {
       const dx = b.x - a.x
       const dz = b.z - a.z
       const len = Math.hypot(dx, dz) + 0.14
-      const seg = new THREE.Mesh(new THREE.PlaneGeometry(len, 4.2), roadMat)
-      seg.position.set((a.x + b.x) * 0.5, 0.024, (a.z + b.z) * 0.5)
-      seg.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx))
-      seg.receiveShadow = true
-      group.add(seg)
+      const raw = new THREE.PlaneGeometry(len, 4.2)
+      const g = raw.index ? raw.toNonIndexed() : raw
+      if (g !== raw) raw.dispose()
+      pos.set((a.x + b.x) * 0.5, 0.024, (a.z + b.z) * 0.5)
+      euler.set(-Math.PI / 2, 0, -Math.atan2(dz, dx))
+      quat.setFromEuler(euler)
+      g.applyMatrix4(mat4.compose(pos, quat, scale))
+      geometries.push(g)
     }
   }
-  scene.add(group)
+  const merged = mergeGeometries(geometries, false)
+  for (const g of geometries) g.dispose()
+  if (!merged) return
+  const roads = new THREE.Mesh(merged, roadMat)
+  roads.name = 'WorldNetworkRoads'
+  roads.receiveShadow = true
+  scene.add(roads)
 }

@@ -1,22 +1,100 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mesh } from '../../../assets/core'
 import { getBarkMaterial } from '../../../assets/buildings'
 import { addCanopyClusters, createBushCluster, createFlaredTrunk, createPalmTree, createScallopedCone } from '../../../assets/plants'
 
-const pineMaterials = [0x229954, 0x27ae60, 0x2ecc71, 0x52d679].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.56, metalness: 0 }),
-)
+const vertexColorFoliageMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0 })
+const mergedFoliageCache = new Map<string, THREE.BufferGeometry>()
+const mergedTrunkCache = new Map<string, THREE.BufferGeometry>()
+
+function bakeColoredGeo(raw: THREE.BufferGeometry, colorHex: number, matrix: THREE.Matrix4): THREE.BufferGeometry {
+  const g = raw.index ? raw.toNonIndexed() : raw.clone()
+  g.deleteAttribute('uv')
+  if (!g.attributes.normal) g.computeVertexNormals()
+  g.applyMatrix4(matrix)
+  const count = g.attributes.position.count
+  const c = new THREE.Color(colorHex)
+  const colors = new Float32Array(count * 3)
+  for (let i = 0; i < count; i++) {
+    colors[i * 3] = c.r
+    colors[i * 3 + 1] = c.g
+    colors[i * 3 + 2] = c.b
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return g
+}
+
+function getMergedBroadleafCanopy(cacheKey: string, palette: number[]): THREE.BufferGeometry {
+  const cached = mergedFoliageCache.get(cacheKey)
+  if (cached) return cached
+  const baseGeo = new THREE.IcosahedronGeometry(1, 1)
+  const clusters: Array<{ pos: [number, number, number]; scale: [number, number, number]; matIndex: number }> = [
+    { pos: [0, 3.65, 0], scale: [1.45, 1.15, 1.35], matIndex: 0 },
+    { pos: [-0.95, 3.25, 0.45], scale: [0.95, 0.82, 0.92], matIndex: 1 },
+    { pos: [0.98, 3.30, -0.32], scale: [1.00, 0.85, 0.94], matIndex: 2 },
+    { pos: [0.32, 3.40, 0.95], scale: [0.88, 0.78, 0.86], matIndex: 3 },
+    { pos: [-0.38, 3.45, -0.92], scale: [0.92, 0.80, 0.88], matIndex: 1 },
+    { pos: [0.12, 4.45, 0.08], scale: [0.98, 0.82, 0.95], matIndex: 2 },
+  ]
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const e = new THREE.Euler()
+  const p = new THREE.Vector3()
+  const s = new THREE.Vector3()
+  const parts = clusters.map((cl) => {
+    p.set(...cl.pos)
+    e.set(cl.pos[0] * 0.4, cl.pos[2] * 0.6, cl.pos[1] * 0.2)
+    q.setFromEuler(e)
+    s.set(...cl.scale)
+    return bakeColoredGeo(baseGeo, palette[cl.matIndex % palette.length]!, m.compose(p, q, s))
+  })
+  baseGeo.dispose()
+  const merged = mergeGeometries(parts, false)
+  for (const part of parts) part.dispose()
+  if (!merged) throw new Error(`Failed to merge broadleaf canopy: ${cacheKey}`)
+  mergedFoliageCache.set(cacheKey, merged)
+  return merged
+}
+
+function getMergedBroadleafTrunk(bark: THREE.Material): THREE.BufferGeometry {
+  const cached = mergedTrunkCache.get('broadleaf')
+  if (cached) return cached
+  const trunkMesh = createFlaredTrunk(2.55, 0.22, 0.36, bark)
+  const parts: THREE.BufferGeometry[] = []
+  const tRaw = trunkMesh.geometry.index ? trunkMesh.geometry.toNonIndexed() : trunkMesh.geometry.clone()
+  tRaw.applyMatrix4(new THREE.Matrix4().makeTranslation(0, 1.275, 0))
+  parts.push(tRaw)
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const e = new THREE.Euler()
+  const p = new THREE.Vector3()
+  const s = new THREE.Vector3(1, 1, 1)
+  for (const [rx, rz, ox, oy, oz] of [
+    [0.45, 0.30, 0.28, 2.25, 0.14],
+    [-0.50, -0.25, -0.24, 2.35, -0.18],
+    [0.10, 0.52, -0.32, 2.30, 0.08],
+  ] as const) {
+    const lRaw = limbGeo.index ? limbGeo.toNonIndexed() : limbGeo.clone()
+    p.set(ox * 0.8, oy + 0.45, oz * 0.8)
+    e.set(rx, 0, rz)
+    q.setFromEuler(e)
+    lRaw.applyMatrix4(m.compose(p, q, s))
+    parts.push(lRaw)
+  }
+  const merged = mergeGeometries(parts, false)
+  for (const part of parts) part.dispose()
+  if (!merged) throw new Error('Failed to merge broadleaf trunk')
+  mergedTrunkCache.set('broadleaf', merged)
+  return merged
+}
+
+const pinePalette = [0x229954, 0x27ae60, 0x2ecc71, 0x52d679]
+const broadleafPalette = [0x27ae60, 0x2ecc71, 0x58d66b, 0x45c465]
+const sakuraPalette = [0xf7a8c4, 0xfbc4d8, 0xf48fb1, 0xffd7e5]
+const autumnPalette = [0xd35400, 0xe67e22, 0xc0392b, 0xf39c12]
 const cypressMaterials = [0x1c6b43, 0x238252, 0x2d9e64].map(
   (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0 }),
-)
-const broadleafMaterials = [0x27ae60, 0x2ecc71, 0x58d66b, 0x45c465].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.54, metalness: 0 }),
-)
-const sakuraMaterials = [0xf7a8c4, 0xfbc4d8, 0xf48fb1, 0xffd7e5].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0 }),
-)
-const autumnMaterials = [0xd35400, 0xe67e22, 0xc0392b, 0xf39c12].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0 }),
 )
 const bushMaterials = [0x27ae60, 0x34b86a, 0x4bd17a].map(
   (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0 }),
@@ -64,30 +142,42 @@ function addFruitDots(parent: THREE.Object3D, color: number): void {
   }
 }
 
-function buildBroadleaf(g: THREE.Group, materials: THREE.Material[], bark: THREE.Material, fruitColor?: number): void {
-  g.add(createFlaredTrunk(2.55, 0.22, 0.36, bark))
-  for (const [rx, rz, ox, oy, oz] of [
-    [0.45, 0.30, 0.28, 2.25, 0.14],
-    [-0.50, -0.25, -0.24, 2.35, -0.18],
-    [0.10, 0.52, -0.32, 2.30, 0.08],
-  ] as const) {
-    const limb = mesh(g, limbGeo, bark, [ox * 0.8, oy + 0.45, oz * 0.8])
-    limb.rotation.x = rx
-    limb.rotation.z = rz
-  }
-  addCanopyClusters(
-    g,
-    [
-      { pos: [0, 3.65, 0], scale: [1.45, 1.15, 1.35], matIndex: 0 },
-      { pos: [-0.95, 3.25, 0.45], scale: [0.95, 0.82, 0.92], matIndex: 1 },
-      { pos: [0.98, 3.30, -0.32], scale: [1.00, 0.85, 0.94], matIndex: 2 },
-      { pos: [0.32, 3.40, 0.95], scale: [0.88, 0.78, 0.86], matIndex: 3 },
-      { pos: [-0.38, 3.45, -0.92], scale: [0.92, 0.80, 0.88], matIndex: 1 },
-      { pos: [0.12, 4.45, 0.08], scale: [0.98, 0.82, 0.95], matIndex: 2 },
-    ],
-    materials,
-  )
+function buildBroadleaf(g: THREE.Group, paletteKey: string, palette: number[], bark: THREE.Material, fruitColor?: number): void {
+  mesh(g, getMergedBroadleafTrunk(bark), bark, [0, 0, 0])
+  mesh(g, getMergedBroadleafCanopy(paletteKey, palette), vertexColorFoliageMat, [0, 0, 0])
   if (fruitColor !== undefined) addFruitDots(g, fruitColor)
+}
+
+function getMergedPineCanopy(variantKey: number): THREE.BufferGeometry {
+  const bucket = ((variantKey % 4) + 4) % 4
+  const key = `pine:${bucket}`
+  const cached = mergedFoliageCache.get(key)
+  if (cached) return cached
+  const tiers: Array<[number, number, number, number, number, number]> = [
+    [2.25, 2.15, 1.95, 7, 0.14, 0],
+    [3.15, 1.78, 1.75, 6, 0.12, 1],
+    [3.98, 1.40, 1.62, 7, 0.10, 2],
+    [4.74, 1.02, 1.42, 6, 0.08, 2],
+    [5.38, 0.66, 1.25, 5, 0.05, 3],
+  ]
+  const spinOffset = (bucket * 0.73) % (Math.PI * 2)
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const e = new THREE.Euler()
+  const p = new THREE.Vector3()
+  const s = new THREE.Vector3(1, 1, 1)
+  const parts = tiers.map(([y, radius, height, lobes, droop, mIdx], i) => {
+    const raw = createScallopedCone(radius, height, 10, lobes, droop)
+    p.set(0, y, 0)
+    e.set(0, spinOffset + i * 0.68, 0)
+    q.setFromEuler(e)
+    return bakeColoredGeo(raw, pinePalette[mIdx]!, m.compose(p, q, s))
+  })
+  const merged = mergeGeometries(parts, false)
+  for (const part of parts) part.dispose()
+  if (!merged) throw new Error(`Failed to merge pine canopy: ${key}`)
+  mergedFoliageCache.set(key, merged)
+  return merged
 }
 
 export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): THREE.Group {
@@ -97,22 +187,22 @@ export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): TH
 
   switch (kind) {
     case 'oak':
-      buildBroadleaf(g, broadleafMaterials, bark)
+      buildBroadleaf(g, 'broadleaf', broadleafPalette, bark)
       return g
     case 'apple':
-      buildBroadleaf(g, broadleafMaterials, bark, 0xe74c3c)
+      buildBroadleaf(g, 'broadleaf', broadleafPalette, bark, 0xe74c3c)
       return g
     case 'orange':
-      buildBroadleaf(g, broadleafMaterials, bark, 0xf39c12)
+      buildBroadleaf(g, 'broadleaf', broadleafPalette, bark, 0xf39c12)
       return g
     case 'mango':
-      buildBroadleaf(g, broadleafMaterials, bark, 0xf1c40f)
+      buildBroadleaf(g, 'broadleaf', broadleafPalette, bark, 0xf1c40f)
       return g
     case 'sakura':
-      buildBroadleaf(g, sakuraMaterials, getBarkMaterial(0x6b4735))
+      buildBroadleaf(g, 'sakura', sakuraPalette, getBarkMaterial(0x6b4735))
       return g
     case 'autumn':
-      buildBroadleaf(g, autumnMaterials, getBarkMaterial(0x6d4b33))
+      buildBroadleaf(g, 'autumn', autumnPalette, getBarkMaterial(0x6d4b33))
       return g
     case 'palm':
       g.add(createPalmTree(5.2, variant * 0.4))
@@ -182,19 +272,8 @@ export function createTreeVariety(kind: TreeVariety, scale = 1, variant = 0): TH
     case 'pine':
     default: {
       g.add(createFlaredTrunk(2.35, 0.20, 0.34, bark))
-      const tiers: Array<[number, number, number, number, number, number]> = [
-        [2.25, 2.15, 1.95, 7, 0.14, 0],
-        [3.15, 1.78, 1.75, 6, 0.12, 1],
-        [3.98, 1.40, 1.62, 7, 0.10, 2],
-        [4.74, 1.02, 1.42, 6, 0.08, 2],
-        [5.38, 0.66, 1.25, 5, 0.05, 3],
-      ]
-      const spinOffset = (variant * 0.73) % (Math.PI * 2)
-      for (let i = 0; i < tiers.length; i++) {
-        const [y, radius, height, lobes, droop, mIdx] = tiers[i]!
-        const bough = mesh(g, createScallopedCone(radius, height, 14, lobes, droop), pineMaterials[mIdx]!, [0, y, 0])
-        bough.rotation.y = spinOffset + i * 0.68
-      }
+      const crown = mesh(g, getMergedPineCanopy(variant), vertexColorFoliageMat, [0, 0, 0])
+      crown.rotation.y = (variant * 0.73) % (Math.PI * 2)
       return g
     }
   }

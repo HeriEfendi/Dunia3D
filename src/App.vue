@@ -361,6 +361,7 @@ const loadingVisible = ref(true)
 const loadingPercent = ref(0)
 const loadingLabel = ref('Menyiapkan dunia')
 const loadingFailures = ref(0)
+const zoneLoadingName = ref<string | null>(null)
 const sidebarOpen = ref(false)
 const audioEnabled = ref(false)
 const playerPos = ref({ x: 0, z: 5, yaw: 0 })
@@ -625,6 +626,9 @@ function mountWorld(): void {
     if (project.value.locations.some((l) => l.id === zoneId)) {
       project.value.activeLocationId = zoneId
     }
+  })
+  world.setZoneLoadingCallback((zoneName) => {
+    zoneLoadingName.value = zoneName
   })
   world.setInteriorChangeCallback((state) => {
     const changed = Boolean(activeInterior.value) !== Boolean(state.active)
@@ -1559,6 +1563,13 @@ async function save(): Promise<void> {
           <span :style="{ width: `${loadingPercent}%` }"></span>
         </div>
         <div class="loading-meta"><span>Aset procedural</span><strong>{{ loadingPercent }}%</strong></div>
+      </div>
+    </div>
+    <div v-if="zoneLoadingName && !loadingVisible && !showHome && !showHouseBuilder" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-card">
+        <span class="loading-kicker">DUNIA3D · PINDAH ZONA</span>
+        <strong class="loading-title">Memuat {{ zoneLoadingName }}</strong>
+        <span class="loading-detail">Menyiapkan aset zona agar tetap ringan…</span>
       </div>
     </div>
     <Transition name="home-fade">

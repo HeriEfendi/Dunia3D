@@ -37,6 +37,12 @@ interface QualityProfile {
   npcThrottleDistSq: number
   animalThrottleDistSq: number
   animalSeparationPasses: number
+  maxNightLights: number
+  cameraFar: number
+  fogRange: [number, number]
+  anisotropy: number
+  disableBumpMaps: boolean
+  hideDistantLandmarks: boolean
 }
 
 const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
@@ -46,9 +52,15 @@ const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
     shadowMapSize: 512,
     visibleClouds: 4,
     particleScale: 0.45,
-    npcThrottleDistSq: 324,     // 18 m
-    animalThrottleDistSq: 324,  // 18 m
+    npcThrottleDistSq: 256,     // 16 m
+    animalThrottleDistSq: 196,  // 14 m
     animalSeparationPasses: 1,
+    maxNightLights: 2,
+    cameraFar: 135,
+    fogRange: [42, 120],
+    anisotropy: 1,
+    disableBumpMaps: true,
+    hideDistantLandmarks: true,
   },
   medium: {
     pixelRatioCap: 1.5,
@@ -59,6 +71,12 @@ const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
     npcThrottleDistSq: 784,     // 28 m
     animalThrottleDistSq: 625,  // 25 m
     animalSeparationPasses: 2,
+    maxNightLights: 4,
+    cameraFar: 240,
+    fogRange: [75, 220],
+    anisotropy: 2,
+    disableBumpMaps: false,
+    hideDistantLandmarks: false,
   },
   high: {
     pixelRatioCap: 2.0,
@@ -69,6 +87,12 @@ const QUALITY_PROFILES: Record<GraphicsQuality, QualityProfile> = {
     npcThrottleDistSq: 1764,    // 42 m
     animalThrottleDistSq: 1444, // 38 m
     animalSeparationPasses: 3,
+    maxNightLights: 5,
+    cameraFar: 380,
+    fogRange: [95, 310],
+    anisotropy: 4,
+    disableBumpMaps: false,
+    hideDistantLandmarks: false,
   },
 }
 
@@ -184,6 +208,7 @@ export class WorldRuntime {
   private readonly cameraRight = new THREE.Vector3()
   private readonly oldPlayerPosition = new THREE.Vector3()
   private readonly targetGoal = new THREE.Vector3()
+  private readonly tmpVec = new THREE.Vector3()
   private frameCounter = 0
   private fpsFrames = 0
   private fpsLastTime = performance.now()
@@ -192,6 +217,7 @@ export class WorldRuntime {
   private paused = false
   private onChunkStats?: (stats: ChunkStreamStats) => void
   private onZoneChange?: (zoneId: WorldZoneId) => void
+  private onZoneLoading?: (zoneName: string | null) => void
   private onInteriorChange?: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void
   private onInteractTargetChange?: (target: NearbyInteractionTarget | null) => void
   private readonly hunting: HuntingSystem
@@ -354,6 +380,7 @@ export class WorldRuntime {
     this.renderer.domElement.addEventListener('pointerup', this.onPointerUp)
     this.scene.add(this.player)
     this.vehicleHeadlight.position.set(0, 1.35, 2.2)
+    this.vehicleHeadlight.visible = false
     this.player.add(this.vehicleHeadlight)
     this.atmosphere = new AtmosphereSystem(this.scene)
     this.pettingFx = new PettingFx(this.scene)
@@ -372,6 +399,20 @@ export class WorldRuntime {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, profile.pixelRatioCap))
     this.renderer.shadowMap.enabled = profile.shadows
     this.renderer.shadowMap.autoUpdate = quality === 'high'
+    this.camera.far = profile.cameraFar
+    this.camera.updateProjectionMatrix()
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = profile.fogRange[0]
+      this.scene.fog.far = profile.fogRange[1]
+    }
+    if (this.savedOutdoorFog) {
+      this.savedOutdoorFog.near = profile.fogRange[0]
+      this.savedOutdoorFog.far = profile.fogRange[1]
+    }
+    for (const landmarkName of ['DistantTown', 'DistantForest']) {
+      const obj = this.scene.getObjectByName(landmarkName)
+      if (obj) obj.visible = !profile.hideDistantLandmarks && !this.activeInterior
+    }
     const dayNightState = this.scene.userData.dayNight as DayNightState | undefined
     if (dayNightState?.sun) {
       dayNightState.sun.castShadow = profile.shadows
@@ -384,7 +425,9 @@ export class WorldRuntime {
         }
       }
     }
-    this.renderer.shadowMap.needsUpdate = true
+    if (profile.shadows) {
+      this.renderer.shadowMap.needsUpdate = true
+    }
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined
     if (clouds) {
       for (let i = 0; i < clouds.length; i++) {
@@ -392,7 +435,45 @@ export class WorldRuntime {
       }
     }
     this.atmosphere.setQualityScale(profile.particleScale)
+    this.applyQualityToSubtree(this.scene)
+    this.updateNearestOutdoorLights(Boolean(this.scene.userData.isNight))
     this.resize()
+  }
+
+  private applyQualityToSubtree(root: THREE.Object3D): void {
+    const profile = QUALITY_PROFILES[this.graphicsQuality]
+    const maxAniso = Math.min(profile.anisotropy, this.renderer.capabilities.getMaxAnisotropy())
+    const seenMats = new Set<THREE.Material>()
+    const seenTex = new Set<THREE.Texture>()
+    root.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+      for (const m of mats) {
+        if (seenMats.has(m)) continue
+        seenMats.add(m)
+        if (m instanceof THREE.MeshStandardMaterial) {
+          if (profile.disableBumpMaps) {
+            if (m.bumpMap) {
+              m.userData.__origBumpMap = m.bumpMap
+              m.bumpMap = null
+              m.needsUpdate = true
+            }
+          } else if (m.userData.__origBumpMap && !m.bumpMap) {
+            m.bumpMap = m.userData.__origBumpMap as THREE.Texture
+            m.needsUpdate = true
+          }
+          for (const tex of [m.map, m.bumpMap]) {
+            if (tex && !seenTex.has(tex)) {
+              seenTex.add(tex)
+              if (tex.anisotropy !== maxAniso) {
+                tex.anisotropy = maxAniso
+                tex.needsUpdate = true
+              }
+            }
+          }
+        }
+      }
+    })
   }
 
   getGraphicsQuality(): GraphicsQuality {
@@ -443,21 +524,30 @@ export class WorldRuntime {
       this.companionObject.position.set(location.position[0] + 1.0, 0, location.position[2] + 4.2)
     }
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
-    if (zoneManager) {
-      if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city', 'forest'].includes(location.id)) {
-        zoneManager.setActiveZone(location.id as WorldZoneId)
-      } else if (location.id === 'pond' || location.id === 'windmill') {
-        zoneManager.setActiveZone('farmstead')
+    const applyCameraAndStream = () => {
+      const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
+      if (streamer?.update(this.player.position.x, this.player.position.z)) {
+        this.onChunkStats?.(streamer.getStats())
       }
+      this.target.set(location.position[0], 1.2, location.position[2])
+      this.camera.position.set(location.position[0] + 14, 12, location.position[2] + 18)
+      this.controls.target.copy(this.target)
+      this.controls.update()
     }
-    const streamer = this.scene.userData.chunkStreamer as ChunkStreamer | undefined
-    if (streamer?.update(this.player.position.x, this.player.position.z)) {
-      this.onChunkStats?.(streamer.getStats())
+    if (zoneManager) {
+      let targetZone: WorldZoneId | null = null
+      if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city', 'forest'].includes(location.id)) {
+        targetZone = location.id as WorldZoneId
+      } else if (location.id === 'pond' || location.id === 'windmill') {
+        targetZone = 'farmstead'
+      }
+      if (targetZone && !zoneManager.isZoneLoaded(targetZone)) {
+        zoneManager.requestActiveZone(targetZone, applyCameraAndStream)
+        return
+      }
+      if (targetZone) zoneManager.setActiveZone(targetZone)
     }
-    this.target.set(location.position[0], 1.2, location.position[2])
-    this.camera.position.set(location.position[0] + 14, 12, location.position[2] + 18)
-    this.controls.target.copy(this.target)
-    this.controls.update()
+    applyCameraAndStream()
   }
 
   setZoneChangeCallback(cb: (zoneId: WorldZoneId) => void): void {
@@ -465,8 +555,16 @@ export class WorldRuntime {
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     if (zoneManager) {
       zoneManager.setOnChange((zoneId) => this.onZoneChange?.(zoneId))
+      zoneManager.setOnLoading((name) => this.onZoneLoading?.(name))
+      zoneManager.setOnDetailAttached((detail) => this.applyQualityToSubtree(detail))
       cb(zoneManager.getActiveZoneId())
     }
+  }
+
+  setZoneLoadingCallback(cb: (zoneName: string | null) => void): void {
+    this.onZoneLoading = cb
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    zoneManager?.setOnLoading((name) => this.onZoneLoading?.(name))
   }
 
   setInteriorChangeCallback(cb: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void): void {
@@ -885,6 +983,7 @@ export class WorldRuntime {
     this.scene.background = new THREE.Color('#232d3b')
     this.scene.fog = null
     this.scene.add(built.group)
+    this.applyQualityToSubtree(built.group)
     this.activeInterior = built
     this.nearbyDoor = null
     this.player.position.set(built.spawnPos[0], 0, built.spawnPos[1])
@@ -915,6 +1014,15 @@ export class WorldRuntime {
     this.hiddenForInterior = []
     if (this.savedOutdoorBg) this.scene.background = this.savedOutdoorBg
     this.scene.fog = this.savedOutdoorFog
+    const profile = QUALITY_PROFILES[this.graphicsQuality]
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = profile.fogRange[0]
+      this.scene.fog.far = profile.fogRange[1]
+    }
+    for (const landmarkName of ['DistantTown', 'DistantForest']) {
+      const obj = this.scene.getObjectByName(landmarkName)
+      if (obj) obj.visible = !profile.hideDistantLandmarks
+    }
     this.activeInterior = null
     this.player.position.set(def.exitPos[0], 0, def.exitPos[1])
     this.oldPlayerPosition.copy(this.player.position)
@@ -1022,10 +1130,13 @@ export class WorldRuntime {
     const lights = this.scene.userData.outdoorLights as THREE.PointLight[] | undefined
     if (!lights?.length) return
     if (!isNight) {
-      for (const l of lights) l.intensity = 0
+      for (const l of lights) {
+        l.intensity = 0
+        l.visible = false
+      }
       return
     }
-    const maxActive = 5
+    const maxActive = QUALITY_PROFILES[this.graphicsQuality].maxNightLights
     const px = this.player.position.x
     const pz = this.player.position.z
     const ranked = lights.map((light) => ({
@@ -1035,8 +1146,10 @@ export class WorldRuntime {
     ranked.sort((a, b) => a.distSq - b.distSq)
     for (let i = 0; i < ranked.length; i++) {
       const entry = ranked[i]!
+      const active = i < maxActive
+      entry.light.visible = active
       entry.light.intensity =
-        i < maxActive ? ((entry.light.userData.nightIntensity as number | undefined) ?? 5.8) : 0
+        active ? ((entry.light.userData.nightIntensity as number | undefined) ?? 5.8) : 0
     }
   }
 
@@ -1636,11 +1749,10 @@ export class WorldRuntime {
       this.movePath = []
     } else if (this.pendingMount && !this.mountedAnimal && !this.mountTransition) {
       const pm = this.pendingMount
-      const wp = new THREE.Vector3()
-      pm.object.getWorldPosition(wp)
+      pm.object.getWorldPosition(this.tmpVec)
       const yaw = pm.object.rotation.y
-      const spotX = wp.x - Math.cos(yaw) * pm.sideDist
-      const spotZ = wp.z + Math.sin(yaw) * pm.sideDist
+      const spotX = this.tmpVec.x - Math.cos(yaw) * pm.sideDist
+      const spotZ = this.tmpVec.z + Math.sin(yaw) * pm.sideDist
       const dx = spotX - this.player.position.x
       const dz = spotZ - this.player.position.z
       const dist = Math.hypot(dx, dz)
@@ -1929,9 +2041,9 @@ export class WorldRuntime {
       if (this.cameraPreset === 'first_person' || this.cameraPreset === 'follow' || this.cameraPreset === 'selfie') {
         this.applyCameraPreset(Math.min(1, dt * (moving ? 9 : 5)))
       } else if (moving) {
-        const deltaPos = this.player.position.clone().sub(this.oldPlayerPosition)
-        this.controls.target.add(deltaPos)
-        this.camera.position.add(deltaPos)
+        this.tmpVec.copy(this.player.position).sub(this.oldPlayerPosition)
+        this.controls.target.add(this.tmpVec)
+        this.camera.position.add(this.tmpVec)
         this.oldPlayerPosition.copy(this.player.position)
       }
       this.controls.update()
@@ -2091,9 +2203,8 @@ export class WorldRuntime {
         if (b.kind !== 'animal') continue
         const sp = this.getMountSpecies(b.object)
         if (!sp) continue
-        const wp = new THREE.Vector3()
-        b.object.getWorldPosition(wp)
-        const d = Math.hypot(this.player.position.x - wp.x, this.player.position.z - wp.z)
+        b.object.getWorldPosition(this.tmpVec)
+        const d = Math.hypot(this.player.position.x - this.tmpVec.x, this.player.position.z - this.tmpVec.z)
         if (d <= 3.6 && d < bestDist) {
           bestDist = d
           bestMount = { object: b.object, species: sp, label: MOUNT_CONFIG[sp].label, isVehicle: false }
@@ -2177,7 +2288,9 @@ export class WorldRuntime {
     if (this.selectionRing.visible) this.syncSelectionRing()
     const blades = this.scene.userData.windmillBlades as THREE.Group | undefined
     if (inFarmstead && blades) blades.rotation.z += dt * 0.9
-    this.vehicleHeadlight.intensity = isNightNow && this.mountedAnimal?.isVehicle ? 2.6 : 0
+    const headlightOn = isNightNow && Boolean(this.mountedAnimal?.isVehicle)
+    this.vehicleHeadlight.visible = headlightOn
+    this.vehicleHeadlight.intensity = headlightOn ? 2.6 : 0
     this.atmosphere.update(dt, elapsed, this.player.position, moving, isNightNow, Boolean(this.activeInterior))
     // Blend thick dark clouds and dimmed sun during daytime overcast/rain
     const clouds = this.scene.userData.clouds as THREE.Group[] | undefined

@@ -68,25 +68,37 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
 
   // Outbound packed-dirt branches lead toward the future town (east) and forest (north-west).
   const branchMaterial = new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.74 })
+  const branchGeos: THREE.BufferGeometry[] = []
+  const branchPos = new THREE.Vector3()
+  const branchQuat = new THREE.Quaternion()
+  const branchEuler = new THREE.Euler()
+  const branchScale = new THREE.Vector3(1, 1, 1)
+  const branchMat4 = new THREE.Matrix4()
   const addRoadBranch = (points: THREE.Vector2[], width = 5) => {
     const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(point.x, 0, point.y)))
     const samples = curve.getPoints(Math.max(24, points.length * 16))
     for (let i = 0; i < samples.length - 1; i++) {
       const a = samples[i]!, b = samples[i + 1]!
       const dx = b.x - a.x, dz = b.z - a.z
-      const segment = mesh(scene, new THREE.PlaneGeometry(Math.hypot(dx, dz) + 0.08, width), branchMaterial,
-        [(a.x + b.x) * 0.5, 0.028, (a.z + b.z) * 0.5])
-      segment.rotation.set(-Math.PI / 2, 0, -Math.atan2(dz, dx))
-      segment.receiveShadow = true
+      const g = new THREE.PlaneGeometry(Math.hypot(dx, dz) + 0.08, width)
+      branchPos.set((a.x + b.x) * 0.5, 0.028, (a.z + b.z) * 0.5)
+      branchEuler.set(-Math.PI / 2, 0, -Math.atan2(dz, dx))
+      branchQuat.setFromEuler(branchEuler)
+      g.applyMatrix4(branchMat4.compose(branchPos, branchQuat, branchScale))
+      branchGeos.push(g)
     }
   }
   // Head west out of the paddock opening, then route south of its fence before turning east.
   addRoadBranch([new THREE.Vector2(-3, 2), new THREE.Vector2(-8, -2), new THREE.Vector2(-8, -14), new THREE.Vector2(25, -15), new THREE.Vector2(62, -15), new THREE.Vector2(108, -15)])
   // Forest branch passes west of the barn/silo and terminates in a dense tree line.
   addRoadBranch([new THREE.Vector2(-3, 2), new THREE.Vector2(-22, 1), new THREE.Vector2(-34, -12), new THREE.Vector2(-55, -30), new THREE.Vector2(-88, -56), new THREE.Vector2(-112, -82)])
+  addMergedMesh(scene, branchGeos, branchMaterial, false, true)
 
   // Distant forest destination: 28 trees rendered via InstancedMesh (~6 draw calls instead of ~168).
   // Buildings added below form the town destination at the end of the east branch.
+  const distantTownGroup = new THREE.Group()
+  distantTownGroup.name = 'DistantTown'
+  scene.add(distantTownGroup)
   const townMaterials = [0x3498db, 0xf1c40f, 0x2ecc71, 0xe67e22, 0xecf0f1].map(
     (color) => new THREE.MeshLambertMaterial({ color }),
   )
@@ -109,9 +121,17 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
       wg.applyMatrix4(tmpMat4.makeTranslation(x + side * width * 0.23, floor * 2.7, z + depth / 2 + 0.025))
       townWindowGeos.push(wg)
     }
-    scene.add(building)
+    distantTownGroup.add(building)
   }
-  addMergedMesh(scene, townWindowGeos, windowMat, false, false)
+  const townWindows = addMergedMesh(scene, townWindowGeos, windowMat, false, false)
+  if (townWindows) {
+    scene.remove(townWindows)
+    distantTownGroup.add(townWindows)
+  }
+
+  const distantForestGroup = new THREE.Group()
+  distantForestGroup.name = 'DistantForest'
+  scene.add(distantForestGroup)
 
   const forestCount = 4 * 7
   const forestBarkMat = new THREE.MeshLambertMaterial({ color: 0x8c5a34 })
@@ -164,11 +184,11 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   }
   forestTrunkIM.instanceMatrix.needsUpdate = true
   forestTrunkIM.computeBoundingSphere()
-  scene.add(forestTrunkIM)
+  distantForestGroup.add(forestTrunkIM)
   for (const im of forestTierIMs) {
     im.instanceMatrix.needsUpdate = true
     im.computeBoundingSphere()
-    scene.add(im)
+    distantForestGroup.add(im)
   }
 
   // Pond with deep center ring, varied natural boulders, lily pads, and bank reeds.
@@ -404,6 +424,7 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
     const pt = new THREE.PointLight(0xffcb78, 0, spot.distance, 0.9)
     pt.position.set(spot.x, 2.75, spot.z)
     pt.userData.nightIntensity = spot.intensity
+    pt.visible = false
     scene.add(pt)
     outdoorLights.push(pt)
   }

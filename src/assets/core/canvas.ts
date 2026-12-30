@@ -9,7 +9,7 @@ export function makeCanvasTexture(
   canvas: HTMLCanvasElement,
   repeatX = 1,
   repeatY = 1,
-  anisotropy = 8,
+  anisotropy = 2,
 ): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping
@@ -23,7 +23,7 @@ export function makeLinearCanvasTexture(
   canvas: HTMLCanvasElement,
   repeatX = 1,
   repeatY = 1,
-  anisotropy = 8,
+  anisotropy = 2,
 ): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas)
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping

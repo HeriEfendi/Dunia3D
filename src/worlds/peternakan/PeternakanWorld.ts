@@ -186,6 +186,7 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   scene.add(skyDome)
   const lamp = new THREE.PointLight(0xffb35c, 0, 28)
   lamp.position.set(-5, 4, -9)
+  lamp.visible = false
   scene.add(lamp)
   addPeternakanEnvironment(scene)
   addWorldNetworkRoads(scene)

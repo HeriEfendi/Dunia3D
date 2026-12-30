@@ -38,6 +38,7 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
       state.fill.color.set(0x7aa6e0)
     }
     state.lamp.intensity = 5.5
+    state.lamp.visible = true
     renderer.toneMappingExposure = 0.98
 
     scene.background = nightHorizon.clone()
@@ -49,7 +50,10 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     }
     state.cloudMaterial.color.set(0x3a527a)
     const outdoorLights = scene.userData.outdoorLights as THREE.PointLight[] | undefined
-    outdoorLights?.forEach((l) => { l.intensity = (l.userData.nightIntensity as number | undefined) ?? 1.8 })
+    outdoorLights?.forEach((l) => {
+      l.intensity = (l.userData.nightIntensity as number | undefined) ?? 1.8
+      l.visible = true
+    })
     return
   }
 
@@ -63,6 +67,7 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
     state.fill.color.set(0xe2f0ff)
   }
   state.lamp.intensity = 0
+  state.lamp.visible = false
   renderer.toneMappingExposure = 0.96
 
   scene.background = dayHorizon.clone()
@@ -74,7 +79,10 @@ export function updateDayNight(scene: THREE.Scene, renderer: THREE.WebGLRenderer
   }
   state.cloudMaterial.color.set(0xf5f9fc)
   const outdoorLights = scene.userData.outdoorLights as THREE.PointLight[] | undefined
-  outdoorLights?.forEach((l) => { l.intensity = 0 })
+  outdoorLights?.forEach((l) => {
+    l.intensity = 0
+    l.visible = false
+  })
 }
 
 /**

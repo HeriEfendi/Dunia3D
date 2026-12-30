@@ -6,12 +6,14 @@ import { seededNoise } from '../../core/noise'
 const geoCache = new Map<string, THREE.BufferGeometry>()
 const matCache = new Map<string, THREE.MeshStandardMaterial>()
 const spotTexCache = new Map<string, THREE.CanvasTexture>()
+const isCoarsePointer = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
 
 export function roundedBox(w: number, h: number, d: number, segments: number, radius: number): THREE.BufferGeometry {
-  const key = `arb:${w}:${h}:${d}:${segments}:${radius}`
+  const effectiveSegments = isCoarsePointer ? Math.min(segments, 1) : segments
+  const key = `arb:${w}:${h}:${d}:${effectiveSegments}:${radius}`
   let geo = geoCache.get(key)
   if (!geo) {
-    geo = new RoundedBoxGeometry(w, h, d, segments, radius)
+    geo = new RoundedBoxGeometry(w, h, d, effectiveSegments, radius)
     geoCache.set(key, geo)
   }
   return geo
