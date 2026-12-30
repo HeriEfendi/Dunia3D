@@ -28,3 +28,9 @@ export {
   createCartoonGoose,
   createCartoonRooster,
 } from './avian'
+export {
+  createCartoonBear,
+  createCartoonBoar,
+  createCartoonDeer,
+  createCartoonWolf,
+} from './wild'

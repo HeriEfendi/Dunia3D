@@ -19,6 +19,7 @@ import { makeFabricMaterial } from '../../assets/humanoid'
 import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
 import { createZoneSilhouette } from './silhouette'
 import { createCityZone } from './city'
+import { createForestZone } from './forest'
 import type { WorldZoneDef, ZoneRuntimeEntry } from './types'
 
 type ZonePose = 'idle' | 'greet' | 'explain' | 'working' | 'laugh'
@@ -1480,6 +1481,7 @@ export function createSatelliteZoneEntry(def: WorldZoneDef): ZoneRuntimeEntry | 
     case 'market': return createMarketZone(def)
     case 'irrigation': return createIrrigationZone(def)
     case 'city': return createCityZone(def)
+    case 'forest': return createForestZone(def)
     default: return null
   }
 }

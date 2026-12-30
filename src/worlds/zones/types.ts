@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
+import type { ForestWildlifeSystem } from './wildlife'
 
 export type WorldZoneId =
   | 'farmstead'
@@ -9,6 +10,7 @@ export type WorldZoneId =
   | 'market'
   | 'irrigation'
   | 'city'
+  | 'forest'
 
 export interface WorldZoneDef {
   id: WorldZoneId
@@ -28,6 +30,7 @@ export interface ZoneRuntimeEntry {
   silhouette: THREE.Object3D
   obstacles?: WorldObstacles
   actors?: ActorBody[]
-  update?: (delta: number) => void
+  wildlife?: ForestWildlifeSystem
+  update?: (delta: number, playerX?: number, playerZ?: number) => void
   onActiveChange?: (active: boolean) => void
 }

@@ -50,6 +50,10 @@ export class ZoneManager {
     return this.entries.get(this.activeId)?.actors ?? []
   }
 
+  getActiveWildlife() {
+    return this.entries.get(this.activeId)?.wildlife ?? null
+  }
+
   getAllSatelliteObstacles() {
     const boxes: Array<[number, number, number, number]> = []
     const circles: Array<[number, number, number]> = []
@@ -79,7 +83,7 @@ export class ZoneManager {
   /** Called each frame: animates only the active zone and auto-switches when walking into another zone. */
   update(delta: number, playerX: number, playerZ: number): void {
     const active = this.entries.get(this.activeId)
-    active?.update?.(delta)
+    active?.update?.(delta, playerX, playerZ)
 
     this.checkTimer += delta
     if (this.checkTimer < 0.25) return

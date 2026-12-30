@@ -8,6 +8,14 @@ import { resolveActorInteractions, resolveWorldCollision, type ActorBody, type W
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
+import { WORLD_ZONE_MAP } from '../worlds/zones/layout'
+import {
+  createHuntingWeaponModel,
+  HuntingSystem,
+  type HuntingEvent,
+  type HuntingState,
+  type HuntingWeaponId,
+} from '../worlds/zones/hunting'
 import { buildInteriorRoom, findNearestDoor, getInteriorDef, type BuildingInteriorDef, type BuiltInterior, type InteriorInteractable } from '../worlds/interiors'
 import { getAnimalPetReaction, getNpcDialogueProfile, type AnimalPetReaction, type NpcDialogueChoice, type NpcDialogueProfile } from '../worlds/interactions'
 import { createCartoonCat, createCartoonDog, createCartoonRabbit } from '../assets/animals/cartoon'
@@ -186,6 +194,10 @@ export class WorldRuntime {
   private onZoneChange?: (zoneId: WorldZoneId) => void
   private onInteriorChange?: (state: { active: BuildingInteriorDef | null; nearby: BuildingInteriorDef | null }) => void
   private onInteractTargetChange?: (target: NearbyInteractionTarget | null) => void
+  private readonly hunting: HuntingSystem
+  private heldWeaponMesh: THREE.Group | null = null
+  private heldWeaponId: HuntingWeaponId | null = null
+  private heldWeaponParent: THREE.Object3D | null = null
   private nearbyTarget: NearbyInteractionTarget | null = null
   private nearbyTargetObject: THREE.Object3D | null = null
   private activeDialogueNpc: THREE.Object3D | null = null
@@ -283,7 +295,16 @@ export class WorldRuntime {
   private onMountStateChange?: (state: MountState) => void
   private readonly onPointerDown = (event: PointerEvent) => { this.pointerDown = [event.clientX, event.clientY, performance.now()] }
   private readonly onPointerUp = (event: PointerEvent) => this.setMoveTarget(event)
-  private readonly onKeyDown = (event: KeyboardEvent) => this.keys.add(event.key.toLowerCase())
+  private readonly onKeyDown = (event: KeyboardEvent) => {
+    const k = event.key.toLowerCase()
+    this.keys.add(k)
+    if (this.mode === 'explore' && this.getActiveZoneId() === 'forest') {
+      if (k === 'f' || k === 'j') this.fireHuntingWeapon()
+      else if (k === '1') this.selectHuntingWeapon('slingshot')
+      else if (k === '2') this.selectHuntingWeapon('bow')
+      else if (k === '3') this.selectHuntingWeapon('pistol')
+    }
+  }
   private readonly onKeyUp = (event: KeyboardEvent) => this.keys.delete(event.key.toLowerCase())
   private readonly onResize = () => this.resize()
 
@@ -294,6 +315,7 @@ export class WorldRuntime {
     project?: WorldProject,
   ) {
     this.scene.background = new THREE.Color('#b8d7d2')
+    this.hunting = new HuntingSystem(this.scene)
     this.scene.fog = new THREE.Fog('#b8d7d2', 90, 360)
     this.camera.position.set(14, 12, 18)
     const isHighDprOrTouch =
@@ -422,7 +444,7 @@ export class WorldRuntime {
     }
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     if (zoneManager) {
-      if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city'].includes(location.id)) {
+      if (['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city', 'forest'].includes(location.id)) {
         zoneManager.setActiveZone(location.id as WorldZoneId)
       } else if (location.id === 'pond' || location.id === 'windmill') {
         zoneManager.setActiveZone('farmstead')
@@ -453,6 +475,61 @@ export class WorldRuntime {
 
   setInteractionTargetCallback(cb: (target: NearbyInteractionTarget | null) => void): void {
     this.onInteractTargetChange = cb
+  }
+
+  setHuntingChangeCallback(cb: (state: HuntingState) => void): void {
+    this.hunting.setOnChange(cb)
+  }
+
+  setHuntingEventCallback(cb: (event: HuntingEvent) => void): void {
+    this.hunting.setOnEvent(cb)
+  }
+
+  getHuntingState(): HuntingState {
+    return this.hunting.getState()
+  }
+
+  selectHuntingWeapon(id: HuntingWeaponId): boolean {
+    const ok = this.hunting.selectWeapon(id)
+    if (ok) this.syncHeldHuntingWeapon(true)
+    return ok
+  }
+
+  private syncHeldHuntingWeapon(force = false): void {
+    const inForest = this.getActiveZoneId() === 'forest' && !this.activeInterior && !this.mountedAnimal
+    const farmer = this.getPlayerModel()
+    if (!inForest || !farmer) {
+      if (this.heldWeaponMesh) this.heldWeaponMesh.visible = false
+      return
+    }
+    const rig = farmer.userData.animation as {
+      arms?: Array<{ pivot: THREE.Group; side?: number }>
+    } | undefined
+    const rightArm = rig?.arms?.find((a) => a.side === 1)?.pivot ?? rig?.arms?.[0]?.pivot
+    if (!rightArm) return
+    const weaponId = this.hunting.getState().equippedWeapon
+    if (!force && this.heldWeaponMesh && this.heldWeaponId === weaponId && this.heldWeaponParent === rightArm) {
+      this.heldWeaponMesh.visible = true
+      return
+    }
+    if (this.heldWeaponMesh && this.heldWeaponParent) {
+      this.heldWeaponParent.remove(this.heldWeaponMesh)
+    }
+    const model = createHuntingWeaponModel(weaponId)
+    model.position.set(0, -0.44, 0.08)
+    rightArm.add(model)
+    this.heldWeaponMesh = model
+    this.heldWeaponId = weaponId
+    this.heldWeaponParent = rightArm
+  }
+
+  fireHuntingWeapon(): boolean {
+    const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
+    const activeId = zoneManager?.getActiveZoneId() ?? 'farmstead'
+    if (activeId !== 'forest') return false
+    const origin = this.player.position.clone()
+    origin.y += 1.05
+    return this.hunting.fire(origin, this.player.rotation.y, zoneManager?.getActiveWildlife() ?? null, WORLD_ZONE_MAP.forest.center)
   }
 
   private getPlayerModel(): THREE.Group | undefined {
@@ -1481,6 +1558,7 @@ export class WorldRuntime {
     window.removeEventListener('keyup', this.onKeyUp)
     window.removeEventListener('resize', this.onResize)
     this.controls.dispose()
+    this.hunting.dispose()
     this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown)
     this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp)
 
@@ -1867,6 +1945,24 @@ export class WorldRuntime {
     this.updateCompanionPet(dt)
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     zoneManager?.update(dt, this.player.position.x, this.player.position.z)
+    const activeWildlife = zoneManager?.getActiveWildlife() ?? null
+    this.hunting.update(dt, activeWildlife, WORLD_ZONE_MAP.forest.center)
+    this.syncHeldHuntingWeapon()
+    if (zoneManager?.getActiveZoneId() === 'forest' && !this.activeInterior && this.mode === 'explore') {
+      const defeated = this.hunting.checkPredatorAttacks(
+        dt,
+        this.player.position,
+        activeWildlife,
+        WORLD_ZONE_MAP.forest.center,
+      )
+      if (defeated) {
+        const [cx, cz] = WORLD_ZONE_MAP.forest.center
+        const [ox, oz] = WORLD_ZONE_MAP.forest.spawnOffset
+        this.player.position.set(cx + ox, 0, cz + oz)
+        this.oldPlayerPosition.copy(this.player.position)
+        this.movePath = []
+      }
+    }
     const inFarmstead = !zoneManager || zoneManager.getActiveZoneId() === 'farmstead'
     // Detect nearby enterable building doorway
     const nextDoor = this.mode === 'explore'

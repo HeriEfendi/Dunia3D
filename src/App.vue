@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { WorldRuntime, type CameraPreset, type CompanionPetKind, type GraphicsQuality, type MountTarget, type NearbyFurnitureTarget, type NearbyInteractionTarget, type PlayerPosture, type RenderStats, type RuntimeMode, type WorldAssetProgress } from './engine/WorldRuntime'
 import type { ChunkStreamStats } from './engine/systems/ChunkSystem'
 import type { WorldZoneId } from './worlds/zones'
+import type { HuntingState, HuntingWeaponId } from './worlds/zones/hunting'
+import HuntingHud from './components/HuntingHud.vue'
 import type { BuildingInteriorDef } from './worlds/interiors'
 import type { NpcDialogueChoice } from './worlds/interactions'
 import { buildPeternakanWorld } from './worlds/peternakan/PeternakanWorld'
@@ -182,7 +184,26 @@ function redoBuild(): void {
 }
 const chunkStats = ref<ChunkStreamStats | null>(null)
 const activeZoneId = ref<WorldZoneId>('farmstead')
-const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city'])
+const ZONE_IDS = new Set(['farmstead', 'terraces', 'orchard', 'mill', 'market', 'irrigation', 'city', 'forest'])
+const huntingState = ref<HuntingState>({
+  level: 1,
+  xp: 0,
+  coins: 0,
+  kills: 0,
+  equippedWeapon: 'slingshot',
+  xpToNext: 50,
+  cooldownRemaining: 0,
+  lastMessage: '',
+  hp: 100,
+  maxHp: 100,
+  hurtFlash: 0,
+})
+function selectHuntingWeapon(id: HuntingWeaponId): void {
+  world?.selectHuntingWeapon(id)
+}
+function fireHuntingWeapon(): void {
+  world?.fireHuntingWeapon()
+}
 const worldTime = ref(15)
 const weather = ref<WeatherKind>('auto')
 const weatherPhase = ref<WeatherPhase>('clear')
@@ -620,6 +641,16 @@ function mountWorld(): void {
     if (!target && dialogue.value) {
       closeDialogue()
     }
+  })
+  world.setHuntingChangeCallback((state) => {
+    huntingState.value = state
+  })
+  world.setHuntingEventCallback((ev) => {
+    if (ev.type === 'shot') audio.playHuntShot(ev.weapon)
+    else if (ev.type === 'hit') audio.playHuntHit(ev.killed)
+    else if (ev.type === 'level_up') audio.playHuntLevelUp()
+    else if (ev.type === 'weapon') audio.playHuntWeaponSwitch()
+    else if (ev.type === 'hurt') audio.playPlayerHurt()
   })
   world.setCameraPresetChangeCallback((preset) => {
     cameraPreset.value = preset
@@ -1552,6 +1583,12 @@ async function save(): Promise<void> {
     <Transition name="home-fade">
       <HouseBuilderView v-if="showHouseBuilder" @exit="exitHouseBuilder" />
     </Transition>
+    <HuntingHud
+      v-if="activeZoneId === 'forest' && !showHome && !showHouseBuilder && !activeInterior && mode === 'explore'"
+      :state="huntingState"
+      @select-weapon="selectHuntingWeapon"
+      @fire="fireHuntingWeapon"
+    />
     <CharacterEditorModal
       :open="showCharacterEditor"
       :initial-id="activeCharacter"

@@ -71,6 +71,15 @@ export const WORLD_ZONES: WorldZoneDef[] = [
     accentColor: '#9b59b6',
     silhouetteColor: 0x6c7a96,
   },
+  {
+    id: 'forest',
+    name: 'Hutan Berburu',
+    description: 'Hutan pinus & pos penjaga untuk berburu satwa liar dari kelinci hingga binatang buas.',
+    center: [-168, 0],
+    spawnOffset: [16, 0],
+    accentColor: '#2d6a4f',
+    silhouetteColor: 0x4d7a5b,
+  },
 ]
 
 export const WORLD_ZONE_MAP: Record<WorldZoneId, WorldZoneDef> = Object.fromEntries(
@@ -91,6 +100,9 @@ export const WORLD_ROAD_SEGMENTS: Array<Array<[number, number]>> = [
   [[14, 12], [38, 32], [60, 50]],
   // Orchard <-> City (main eastern highway)
   [[88, 0], [116, 0], [140, 0]],
+  // Terraces & Irrigation <-> Hunting Forest (western trails)
+  [[-84, -46], [-116, -24], [-146, -4]],
+  [[-84, 42], [-116, 22], [-146, 4]],
   // Outer ring roads connecting neighboring zones
   [[-58, -56], [-32, -68], [-12, -74]], // Terraces <-> Mill
   [[14, -72], [44, -46], [66, -16]],    // Mill <-> Orchard

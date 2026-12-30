@@ -138,6 +138,7 @@ export const STARTER_LOCATIONS: WorldLocation[] = [
   { id: 'market', name: 'Pasar Tani & Distribusi', description: 'Kios berkanopi warna-warni, peti panen, dan area bongkar.', position: [60, 0, 52] },
   { id: 'irrigation', name: 'Area Irigasi & Sungai', description: 'Kincir air, jembatan lengkung, sungai, dan dermaga.', position: [-60, 0, 40] },
   { id: 'city', name: 'Kota Dunia3D', description: 'Kota besar berisi 17 bangunan: RS, lab, restoran, toko tradisional & modern, sekolah, museum, pabrik, pusat antariksa & lainnya.', position: [180, 0, 12] },
+  { id: 'forest', name: 'Hutan Berburu', description: 'Hutan pinus & pos penjaga untuk berburu satwa liar dari kelinci hingga binatang buas.', position: [-152, 0, 0] },
   { id: 'pond', name: 'Tepi Kolam', description: 'Area tenang dengan bebek & angsa di air.', position: [13, 0, -15] },
   { id: 'windmill', name: 'Kincir Angin', description: 'Menara kincir di sisi utara peternakan.', position: [-3, 0, -20] },
 ]

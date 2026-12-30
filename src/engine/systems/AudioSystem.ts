@@ -186,6 +186,48 @@ export class WorldAudioSystem {
     }
   }
 
+  playHuntShot(weapon: 'slingshot' | 'bow' | 'pistol'): void {
+    switch (weapon) {
+      case 'slingshot':
+        this.playTone(300, 140, 0.09, 0.06, 'triangle', 0)
+        this.playTone(520, 260, 0.06, 0.035, 'sine', 0.02)
+        break
+      case 'bow':
+        this.playTone(680, 220, 0.13, 0.065, 'sawtooth', 0)
+        this.playTone(1200, 520, 0.08, 0.03, 'triangle', 0.02)
+        break
+      case 'pistol':
+        this.playTone(210, 55, 0.11, 0.09, 'sawtooth', 0)
+        this.playTone(900, 120, 0.05, 0.05, 'square', 0)
+        break
+    }
+  }
+
+  playHuntHit(killed: boolean): void {
+    if (killed) {
+      this.playTone(520, 680, 0.09, 0.06, 'triangle', 0)
+      this.playTone(680, 880, 0.14, 0.055, 'sine', 0.08)
+    } else {
+      this.playTone(320, 180, 0.07, 0.055, 'square', 0)
+    }
+  }
+
+  playHuntLevelUp(): void {
+    this.playTone(523, 523, 0.11, 0.055, 'triangle', 0)
+    this.playTone(659, 659, 0.11, 0.055, 'triangle', 0.09)
+    this.playTone(784, 784, 0.12, 0.06, 'triangle', 0.18)
+    this.playTone(1046, 1046, 0.24, 0.065, 'sine', 0.28)
+  }
+
+  playHuntWeaponSwitch(): void {
+    this.playTone(420, 560, 0.06, 0.04, 'triangle', 0)
+  }
+
+  playPlayerHurt(): void {
+    this.playTone(170, 75, 0.18, 0.085, 'sawtooth', 0)
+    this.playTone(130, 60, 0.15, 0.06, 'square', 0.05)
+  }
+
   dispose(): void {
     this.stopAmbience()
     if (this.ctx) {
