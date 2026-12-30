@@ -56,8 +56,13 @@ export default defineComponent({
       type: Boolean,
       default: true,
     },
+    open: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: [
+    'close',
     'npc-action',
     'animal-action',
     'whistle',
@@ -211,6 +216,13 @@ export default defineComponent({
     },
   },
   watch: {
+    open(val: boolean) {
+      if (!val) {
+        this.shopOpen = false
+        this.renameOpen = false
+        this.moreOpen = false
+      }
+    },
     target() {
       this.renameOpen = false
       this.moreOpen = false
@@ -218,6 +230,16 @@ export default defineComponent({
     },
   },
   methods: {
+    splitActionLabel(raw: string): { icon: string; text: string } {
+      const idx = raw.indexOf(' ')
+      if (idx > 0 && idx <= 4) {
+        return { icon: raw.slice(0, idx), text: raw.slice(idx + 1) }
+      }
+      return { icon: '•', text: raw }
+    },
+    runAction(act: ActionBtn) {
+      act.run()
+    },
     runOverflow(act: ActionBtn) {
       act.run()
       if (act.key !== 'shop') this.moreOpen = false
@@ -254,7 +276,7 @@ export default defineComponent({
 
 <template>
   <div v-if="visible" class="interact-hud" aria-label="Aksi Interaksi">
-    <!-- Show mission pill only when ready to claim (keeps HUD clean) -->
+    <!-- Show mission pill only when ready to claim (tucked cleanly above corner orbs) -->
     <button
       v-if="social.activeMission?.done"
       type="button"
@@ -266,7 +288,7 @@ export default defineComponent({
     </button>
 
     <!-- Compact Shop / Barter popover -->
-    <div v-if="shopOpen" class="shop-popover" role="dialog" aria-label="Toko dan Barter">
+    <div v-if="open && shopOpen" class="shop-popover" role="dialog" aria-label="Toko dan Barter">
       <div class="shop-head">
         <span>🪙 {{ social.coins }} · Lv.{{ social.level }}</span>
         <button type="button" class="shop-close" @click="shopOpen = false">✕</button>
@@ -289,7 +311,7 @@ export default defineComponent({
     </div>
 
     <!-- Rename inline input -->
-    <form v-if="renameOpen" class="rename-row" @submit.prevent="submitRename">
+    <form v-if="open && renameOpen" class="rename-row" @submit.prevent="submitRename">
       <input
         v-model="renameDraft"
         type="text"
@@ -297,64 +319,41 @@ export default defineComponent({
         placeholder="Nama hewan..."
         aria-label="Nama hewan"
       />
-      <button type="submit" class="act-btn primary">Simpan</button>
-      <button type="button" class="act-btn" @click="renameOpen = false">Batal</button>
+      <button type="submit" class="rename-btn primary">Simpan</button>
+      <button type="button" class="rename-btn" @click="renameOpen = false">Batal</button>
     </form>
 
-    <!-- Overflow popover (keeps main bar strictly <= 4 buttons) -->
-    <div v-if="moreOpen && hasOverflow" class="more-popover" role="menu">
-      <button
-        v-for="act in overflowActions"
-        :key="act.key"
-        type="button"
-        class="act-btn"
-        :class="{ active: act.active, primary: act.primary, warn: act.warn }"
-        @click="runOverflow(act)"
-      >
-        {{ act.label }}
-      </button>
-      <button
-        v-if="target?.kind === 'animal'"
-        type="button"
-        class="act-btn"
-        @click="openRename"
-      >
-        ✎ Nama
-      </button>
-    </div>
-
-    <!-- Unified compact bar: max 1 primary + 5 small buttons (prioritizes nearby object) -->
-    <div class="interact-strip" :class="{ npc: target?.kind === 'npc', animal: target?.kind === 'animal', minimal: !target }">
-      <div v-if="target" class="strip-title">
-        <strong>{{ target.label }}</strong>
-        <span v-if="target.kind === 'npc'" class="affinity-badge">❤ {{ npcAffinity }}</span>
+    <!-- Corner translucent circular orb menu matching .touch-action-pad -->
+    <div v-if="open" class="interact-strip" :class="{ npc: target?.kind === 'npc', animal: target?.kind === 'animal', minimal: !target }">
+      <div class="strip-head">
+        <div class="strip-title">
+          <strong>{{ target ? target.label : 'Aksi Cepat' }}</strong>
+          <span v-if="target?.kind === 'npc'" class="affinity-badge">❤ {{ npcAffinity }}</span>
+        </div>
+        <button type="button" class="strip-close" aria-label="Tutup menu aksi" @click="$emit('close')">✕</button>
       </div>
-      <div class="strip-buttons">
+      <div class="orb-grid">
         <button
-          v-for="(act, idx) in primaryActions"
+          v-for="act in allActions"
           :key="act.key"
           type="button"
-          class="act-btn"
-          :class="{
-            active: act.active,
-            primary: act.primary,
-            warn: act.warn,
-            'is-primary-slot': idx === 0,
-            'is-small-slot': idx > 0,
-          }"
-          @click="act.run()"
+          class="corner-orb"
+          :class="{ active: act.active, primary: act.primary, warn: act.warn }"
+          :title="act.label"
+          @click="runAction(act)"
         >
-          {{ act.label }}
+          <span class="corner-orb-icon">{{ splitActionLabel(act.label).icon }}</span>
+          <small>{{ splitActionLabel(act.label).text }}</small>
         </button>
         <button
-          v-if="hasOverflow"
+          v-if="target?.kind === 'animal'"
           type="button"
-          class="act-btn more-btn is-small-slot"
-          :class="{ active: moreOpen }"
-          aria-label="Aksi lainnya"
-          @click="moreOpen = !moreOpen; shopOpen = false"
+          class="corner-orb"
+          title="Ubah nama hewan"
+          @click="openRename"
         >
-          {{ moreOpen ? '✕' : '⋯' }}
+          <span class="corner-orb-icon">✎</span>
+          <small>Nama</small>
         </button>
       </div>
     </div>
@@ -364,15 +363,14 @@ export default defineComponent({
 <style scoped>
 .interact-hud {
   position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  z-index: 28;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(160px, calc(env(safe-area-inset-bottom) + 150px));
+  z-index: 19;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  max-width: min(96vw, 620px);
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(92vw, 290px);
   pointer-events: none;
 }
 
@@ -387,10 +385,13 @@ export default defineComponent({
   padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid rgba(74, 222, 128, 0.65);
-  background: rgba(20, 60, 38, 0.92);
+  background: rgba(20, 60, 38, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #dcfce7;
-  font-size: 11.5px;
+  font-size: 11px;
   cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 
 .mission-claim {
@@ -401,128 +402,134 @@ export default defineComponent({
 .interact-strip {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 10px;
+  gap: 8px;
+  padding: 9px 10px 10px;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(15, 23, 35, 0.88);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 24, 34, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36);
 }
 
-.interact-strip.minimal {
-  padding: 5px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 35, 0.78);
+.strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
 }
 
 .strip-title {
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: #f8fafc;
-  font-size: 12px;
+  gap: 6px;
+  color: #f4f8fc;
+  font-size: 11.5px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.strip-close {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  cursor: pointer;
 }
 
 .affinity-badge {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(244, 63, 94, 0.24);
+  background: rgba(244, 63, 94, 0.28);
   color: #fecdd3;
 }
 
-.strip-buttons,
-.more-popover {
+.orb-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 54px);
+  gap: 7px;
+  justify-items: center;
+}
+
+.corner-orb {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: rgba(16, 24, 34, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #f4f8fc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  align-items: center;
-  gap: 5px;
-}
-
-.more-popover {
-  flex-wrap: wrap;
-  max-width: min(92vw, 380px);
-  padding: 7px 8px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(15, 23, 35, 0.94);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
-}
-
-.act-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 11px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(30, 41, 59, 0.9);
-  color: #f1f5f9;
-  font-size: 11.5px;
-  font-weight: 700;
+  gap: 1px;
+  padding: 2px;
   cursor: pointer;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+  transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.corner-orb:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.corner-orb:active {
+  transform: scale(0.92);
+}
+
+.corner-orb-icon {
+  font-size: 16px;
+  line-height: 1.1;
+}
+
+.corner-orb small {
+  font: 700 8.5px/1 'DM Sans', sans-serif;
+  max-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  transition: transform 0.12s ease, background 0.12s ease;
 }
 
-.act-btn.is-primary-slot {
-  padding: 7px 13px;
-  font-size: 12.5px;
-  font-weight: 800;
+.corner-orb.primary {
+  border-color: rgba(46, 204, 113, 0.68);
+  background: rgba(24, 78, 50, 0.42);
+  color: #dcffe9;
 }
 
-.act-btn.is-small-slot {
-  padding: 5px 9px;
-  font-size: 11px;
-  font-weight: 600;
-  opacity: 0.94;
+.corner-orb.active {
+  border-color: rgba(241, 196, 15, 0.68);
+  background: rgba(74, 56, 18, 0.42);
+  color: #fde68a;
 }
 
-.minimal .act-btn {
-  border-radius: 999px;
-}
-
-.more-btn {
-  padding: 5px 9px;
-  min-width: 30px;
-  justify-content: center;
-}
-
-.act-btn:active {
-  transform: scale(0.95);
-}
-
-.act-btn.primary {
-  background: rgba(46, 204, 113, 0.28);
-  border-color: rgba(74, 222, 128, 0.55);
-  color: #dcfce7;
-}
-
-.act-btn.active {
-  background: rgba(241, 196, 15, 0.26);
-  border-color: rgba(253, 224, 71, 0.6);
-  color: #fef08a;
-}
-
-.act-btn.warn {
-  background: rgba(249, 115, 22, 0.28);
-  border-color: rgba(251, 146, 60, 0.6);
-  color: #ffedd5;
+.corner-orb.warn {
+  border-color: rgba(253, 186, 116, 0.68);
+  background: rgba(124, 45, 18, 0.42);
+  color: #fff2e0;
 }
 
 .shop-popover {
-  width: min(92vw, 360px);
+  width: min(92vw, 290px);
   padding: 10px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(15, 23, 35, 0.94);
-  backdrop-filter: blur(18px);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 24, 34, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.44);
 }
 
 .shop-head {
@@ -531,16 +538,17 @@ export default defineComponent({
   align-items: center;
   margin-bottom: 8px;
   color: #fde68a;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
 }
 
 .shop-close {
   border: 0;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   color: #e2e8f0;
-  border-radius: 6px;
-  padding: 2px 7px;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
   cursor: pointer;
 }
 
@@ -556,20 +564,20 @@ export default defineComponent({
   align-items: flex-start;
   padding: 6px 8px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(30, 41, 59, 0.65);
   color: #f1f5f9;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .shop-btn.sell {
-  border-color: rgba(74, 222, 128, 0.35);
+  border-color: rgba(74, 222, 128, 0.4);
 }
 
 .shop-btn.buy {
-  border-color: rgba(56, 189, 248, 0.35);
+  border-color: rgba(56, 189, 248, 0.4);
 }
 
 .shop-btn.disabled,
@@ -579,7 +587,7 @@ export default defineComponent({
 }
 
 .shop-btn small {
-  font-size: 10.5px;
+  font-size: 10px;
   opacity: 0.8;
 }
 
@@ -588,32 +596,50 @@ export default defineComponent({
   gap: 6px;
   padding: 6px 8px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(15, 23, 35, 0.92);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 24, 34, 0.72);
+  backdrop-filter: blur(14px);
 }
 
 .rename-row input {
-  width: 140px;
+  width: 130px;
   padding: 4px 8px;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(30, 41, 59, 0.75);
   color: #f8fafc;
-  font-size: 12px;
+  font-size: 11.5px;
+}
+
+.rename-btn {
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(30, 41, 59, 0.8);
+  color: #f1f5f9;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rename-btn.primary {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(24, 78, 50, 0.65);
+  color: #dcfce7;
 }
 
 @media (max-width: 680px) {
   .interact-hud {
-    bottom: 8px;
-    max-width: 96vw;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(154px, calc(env(safe-area-inset-bottom) + 146px));
   }
-  .act-btn.is-primary-slot {
-    padding: 6px 11px;
-    font-size: 11.5px;
+  .orb-grid {
+    grid-template-columns: repeat(4, 48px);
+    gap: 6px;
   }
-  .act-btn.is-small-slot {
-    padding: 4px 8px;
-    font-size: 10.5px;
+  .corner-orb {
+    width: 48px;
+    height: 48px;
   }
 }
 </style>

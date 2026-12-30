@@ -1373,7 +1373,8 @@
 }
 
 .touch-orb.orbit.accent-pet-toggle.active,
-.touch-orb.orbit.accent-emote-toggle.active {
+.touch-orb.orbit.accent-emote-toggle.active,
+.touch-orb.orbit.accent-actions.active {
   opacity: 0.94;
   border-color: rgba(241, 196, 15, 0.68);
   background: rgba(74, 56, 18, 0.42);

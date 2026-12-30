@@ -4,7 +4,7 @@ import type { WorldEntity, WorldLocation, WorldProject } from '../domain/project
 import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { applyNightEmissives, updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { AtmosphereSystem, type WeatherKind, type WeatherPhase } from './systems/AtmosphereSystem'
-import { resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
+import { isActorKnockedDown, resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
@@ -292,6 +292,8 @@ export class WorldRuntime {
   private onSocialStateSync?: (info: { followingNpcName: string | null; carriedAnimalLabel: string | null; nearWater: boolean; hasCompanion: boolean }) => void
   private lastNearWater = false
   private rainUmbrellaCheckTimer = 0
+  private mountVelX = 0
+  private mountVelZ = 0
   private mountedAnimal: {
     object: THREE.Object3D
     species: MountSpecies
@@ -2469,12 +2471,13 @@ export class WorldRuntime {
               circles: [
                 ...baseObstacles.circles,
                 ...vehicleCircles,
-                ...(animals ?? [])
-                  .filter((animal) => animal !== mountedObj)
-                  .map((animal) => {
-                    const pos = getAnimalWorldPosition(animal)
-                    return [pos.x, pos.z, getAnimalCollisionRadius(animal)] as [number, number, number]
-                  }),
+                // Allow mounted vehicles/animals to plow into animals and knock them back
+                ...(mountedObj
+                  ? []
+                  : (animals ?? []).map((animal) => {
+                      const pos = getAnimalWorldPosition(animal)
+                      return [pos.x, pos.z, getAnimalCollisionRadius(animal)] as [number, number, number]
+                    })),
               ],
             }
           : {
@@ -2483,6 +2486,11 @@ export class WorldRuntime {
             }
         resolveWorldCollision(this.player.position, this.mountedAnimal ? this.mountedAnimal.colliderRadius : 0.45, dynamic)
       }
+      const invDt = dt > 1e-4 ? 1 / dt : 0
+      const instVx = (this.player.position.x - this.oldPlayerPosition.x) * invDt
+      const instVz = (this.player.position.z - this.oldPlayerPosition.z) * invDt
+      this.mountVelX += (instVx - this.mountVelX) * Math.min(1, dt * 12)
+      this.mountVelZ += (instVz - this.mountVelZ) * Math.min(1, dt * 12)
       const playerMoved = this.player.position.distanceTo(this.oldPlayerPosition) > 0.002
       if (!playerMoved && this.movePath.length) this.movePath = []
       let yawDiff = 0
@@ -2504,6 +2512,11 @@ export class WorldRuntime {
       }
     } else if (this.mountedAnimal) {
       this.mountedAnimal.object.rotation.z *= Math.max(0, 1 - dt * 10)
+      this.mountVelX *= Math.max(0, 1 - dt * 10)
+      this.mountVelZ *= Math.max(0, 1 - dt * 10)
+    } else {
+      this.mountVelX = 0
+      this.mountVelZ = 0
     }
     this.player.position.x = THREE.MathUtils.clamp(this.player.position.x, -290, 290)
     this.player.position.z = THREE.MathUtils.clamp(this.player.position.z, -290, 290)
@@ -2785,6 +2798,7 @@ export class WorldRuntime {
     const qualityProfile = QUALITY_PROFILES[this.graphicsQuality]
     this.frameCounter = (this.frameCounter + 1) & 3
     if (inFarmstead) npcs?.forEach((npc) => {
+      if (isActorKnockedDown(npc)) return
       const routine = npc.userData.routineUpdate as ((delta: number) => void) | undefined
       const anim = npc.userData.animation as { update?: (delta: number, moving?: boolean) => void } | undefined
       if (!routine && !anim?.update) return
@@ -2808,9 +2822,22 @@ export class WorldRuntime {
       }
     })
 
-    // Resolve actor-to-actor collisions & reactions (player, NPCs, animals, stationary actors)
+    // Resolve actor-to-actor collisions & reactions (player, mounted vehicle/animal, NPCs, animals)
     const activeBodies: ActorBody[] = this.mountedAnimal
-      ? []
+      ? [
+          {
+            object: this.player,
+            kind: 'player',
+            radius: this.mountedAnimal.colliderRadius,
+            mass: this.mountedAnimal.isVehicle ? 14 : 6,
+            canHop: false,
+            baseY: 0,
+            isMounted: true,
+            isVehicleMount: this.mountedAnimal.isVehicle,
+            vx: this.mountVelX,
+            vz: this.mountVelZ,
+          },
+        ]
       : [
           {
             object: this.player,

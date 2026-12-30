@@ -31,6 +31,7 @@ import {
   Hand,
   Heart,
   Laugh,
+  LayoutGrid,
   Lock,
   MapPin,
   Menu,
@@ -448,7 +449,10 @@ const secondaryTouchActions = computed(() => {
     active: showPetBar.value || companionPet.value !== 'none',
     run: () => {
       showPetBar.value = !showPetBar.value
-      if (showPetBar.value) showEmoteBar.value = false
+      if (showPetBar.value) {
+        showEmoteBar.value = false
+        showInteractMenu.value = false
+      }
     },
   })
   if (primary !== 'emote') {
@@ -461,10 +465,37 @@ const secondaryTouchActions = computed(() => {
       active: showEmoteBar.value,
       run: () => {
         showEmoteBar.value = !showEmoteBar.value
-        if (showEmoteBar.value) showPetBar.value = false
+        if (showEmoteBar.value) {
+          showPetBar.value = false
+          showInteractMenu.value = false
+        }
       },
     })
   }
+  const interactAccent = nearbyInteract.value?.kind === 'npc'
+    ? 'talk'
+    : nearbyInteract.value?.kind === 'animal'
+      ? 'pet'
+      : (nearWater.value || social.value.activeMission?.done)
+        ? 'door'
+        : 'actions'
+  actions.push({
+    id: 'actions',
+    label: 'Aksi',
+    hint: nearbyInteract.value
+      ? `Aksi ${nearbyInteract.value.label}`
+      : 'Menu interaksi & aksi cepat',
+    icon: LayoutGrid,
+    accent: interactAccent,
+    active: showInteractMenu.value,
+    run: () => {
+      showInteractMenu.value = !showInteractMenu.value
+      if (showInteractMenu.value) {
+        showPetBar.value = false
+        showEmoteBar.value = false
+      }
+    },
+  })
   return actions
 })
 
@@ -518,7 +549,10 @@ function onPrimaryTouchAction(): void {
   else if (act === 'enter' || act === 'exit') toggleInterior()
   else {
     showEmoteBar.value = !showEmoteBar.value
-    if (showEmoteBar.value) showPetBar.value = false
+    if (showEmoteBar.value) {
+      showPetBar.value = false
+      showInteractMenu.value = false
+    }
   }
 }
 
@@ -555,6 +589,7 @@ const ASPECT_OPTIONS: Array<{ id: VideoAspectPreset; label: string }> = [
 ]
 const showEmoteBar = ref(false)
 const showPetBar = ref(false)
+const showInteractMenu = ref(false)
 const companionPet = ref<CompanionPetKind>('none')
 const PET_OPTIONS: Array<{ id: CompanionPetKind; icon: typeof PawPrint; label: string }> = [
   { id: 'none', icon: X, label: 'Off' },
@@ -608,6 +643,7 @@ function togglePhotoMode(): void {
     sidebarOpen.value = false
     showEmoteBar.value = false
     showPetBar.value = false
+    showInteractMenu.value = false
     closeDialogue()
   } else {
     void stopVideoRecording()
@@ -1811,6 +1847,8 @@ async function save(): Promise<void> {
             :has-companion="hasCompanion"
             :fishing-active="fishingActive"
             :visible="mode === 'explore' && !photoMode && !inForestHunting"
+            :open="showInteractMenu"
+            @close="showInteractMenu = false"
             @npc-action="handleNpcAction"
             @animal-action="handleAnimalAction"
             @whistle="handleWhistle"

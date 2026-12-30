@@ -17,7 +17,7 @@ import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSiding
 import { addCanopyClusters, createBushCluster, createFlaredTrunk, createPalmTree } from '../../assets/plants'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
 import { makeFabricMaterial } from '../../assets/humanoid'
-import type { ActorBody, WorldObstacles } from '../../engine/systems/CollisionSystem'
+import { isActorKnockedDown, type ActorBody, type WorldObstacles } from '../../engine/systems/CollisionSystem'
 import { createZoneSilhouette } from './silhouette'
 import { createCityZone } from './city'
 import { createForestZone } from './forest'
@@ -175,6 +175,7 @@ function makeActorUpdater(actors: ZoneActor[], extra?: (delta: number) => void):
     const dt = Math.min(delta, 0.05)
     extra?.(dt)
     for (const actor of actors) {
+      if (isActorKnockedDown(actor.object)) continue
       actor.phase += dt
       const anim = actor.object.userData.animation as { update?: (d: number, m: boolean, g?: boolean) => void } | undefined
       const playAction = actor.object.userData.playAction as ((pose: string) => boolean) | undefined

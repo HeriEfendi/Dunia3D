@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { CartoonAnimalRig } from '../../assets/animals'
-import { resolveWorldCollision, type WorldObstacles } from './CollisionSystem'
+import { isActorKnockedDown, resolveWorldCollision, type WorldObstacles } from './CollisionSystem'
 
 export interface WaterArea {
   x: number
@@ -239,7 +239,7 @@ export function updateAnimals(
   const frameCounter = options?.frameCounter ?? 0
   const separationPasses = Math.max(1, Math.min(3, options?.separationPasses ?? 2))
   for (const animal of animals) {
-    if (animal.userData.__isMounted) continue
+    if (animal.userData.__isMounted || isActorKnockedDown(animal)) continue
     const ai = animal.userData.animalAI as AnimalRuntimeData | undefined
     const rig = animal.userData.animation as Partial<CartoonAnimalRig> | undefined
     if (!ai) continue
