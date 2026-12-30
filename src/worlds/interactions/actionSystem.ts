@@ -7,6 +7,8 @@ export type InventoryItemId =
   | 'fish'
   | 'flower'
   | 'crate'
+  | 'rice'
+  | 'corn'
 
 export type CompanionCommand = 'follow' | 'stay' | 'sit'
 
@@ -65,6 +67,8 @@ export const ITEM_LABELS: Record<InventoryItemId, { label: string; emoji: string
   fish: { label: 'Ikan', emoji: '🐟' },
   flower: { label: 'Bunga', emoji: '🌼' },
   crate: { label: 'Peti Sayur', emoji: '🧺' },
+  rice: { label: 'Padi', emoji: '🌾' },
+  corn: { label: 'Jagung', emoji: '🌽' },
 }
 
 export const SHOP_CATALOG: ShopItemDef[] = [
@@ -77,6 +81,8 @@ export const SHOP_CATALOG: ShopItemDef[] = [
   { id: 'sell_egg', label: 'Telur', emoji: '🥚', mode: 'sell', itemId: 'egg', qty: 1, price: 10 },
   { id: 'sell_wool', label: 'Wol', emoji: '🧶', mode: 'sell', itemId: 'wool', qty: 1, price: 22 },
   { id: 'sell_fish', label: 'Ikan', emoji: '🐟', mode: 'sell', itemId: 'fish', qty: 1, price: 20 },
+  { id: 'sell_rice', label: 'Padi', emoji: '🌾', mode: 'sell', itemId: 'rice', qty: 1, price: 14 },
+  { id: 'sell_corn', label: 'Jagung', emoji: '🌽', mode: 'sell', itemId: 'corn', qty: 1, price: 16 },
   { id: 'sell_crate', label: 'Peti (Pasar)', emoji: '🧺', mode: 'sell', itemId: 'crate', qty: 1, price: 28 },
 ]
 
@@ -107,6 +113,8 @@ export function createDefaultSocialState(): SocialState {
       fish: 0,
       flower: 5,
       crate: 1,
+      rice: 0,
+      corn: 0,
     },
     ownedItems: [],
     npcAffinity: {},
@@ -190,7 +198,7 @@ export function progressMission(state: SocialState, kind: MissionKind, amount = 
 }
 
 export function pickGiftFromInventory(state: SocialState): InventoryItemId | null {
-  const order: InventoryItemId[] = ['flower', 'milk', 'egg', 'wool', 'fish', 'bread']
+  const order: InventoryItemId[] = ['flower', 'milk', 'egg', 'wool', 'fish', 'corn', 'rice', 'bread']
   for (const id of order) {
     if (state.inventory[id] > 0) return id
   }

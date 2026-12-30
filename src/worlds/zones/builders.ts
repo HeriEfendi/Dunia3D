@@ -14,7 +14,15 @@ import {
 import { createRosterCharacter } from '../characters/roster'
 import { addFakeLampGlow } from '../../assets/core'
 import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSidingMaterial } from '../../assets/buildings'
-import { addCanopyClusters, createBushCluster, createFlaredTrunk, createPalmTree } from '../../assets/plants'
+import {
+  addCanopyClusters,
+  createBushCluster,
+  createDenseCornPatch,
+  createDenseRicePatch,
+  createFlaredTrunk,
+  createPalmTree,
+  type CropPatchHandle,
+} from '../../assets/plants'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
 import { makeFabricMaterial } from '../../assets/humanoid'
 import { isActorKnockedDown, type ActorBody, type WorldObstacles } from '../../engine/systems/CollisionSystem'
@@ -538,10 +546,9 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
 
   const waterMat = solidMat('#3db2ea', 0.16, 0.2)
   const bundMat = solidMat('#82c85b', 0.68)
-  const riceMat = solidMat('#2ecc71', 0.58)
-  const goldMat = solidMat('#f1c40f', 0.58)
+  const cropPatches: CropPatchHandle[] = []
 
-  // 3 stepped rice terraces flowing down toward +Z
+  // 3 stepped rice terraces flowing down toward +Z with dense instanced rice blades & panicles
   for (let i = 0; i < 3; i++) {
     const y = (2 - i) * 0.75 + 0.35
     const z = -6.5 + i * 6.5
@@ -550,11 +557,10 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
     const water = new THREE.Mesh(new THREE.BoxGeometry(w - 1.4, 0.1, 4.8), waterMat)
     water.position.set(0, y + 0.02, z)
     detail.add(water)
-    const tuftMat = i === 0 ? goldMat : riceMat
-    for (let rx = -w / 2 + 2.2; rx < w / 2 - 1.8; rx += 2.2) {
-      addCartoonBox(detail, 0.48, 0.58, 0.48, 1, 0.12, tuftMat, rx, y + 0.32, z - 0.9, false, false)
-      addCartoonBox(detail, 0.48, 0.58, 0.48, 1, 0.12, tuftMat, rx + 0.8, y + 0.32, z + 0.9, false, false)
-    }
+    const initialGrowth = i === 0 ? 1.0 : i === 1 ? 0.72 : 0.45
+    const ricePatch = createDenseRicePatch(0, z, w - 1.8, 4.4, y + 0.06, initialGrowth, 10 + i * 7, 75)
+    detail.add(ricePatch.group)
+    cropPatches.push(ricePatch)
     if (i < 2) {
       // Cascading water spill connecting terraces
       const spill = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 0.5), waterMat)
@@ -704,23 +710,29 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ])
   silhouette.position.set(def.center[0], 0, def.center[1])
 
-  // Expanded side rice plots, hay bales, wooden cart & resting bench around the terraces
-  for (const [px, pz, pw, pd, tuftColor] of [
-    [15.8, -4.5, 8.2, 6.2, '#2ecc71'],
-    [16.2, 3.4, 7.6, 5.6, '#f1c40f'],
-    [-16.4, 1.8, 7.2, 7.0, '#27ae60'],
-  ] as const) {
-    addCartoonBox(detail, pw, 0.42, pd, 1, 0.1, bundMat, px, 0.21, pz, false, true)
-    const sideWater = new THREE.Mesh(new THREE.BoxGeometry(pw - 1.1, 0.08, pd - 1.1), waterMat)
-    sideWater.position.set(px, 0.44, pz)
-    detail.add(sideWater)
-    const tMat = solidMat(tuftColor, 0.58)
-    for (let sx = -pw / 2 + 1.4; sx < pw / 2 - 1.1; sx += 1.9) {
-      for (let sz = -pd / 2 + 1.4; sz < pd / 2 - 1.1; sz += 1.8) {
-        addCartoonBox(detail, 0.44, 0.55, 0.44, 1, 0.1, tMat, px + sx, 0.72, pz + sz, false, false)
-      }
-    }
+  // Expanded side plots: dense green/ripe rice paddies on the east + dense ripe corn field on the west
+  const sideConfigs: Array<{ px: number; pz: number; pw: number; pd: number; kind: 'rice' | 'corn'; growth: number; seed: number }> = [
+    { px: 15.8, pz: -4.5, pw: 8.2, pd: 6.2, kind: 'rice', growth: 0.78, seed: 31 },
+    { px: 16.2, pz: 3.4, pw: 7.6, pd: 5.6, kind: 'rice', growth: 1.0, seed: 47 },
+    { px: -16.4, pz: 1.8, pw: 7.2, pd: 7.0, kind: 'corn', growth: 1.0, seed: 63 },
+  ]
+  const soilMat = solidMat('#7c5a3a', 0.92)
+  for (const cfg of sideConfigs) {
+    addCartoonBox(detail, cfg.pw, 0.42, cfg.pd, 1, 0.1, bundMat, cfg.px, 0.21, cfg.pz, false, true)
+    const bedTop = new THREE.Mesh(
+      new THREE.BoxGeometry(cfg.pw - 1.1, 0.08, cfg.pd - 1.1),
+      cfg.kind === 'rice' ? waterMat : soilMat,
+    )
+    bedTop.position.set(cfg.px, 0.44, cfg.pz)
+    detail.add(bedTop)
+    const patch = cfg.kind === 'rice'
+      ? createDenseRicePatch(cfg.px, cfg.pz, cfg.pw - 1.5, cfg.pd - 1.5, 0.46, cfg.growth, cfg.seed, 75)
+      : createDenseCornPatch(cfg.px, cfg.pz, cfg.pw - 1.5, cfg.pd - 1.5, 0.46, cfg.growth, cfg.seed, 85)
+    detail.add(patch.group)
+    cropPatches.push(patch)
   }
+  detail.userData.cropPatches = cropPatches
+  let cropClock = 0
   addWoodenCart(detail, -14.2, -10.5, 0.5, '#f1c40f')
   addWoodenBench(detail, -6.2, -11.4, 0)
   addCartoonBox(detail, 1.5, 0.8, 0.95, 1, 0.14, solidMat('#e6be4c', 0.84), -14.6, 0.42, -5.6)
@@ -752,7 +764,12 @@ export function createTerracesZone(def: WorldZoneDef): ZoneRuntimeEntry {
       ],
     }),
     actors: toActorBodies(def, actors),
-    update: makeActorUpdater(actors),
+    update: makeActorUpdater(actors, (dt) => {
+      cropClock += dt
+      for (const patch of cropPatches) {
+        patch.update(dt, cropClock)
+      }
+    }),
   }
 }
 

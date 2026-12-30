@@ -287,6 +287,7 @@ export class WorldRuntime {
     originZone: WorldZoneId
   } | null = null
   private harvestCooldowns = new WeakMap<THREE.Object3D, number>()
+  private feedCooldowns = new WeakMap<THREE.Object3D, number>()
   private npcPoseCycle = new WeakMap<THREE.Object3D, number>()
   private animalCustomNames: Record<string, string> = {}
   private onSocialStateSync?: (info: { followingNpcName: string | null; carriedAnimalLabel: string | null; nearWater: boolean; hasCompanion: boolean }) => void
@@ -751,8 +752,8 @@ export class WorldRuntime {
   }
 
   performNpcAction(
-    action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose' | 'sit_together' | 'show_animal',
-  ): { ok: boolean; npcName: string; message: string; posed?: string } {
+    action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose' | 'sit_together' | 'show_animal' | 'rps' | 'help_feed',
+  ): { ok: boolean; npcName: string; message: string; posed?: string; rpsOutcome?: 'win' | 'lose' | 'draw' } {
     const obj = action === 'follow' && this.followingNpc && (!this.nearbyTargetObject || this.nearbyTarget?.kind !== 'npc')
       ? this.followingNpc.object
       : this.nearbyTarget?.kind === 'npc'
@@ -845,16 +846,80 @@ export class WorldRuntime {
       return { ok: true, npcName, message: `${npcName} senang menerima hadiah!` }
     }
 
+    if (action === 'rps') {
+      const signs = ['✊', '✋', '✌️'] as const
+      const pIdx = Math.floor(Math.random() * 3)
+      const nIdx = Math.floor(Math.random() * 3)
+      const pSign = signs[pIdx]!
+      const nSign = signs[nIdx]!
+      const outcome: 'win' | 'lose' | 'draw' =
+        pIdx === nIdx ? 'draw' : (pIdx - nIdx + 3) % 3 === 1 ? 'win' : 'lose'
+      pPlay?.('highfive')
+      playAction?.('highfive')
+      this.interactionFx.spawnFloatingEmoji(this.player, pSign, 2.2, 2.15)
+      this.interactionFx.spawnFloatingEmoji(obj, nSign, 2.2, 2.15)
+      if (outcome === 'win') {
+        pFace?.setExpression?.('laughing')
+        faceApi?.setExpression?.('surprised')
+        this.interactionFx.spawnBurst(wp, 'star', 6)
+        this.pettingFx.spawnHearts(obj, 2)
+        return { ok: true, npcName, rpsOutcome: 'win', message: `Menang! ${pSign} vs ${nSign} (+10🪙)` }
+      }
+      if (outcome === 'draw') {
+        pFace?.setExpression?.('happy')
+        faceApi?.setExpression?.('happy')
+        this.interactionFx.spawnBurst(wp, 'bubble', 4)
+        return { ok: true, npcName, rpsOutcome: 'draw', message: `Seri! ${pSign} vs ${nSign} (+3🪙)` }
+      }
+      pFace?.setExpression?.('shy')
+      faceApi?.setExpression?.('laughing')
+      playAction?.('laugh')
+      return { ok: true, npcName, rpsOutcome: 'lose', message: `Kalah seru! ${pSign} vs ${nSign}` }
+    }
+
+    if (action === 'help_feed') {
+      const animals = this.getActiveAnimalsList()
+      let nearest: THREE.Group | null = null
+      let bestDist = Infinity
+      const awp = new THREE.Vector3()
+      for (const a of animals) {
+        if (a === this.mountedAnimal?.object || a === this.carriedAnimal?.object || a.userData?.waterArea) continue
+        a.getWorldPosition(awp)
+        const d = Math.hypot(awp.x - wp.x, awp.z - wp.z)
+        if (d < bestDist) {
+          bestDist = d
+          nearest = a
+        }
+      }
+      if (nearest) {
+        nearest.getWorldPosition(awp)
+        obj.rotation.y = Math.atan2(awp.x - wp.x, awp.z - wp.z)
+        this.interactionFx.spawnFeedBasket(obj, 'crumb')
+        this.interactionFx.spawnBurst(awp, 'crumb', 6)
+        this.pettingFx.spawnHearts(nearest, 2)
+      } else {
+        this.interactionFx.spawnFeedBasket(obj, 'crumb')
+        this.interactionFx.spawnBurst(wp, 'crumb', 6)
+      }
+      playAction?.('gift')
+      faceApi?.setExpression?.('happy')
+      this.pettingFx.spawnHearts(obj, 1)
+      return { ok: true, npcName, message: `${npcName} ikut membantu memberi pakan!` }
+    }
+
     if (action === 'sit_together') {
       const sideX = this.player.position.x + Math.cos(this.player.rotation.y) * 1.15
       const sideZ = this.player.position.z - Math.sin(this.player.rotation.y) * 1.15
       obj.position.set(sideX, this.player.position.y, sideZ)
       obj.rotation.y = this.player.rotation.y
+      pPlay?.('sit')
       playAction?.('sit')
       faceApi?.setExpression?.('happy')
+      faceApi?.startTalking?.('happy', 4.5)
       pFace?.setExpression?.('happy')
+      this.interactionFx.spawnTeaBreak(obj, this.player, 5.5)
       this.pettingFx.spawnHearts(obj, 2)
-      return { ok: true, npcName, message: `Duduk bareng ${npcName}!` }
+      return { ok: true, npcName, message: `Ngobrol & minum teh bareng ${npcName}!` }
     }
 
     if (!this.carriedAnimal && !this.companionObject) {
@@ -869,7 +934,7 @@ export class WorldRuntime {
   }
 
   performAnimalAction(
-    action: 'pet' | 'feed' | 'carry' | 'groom' | 'harvest' | 'play_ball',
+    action: 'pet' | 'feed' | 'carry' | 'groom' | 'harvest' | 'play_ball' | 'play_tug' | 'water',
   ): { ok: boolean; speciesKey?: string; label?: string; harvested?: InventoryItemId; cooldownLeft?: number; message: string } {
     if (action === 'play_ball') {
       const targetSp = this.nearbyTarget?.kind === 'animal' ? (this.nearbyTarget.speciesKey ?? '') : ''
@@ -880,6 +945,39 @@ export class WorldRuntime {
       const pPlay = this.getPlayerModel()?.userData?.playAction as ((p: string) => boolean) | undefined
       pPlay?.('greet')
       return { ok: true, message: 'Bola dilempar! Anjing/kucing mengejar!' }
+    }
+
+    if (action === 'play_tug') {
+      const target = this.nearbyTarget
+      const obj = this.nearbyTargetObject
+      const targetSp = target?.kind === 'animal' ? (target.speciesKey ?? '') : ''
+      if (!obj || (targetSp !== 'dog' && targetSp !== 'cat')) {
+        return { ok: false, message: 'Dekati anjing atau kucing untuk main tali!' }
+      }
+      const awp = new THREE.Vector3()
+      obj.getWorldPosition(awp)
+      this.player.rotation.y = Math.atan2(awp.x - this.player.position.x, awp.z - this.player.position.z)
+      this.interactionFx.startTugPlay(obj, this.player, () => {
+        this.pettingFx.spawnHearts(obj, 3)
+      })
+      return { ok: true, speciesKey: targetSp, label: target?.label, message: `Main tarik tali dengan ${target?.label}!` }
+    }
+
+    if (action === 'water') {
+      const target = this.nearbyTarget
+      const obj = this.nearbyTargetObject
+      const targetSp = target?.kind === 'animal' ? (target.speciesKey ?? '') : ''
+      const isDrinker = ['cow', 'buffalo', 'horse', 'sheep', 'goat', 'alpaca'].includes(targetSp)
+      if (!obj || !isDrinker) {
+        return { ok: false, message: 'Dekati ternak besar untuk memberi minum!' }
+      }
+      const awp = new THREE.Vector3()
+      obj.getWorldPosition(awp)
+      this.player.rotation.y = Math.atan2(awp.x - this.player.position.x, awp.z - this.player.position.z)
+      this.interactionFx.startWaterTrough(obj, this.player, () => {
+        this.pettingFx.spawnHearts(obj, 2)
+      })
+      return { ok: true, speciesKey: targetSp, label: target?.label, message: `Mengisi palung air untuk ${target?.label}!` }
     }
 
     if (action === 'carry' && this.carriedAnimal) {
@@ -893,6 +991,13 @@ export class WorldRuntime {
 
       if (isHayEater && this.nearbyTargetObject) {
         const animalObj = this.nearbyTargetObject
+        const now = performance.now()
+        const fullUntil = this.feedCooldowns.get(animalObj) ?? 0
+        if (now < fullUntil) {
+          const left = Math.ceil((fullUntil - now) / 1000)
+          return { ok: false, cooldownLeft: left, message: `${this.nearbyTarget?.label ?? 'Hewan'} sudah kenyang (${left} dtk lagi)` }
+        }
+        this.feedCooldowns.set(animalObj, now + 45_000)
         const awp = new THREE.Vector3()
         animalObj.getWorldPosition(awp)
         // Place golden hay pile right in front of the animal's head
@@ -903,6 +1008,7 @@ export class WorldRuntime {
         )
         this.player.rotation.y = Math.atan2(hayPos.x - this.player.position.x, hayPos.z - this.player.position.z)
         pPlayFeed?.('gift')
+        this.interactionFx.spawnFeedBasket(this.player, 'hay')
         this.interactionFx.spawnHayPile(hayPos, 6.5)
         this.interactionFx.spawnBurst(hayPos, 'straw', 6)
 
@@ -919,6 +1025,9 @@ export class WorldRuntime {
           ai.wait = 4.5
         }
         this.pettingFx.spawnHearts(animalObj, 2)
+        if (this.followingNpc) {
+          this.performNpcAction('help_feed')
+        }
         return { ok: true, message: `Memberi jerami untuk ${this.nearbyTarget?.label ?? 'hewan'}!` }
       }
 
@@ -927,32 +1036,50 @@ export class WorldRuntime {
         0.2,
         this.player.position.z + Math.cos(this.player.rotation.y) * 1.9,
       )
-      pPlayFeed?.('greet')
-      this.interactionFx.spawnBurst(forwardPos, 'crumb', 8)
+      const now = performance.now()
       const animals = this.getActiveAnimalsList()
-      let count = 0
+      const hungryNearby: THREE.Group[] = []
+      let nearbyAny = 0
       const wp = new THREE.Vector3()
       for (const a of animals) {
         if (a === this.mountedAnimal?.object || a === this.carriedAnimal?.object) continue
         a.getWorldPosition(wp)
         if (Math.hypot(wp.x - forwardPos.x, wp.z - forwardPos.z) <= 8.5) {
-          count++
-          const ai = a.userData?.animalAI as { target?: THREE.Vector2; state?: string; waitTimer?: number } | undefined
-          if (ai?.target && !a.userData?.waterArea) {
-            ai.target.set(
-              forwardPos.x + (Math.random() - 0.5) * 1.8,
-              forwardPos.z + (Math.random() - 0.5) * 1.8,
-            )
-            ai.state = 'walk'
-            ai.waitTimer = 0
+          nearbyAny++
+          if (now >= (this.feedCooldowns.get(a) ?? 0)) {
+            hungryNearby.push(a)
           }
-          a.rotation.y = Math.atan2(forwardPos.x - wp.x, forwardPos.z - wp.z)
-          this.pettingFx.spawnHearts(a, 1)
         }
+      }
+      if (nearbyAny > 0 && hungryNearby.length === 0) {
+        return { ok: false, message: 'Semua hewan di dekat sini sudah kenyang!' }
+      }
+      pPlayFeed?.('greet')
+      this.interactionFx.spawnFeedBasket(this.player, 'crumb')
+      this.interactionFx.spawnBurst(forwardPos, 'crumb', 8)
+      let count = 0
+      for (const a of hungryNearby) {
+        a.getWorldPosition(wp)
+        count++
+        this.feedCooldowns.set(a, now + 35_000)
+        const ai = a.userData?.animalAI as { target?: THREE.Vector2; state?: string; waitTimer?: number } | undefined
+        if (ai?.target && !a.userData?.waterArea) {
+          ai.target.set(
+            forwardPos.x + (Math.random() - 0.5) * 1.8,
+            forwardPos.z + (Math.random() - 0.5) * 1.8,
+          )
+          ai.state = 'walk'
+          ai.waitTimer = 0
+        }
+        a.rotation.y = Math.atan2(forwardPos.x - wp.x, forwardPos.z - wp.z)
+        this.pettingFx.spawnHearts(a, 1)
       }
       if (this.companionObject) {
         this.pettingFx.spawnHearts(this.companionObject, 2)
         count++
+      }
+      if (this.followingNpc) {
+        this.performNpcAction('help_feed')
       }
       return { ok: true, message: count > 0 ? `Pakan ditabur (${count} hewan datang!)` : 'Pakan ditabur!' }
     }
@@ -1039,6 +1166,12 @@ export class WorldRuntime {
       this.player.rotation.y = Math.atan2(udderX - spotX, udderZ - spotZ)
       pPlayHarvest?.('milk')
       this.interactionFx.spawnBurst(new THREE.Vector3(udderX, 0.55, udderZ), 'bubble', 7)
+    } else if (speciesKey === 'sheep') {
+      this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+      this.interactionFx.startShear(obj, this.player, () => {
+        this.pettingFx.spawnHearts(obj, 2)
+      })
+      return { ok: true, speciesKey, label, harvested: item, message: 'Mencukur bulu domba...' }
     } else {
       this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
       pPlayHarvest?.('working')
@@ -1421,6 +1554,180 @@ export class WorldRuntime {
       faceApi?.stopTalking?.()
     }
     this.activeDialogueNpc = null
+  }
+
+  /** #10 Honk mounted vehicle: expanding ring, startled animals hop, nearby NPCs turn to look. */
+  honkVehicle(): { ok: boolean; message: string } {
+    if (!this.mountedAnimal?.isVehicle) {
+      return { ok: false, message: 'Naik kendaraan dulu untuk klakson!' }
+    }
+    this.interactionFx.spawnBurst(this.player.position, 'whistle', 2)
+    this.interactionFx.spawnBurst(this.player.position, 'star', 4)
+
+    const wp = new THREE.Vector3()
+    const animals = this.getActiveAnimalsList()
+    let startled = 0
+    for (const a of animals) {
+      a.getWorldPosition(wp)
+      if (Math.hypot(wp.x - this.player.position.x, wp.z - this.player.position.z) > 12) continue
+      const bump = a.userData?.__bumpState as { hopVel?: number } | undefined
+      if (bump && !a.userData?.waterArea) bump.hopVel = Math.max(bump.hopVel ?? 0, 2.8)
+      startled++
+    }
+    for (const npc of this.getActiveNpcsList()) {
+      npc.getWorldPosition(wp)
+      if (Math.hypot(wp.x - this.player.position.x, wp.z - this.player.position.z) > 12) continue
+      npc.rotation.y = Math.atan2(this.player.position.x - wp.x, this.player.position.z - wp.z)
+      const face = npc.userData?.face as { setExpression?: (id: string) => void } | undefined
+      face?.setExpression?.('surprised')
+    }
+    return { ok: true, message: startled > 0 ? `Tinn! ${startled} hewan kaget!` : 'Tinn! Klakson dibunyikan!' }
+  }
+
+  /** #11 Wash nearest vehicle using the same 3-step bucket bath animation. */
+  washNearbyVehicle(): { ok: boolean; message: string } {
+    const vehicles = (this.scene.userData.vehicles as THREE.Group[] | undefined) ?? []
+    let nearest: THREE.Group | null = null
+    let bestDist = Infinity
+    for (const v of vehicles) {
+      if (v === this.mountedAnimal?.object) continue
+      const d = Math.hypot(v.position.x - this.player.position.x, v.position.z - this.player.position.z)
+      if (d <= 4.5 && d < bestDist) {
+        bestDist = d
+        nearest = v
+      }
+    }
+    if (!nearest) return { ok: false, message: 'Dekati kendaraan dulu untuk mencuci!' }
+    this.player.rotation.y = Math.atan2(nearest.position.x - this.player.position.x, nearest.position.z - this.player.position.z)
+    this.interactionFx.startBath(nearest, this.player, () => {
+      this.interactionFx.spawnBurst(nearest!.position, 'star', 8)
+    })
+    return { ok: true, message: 'Mencuci kendaraan (siram → gosok → bilas)!' }
+  }
+
+  /** #12 Toggle warm glowing campfire right in front of the player. */
+  toggleCampfire(): { ok: boolean; lit: boolean; message: string } {
+    const pos = new THREE.Vector3(
+      this.player.position.x + Math.sin(this.player.rotation.y) * 1.9,
+      0,
+      this.player.position.z + Math.cos(this.player.rotation.y) * 1.9,
+    )
+    const lit = this.interactionFx.toggleCampfire(pos)
+    const pPlay = this.getPlayerModel()?.userData?.playAction as ((p: string) => boolean) | undefined
+    pPlay?.(lit ? 'gift' : 'working')
+    return { ok: true, lit, message: lit ? 'Api unggun dinyalakan!' : 'Api unggun dipadamkan' }
+  }
+
+  /** Harvest nearest ripe rice/corn patch in the terraced sawah zone. */
+  harvestNearbyCrop(): { ok: boolean; kind?: 'rice' | 'corn'; coins?: number; message: string } {
+    const terraces = this.scene.getObjectByName('Zone_Terraces')
+    if (!terraces) return { ok: false, message: 'Kunjungi Sawah Terasering dulu untuk panen!' }
+    const patches = terraces.userData?.cropPatches as Array<{
+      kind: 'rice' | 'corn'
+      label: string
+      group: THREE.Group
+      cx: number
+      cz: number
+      width: number
+      depth: number
+      getGrowth: () => number
+      isRipe: () => boolean
+      harvest: () => boolean
+    }> | undefined
+    if (!patches?.length) return { ok: false, message: 'Belum ada petak sawah di dekat sini!' }
+
+    let nearest: (typeof patches)[number] | null = null
+    let bestDist = Infinity
+    const wp = new THREE.Vector3()
+    for (const p of patches) {
+      p.group.getWorldPosition(wp)
+      const dx = Math.max(0, Math.abs(this.player.position.x - wp.x) - p.width * 0.5)
+      const dz = Math.max(0, Math.abs(this.player.position.z - wp.z) - p.depth * 0.5)
+      const d = Math.hypot(dx, dz)
+      if (d <= 4.5 && d < bestDist) {
+        bestDist = d
+        nearest = p
+      }
+    }
+    if (!nearest) return { ok: false, message: 'Dekati petak padi atau jagung dulu!' }
+    if (!nearest.isRipe()) {
+      const pct = Math.round(nearest.getGrowth() * 100)
+      return { ok: false, message: `${nearest.label} masih tumbuh (${pct}%)` }
+    }
+    nearest.group.getWorldPosition(wp)
+    this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+    const pPlay = this.getPlayerModel()?.userData?.playAction as ((pose: string) => boolean) | undefined
+    pPlay?.('working')
+    this.interactionFx.spawnBurst(wp, 'straw', 10)
+    this.interactionFx.spawnBurst(wp, 'star', 7)
+    nearest.harvest()
+    const coins = nearest.kind === 'corn' ? 15 : 12
+    return { ok: true, kind: nearest.kind, coins, message: `Panen ${nearest.label} berhasil! (+${coins}🪙)` }
+  }
+
+  /** #13 Shake nearest tree to drop bouncing fruit onto the ground. */
+  shakeNearbyTree(): { ok: boolean; message: string } {
+    let nearest: THREE.Object3D | null = null
+    let bestDist = Infinity
+    const wp = new THREE.Vector3()
+    for (const child of this.scene.children) {
+      const id = String(child.userData?.entityId ?? '').toLowerCase()
+      const asset = String(child.userData?.asset ?? '').toLowerCase()
+      const name = String(child.name ?? '').toLowerCase()
+      const isTree = id.includes('tree') || id.includes('pohon') || asset.includes('tree') || name.includes('tree') || name.includes('pohon')
+      if (!isTree) continue
+      child.getWorldPosition(wp)
+      const d = Math.hypot(wp.x - this.player.position.x, wp.z - this.player.position.z)
+      if (d <= 5.5 && d < bestDist) {
+        bestDist = d
+        nearest = child
+      }
+    }
+    if (!nearest) return { ok: false, message: 'Dekati pohon dulu untuk mengguncang!' }
+    nearest.getWorldPosition(wp)
+    this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+    const pPlay = this.getPlayerModel()?.userData?.playAction as ((p: string) => boolean) | undefined
+    pPlay?.('working')
+    this.interactionFx.startTreeShake(nearest)
+    return { ok: true, message: 'Buah berjatuhan dari pohon! (+5🪙)' }
+  }
+
+  /** Sync nearby NPCs and companion pet to face camera & hold cheerful poses in Photo Mode. */
+  triggerGroupPhotoPose(): number {
+    const poses = ['greet', 'laugh', 'explain', 'highfive']
+    const expressions = ['laughing', 'wink', 'happy', 'love']
+    const camPos = this.camera.position
+    const wp = new THREE.Vector3()
+    let count = 0
+
+    const npcs = this.getActiveNpcsList()
+    for (let i = 0; i < npcs.length; i++) {
+      const npc = npcs[i]!
+      npc.getWorldPosition(wp)
+      if (Math.hypot(wp.x - this.player.position.x, wp.z - this.player.position.z) > 14) continue
+      npc.rotation.y = Math.atan2(camPos.x - wp.x, camPos.z - wp.z)
+      const play = npc.userData?.playAction as ((p: string) => boolean) | undefined
+      const face = npc.userData?.face as { setExpression?: (id: string) => void } | undefined
+      play?.(poses[i % poses.length]!)
+      face?.setExpression?.(expressions[i % expressions.length]!)
+      this.interactionFx.spawnBurst(wp, 'star', 3)
+      count++
+    }
+
+    if (this.companionObject) {
+      this.companionObject.getWorldPosition(wp)
+      this.companionObject.rotation.y = Math.atan2(camPos.x - wp.x, camPos.z - wp.z)
+      this.pettingFx.spawnHearts(this.companionObject, 2)
+      count++
+    }
+
+    const pModel = this.getPlayerModel()
+    const pPlay = pModel?.userData?.playAction as ((p: string) => boolean) | undefined
+    const pFace = pModel?.userData?.face as { setExpression?: (id: string) => void } | undefined
+    this.player.rotation.y = Math.atan2(camPos.x - this.player.position.x, camPos.z - this.player.position.z)
+    pPlay?.('greet')
+    pFace?.setExpression?.('wink')
+    return count
   }
 
   triggerPlayerEmote(emote: { pose: string; expression: string; talkStyle?: string }): void {
@@ -3087,6 +3394,7 @@ export class WorldRuntime {
           frameCounter: this.frameCounter,
           separationPasses: qualityProfile.animalSeparationPasses,
           isNight: isNightNow,
+          isRaining: !isNightNow && this.atmosphere.getPhase() === 'rain',
         },
       )
     }

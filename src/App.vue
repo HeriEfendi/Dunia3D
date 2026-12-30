@@ -645,6 +645,11 @@ function togglePhotoMode(): void {
     showPetBar.value = false
     showInteractMenu.value = false
     closeDialogue()
+    const posedCount = world?.triggerGroupPhotoPose() ?? 0
+    if (posedCount > 0) {
+      audio.playPoseShutter()
+      showActionToast('📸', 'Cheese!', `${posedCount} warga/hewan ikut berpose!`)
+    }
   } else {
     void stopVideoRecording()
     stopCameraTimeline()
@@ -1051,7 +1056,7 @@ function triggerInteract(): void {
   }
 }
 
-function handleNpcAction(action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose' | 'sit_together' | 'show_animal'): void {
+function handleNpcAction(action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose' | 'sit_together' | 'show_animal' | 'rps' | 'help_feed'): void {
   if (!world) return
   let giftItem = action === 'gift' ? pickGiftFromInventory(social.value) : null
   if (action === 'gift' && !giftItem) {
@@ -1086,7 +1091,29 @@ function handleNpcAction(action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose'
     showActionToast('📸', 'Pose!', res.message)
   } else if (action === 'sit_together') {
     audio.playSitSound()
-    showActionToast('🪑', '', res.message)
+    showActionToast('🍵', '', res.message)
+  } else if (action === 'rps') {
+    if (res.rpsOutcome === 'win') {
+      audio.playGift()
+      social.value.coins += 10
+      social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + 6)
+      addSocialXp(social.value, 10)
+      showActionToast('🏆', '+10🪙', res.message)
+    } else if (res.rpsOutcome === 'draw') {
+      audio.playEmoteChime()
+      social.value.coins += 3
+      social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + 3)
+      showActionToast('🤝', '+3🪙', res.message)
+    } else {
+      audio.playEmoteChime()
+      social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + 2)
+      showActionToast('😄', '+2 ❤', res.message)
+    }
+  } else if (action === 'help_feed') {
+    audio.playFeedScatter()
+    addSocialXp(social.value, 6)
+    bumpMission('feed_animals')
+    showActionToast('🤝', '+6 XP', res.message)
   } else if (action === 'show_animal') {
     audio.playEmoteChime()
     social.value.npcAffinity[res.npcName] = Math.min(100, (social.value.npcAffinity[res.npcName] ?? 0) + 12)
@@ -1099,19 +1126,43 @@ function handleNpcAction(action: 'highfive' | 'hug' | 'gift' | 'follow' | 'pose'
   persistSocial()
 }
 
-function handleAnimalAction(action: 'pet' | 'feed' | 'carry' | 'groom' | 'harvest' | 'play_ball'): void {
+let diligenceStreak = 0
+
+function rewardDiligence(baseCoins: number): string {
+  diligenceStreak++
+  let total = baseCoins
+  let bonusText = ''
+  if (diligenceStreak > 0 && diligenceStreak % 5 === 0) {
+    total += 15
+    bonusText = ' · Bonus Rajin +15🪙!'
+  }
+  social.value.coins += total
+  return bonusText
+}
+
+function handleAnimalAction(action: 'pet' | 'feed' | 'carry' | 'groom' | 'harvest' | 'play_ball' | 'play_tug' | 'water'): void {
   if (!world) return
   if (action === 'feed') {
-    if (social.value.inventory.feed <= 0) {
-      showActionToast('🌾', 'Habis', 'Beli pakan dulu di tombol Toko!')
+    const inv = social.value.inventory
+    const feedSource: 'feed' | 'rice' | 'corn' | null =
+      inv.feed > 0 ? 'feed' : (inv.rice ?? 0) > 0 ? 'rice' : (inv.corn ?? 0) > 0 ? 'corn' : null
+    if (!feedSource) {
+      showActionToast('🌾', 'Habis', 'Panen padi/jagung di sawah atau beli pakan di Toko!')
       return
     }
-    social.value.inventory.feed--
-    audio.playFeedScatter()
     const res = world.performAnimalAction('feed')
+    if (!res.ok) {
+      showActionToast('😋', '', res.message)
+      return
+    }
+    inv[feedSource]--
+    audio.playFeedScatter()
+    const bonus = rewardDiligence(3)
     bumpMission('feed_animals')
     persistSocial()
-    showActionToast('🌾', '', res.message)
+    const info = ITEM_LABELS[feedSource]
+    const extra = feedSource === 'feed' ? '' : ` (pakai ${info.label})`
+    showActionToast(info.emoji, '+3🪙', `${res.message}${extra}${bonus}`)
     return
   }
   const res = world.performAnimalAction(action)
@@ -1125,19 +1176,31 @@ function handleAnimalAction(action: 'pet' | 'feed' | 'carry' | 'groom' | 'harves
     showActionToast('❤', '', res.message)
   } else if (action === 'groom') {
     audio.playBubble()
+    const bonus = rewardDiligence(4)
     addSocialXp(social.value, 8)
     bumpMission('groom_animals')
-    showActionToast('🫧', '+8 XP', res.message)
+    showActionToast('🫧', '+4🪙 +8 XP', `${res.message}${bonus}`)
   } else if (action === 'harvest' && res.harvested) {
     social.value.inventory[res.harvested] = (social.value.inventory[res.harvested] ?? 0) + 1
+    const bonus = rewardDiligence(5)
     addSocialXp(social.value, 10)
     audio.playHarvest(res.harvested)
     const info = ITEM_LABELS[res.harvested]
     bumpMission('harvest_goods')
-    showActionToast(info.emoji, `+1 ${info.label}`, 'Masuk ke tas!')
+    showActionToast(info.emoji, `+1 ${info.label}`, `Masuk ke tas! +5🪙${bonus}`)
   } else if (action === 'play_ball') {
     audio.playBallThrow()
     showActionToast('🎾', '', res.message)
+  } else if (action === 'play_tug') {
+    audio.playPetSound(res.speciesKey)
+    const bonus = rewardDiligence(2)
+    addSocialXp(social.value, 6)
+    showActionToast('🪢', '+2🪙 +6 XP', `${res.message}${bonus}`)
+  } else if (action === 'water') {
+    audio.playBubble()
+    const bonus = rewardDiligence(4)
+    addSocialXp(social.value, 6)
+    showActionToast('💧', '+4🪙 +6 XP', `${res.message}${bonus}`)
   } else {
     if (carriedAnimalLabel.value) audio.playCarry()
     else audio.playDrop()
@@ -1268,6 +1331,61 @@ function handleDropAnimal(): void {
     audio.playDrop()
     showActionToast('⬇', '', res.message)
   }
+}
+
+function handleHonk(): void {
+  if (!world) return
+  const res = world.honkVehicle()
+  if (res.ok) audio.playHorn()
+  showActionToast('📢', '', res.message)
+}
+
+function handleWashVehicle(): void {
+  if (!world) return
+  const res = world.washNearbyVehicle()
+  if (res.ok) {
+    audio.playBubble()
+    addSocialXp(social.value, 8)
+    persistSocial()
+  }
+  showActionToast('🫧', res.ok ? '+8 XP' : '', res.message)
+}
+
+function handleCampfire(): void {
+  if (!world) return
+  const res = world.toggleCampfire()
+  audio.playEmoteChime()
+  showActionToast(res.lit ? '🔥' : '💨', '', res.message)
+}
+
+function handleShakeTree(): void {
+  if (!world) return
+  const res = world.shakeNearbyTree()
+  if (res.ok) {
+    audio.playFeedScatter()
+    social.value.coins += 5
+    addSocialXp(social.value, 5)
+    persistSocial()
+  }
+  showActionToast('🍎', res.ok ? '+5🪙' : '', res.message)
+}
+
+function handleHarvestCrop(): void {
+  if (!world) return
+  const res = world.harvestNearbyCrop()
+  if (res.ok) {
+    const itemId = res.kind === 'corn' ? 'corn' : 'rice'
+    audio.playHarvest(res.kind === 'corn' ? 'crate' : 'egg')
+    social.value.inventory[itemId] = (social.value.inventory[itemId] ?? 0) + 2
+    const bonus = rewardDiligence(4)
+    addSocialXp(social.value, 12)
+    bumpMission('harvest_goods')
+    persistSocial()
+    const info = ITEM_LABELS[itemId]
+    showActionToast(info.emoji, `+2 ${info.label}`, `Pakan/jual di Toko! +4🪙${bonus}`)
+    return
+  }
+  showActionToast('ℹ️', '', res.message)
 }
 
 function closeDialogue(): void {
@@ -1885,7 +2003,13 @@ async function save(): Promise<void> {
             :fishing-active="fishingActive"
             :visible="mode === 'explore' && !photoMode && !inForestHunting"
             :open="showInteractMenu"
+            :is-mounted-vehicle="Boolean(mountedAnimal?.isVehicle)"
             @close="showInteractMenu = false"
+            @honk="handleHonk"
+            @wash-vehicle="handleWashVehicle"
+            @campfire="handleCampfire"
+            @shake-tree="handleShakeTree"
+            @harvest-crop="handleHarvestCrop"
             @npc-action="handleNpcAction"
             @animal-action="handleAnimalAction"
             @whistle="handleWhistle"

@@ -222,6 +222,7 @@ export interface AnimalUpdateOptions {
   frameCounter?: number
   separationPasses?: number
   isNight?: boolean
+  isRaining?: boolean
 }
 
 export function updateAnimals(
@@ -233,6 +234,7 @@ export function updateAnimals(
   options?: AnimalUpdateOptions,
 ): void {
   const isNight = Boolean(options?.isNight)
+  const isRaining = Boolean(options?.isRaining) && !isNight
   if (!isNight) allocateRuminantEatingSlots(animals, dt, time)
   const camPos = options?.cameraPosition
   const throttleDistSq = options?.throttleDistSq ?? 784
@@ -326,6 +328,14 @@ export function updateAnimals(
           const angle = Math.abs(rand(time + animal.id * 2)) * Math.PI * 2
           const dist = Math.sqrt(Math.abs(rand(time + animal.id * 3))) * Math.max(0.4, waterArea.radius - radius)
           ai.target.set(waterArea.x + Math.cos(angle) * dist, waterArea.z + Math.sin(angle) * dist)
+        } else if (isRaining) {
+          // Seek sheltered corner of region when it rains
+          const shelterX = ai.region[0] + Math.min(2.2, (ai.region[1] - ai.region[0]) * 0.25)
+          const shelterZ = ai.region[2] + Math.min(2.2, (ai.region[3] - ai.region[2]) * 0.25)
+          ai.target.set(
+            shelterX + (Math.abs(rand(animal.id * 5.3)) - 0.5) * 1.4,
+            shelterZ + (Math.abs(rand(animal.id * 7.9)) - 0.5) * 1.4,
+          )
         } else {
           pickRegionTarget(ai, radius, time + animal.id * 2)
         }
@@ -335,7 +345,7 @@ export function updateAnimals(
         animal.rotation.y += delta * Math.min(1, dt * 3)
         if (Math.abs(delta) < 1) {
           scratchBefore.copy(animal.position)
-          const speed = ai.speed * (isSheep && ai.sheepFleeTimer > 0 ? 2.1 : 1)
+          const speed = ai.speed * (isSheep && ai.sheepFleeTimer > 0 ? 2.1 : isRaining ? 0.72 : 1)
           animal.position.x += Math.sin(animal.rotation.y) * speed * dt
           animal.position.z += Math.cos(animal.rotation.y) * speed * dt
           if (waterArea) clampToWaterArea(animal.position, waterArea, radius)
@@ -352,6 +362,17 @@ export function updateAnimals(
     if (ai.startleTimer > 0) ai.startleTimer = Math.max(0, ai.startleTimer - dt)
     if (ai.sheepFleeTimer > 0) ai.sheepFleeTimer = Math.max(0, ai.sheepFleeTimer - dt)
     if (ai.sheepJumpTimer > 0) ai.sheepJumpTimer = Math.max(0, ai.sheepJumpTimer - dt)
+
+    // Subtle rain reactions: shiver/shake off water periodically for land animals
+    if (isRaining && !waterArea && !isChicken) {
+      const shiverWindow = Math.sin(time * 0.9 + animal.id * 2.1)
+      if (shiverWindow > 0.78) {
+        animal.rotation.z = Math.sin(time * 28 + animal.id) * 0.045
+      }
+    } else if (isRaining && isChicken && ai.startleCooldown <= 0 && Math.abs(rand(time * 0.4 + animal.id * 3.7)) > 0.985) {
+      ai.startleTimer = 0.45
+      ai.startleCooldown = 5.5
+    }
 
     ai.phase += moving ? dt * ai.speed * 6 : 0
     const isCow = animal.userData.species === 'cow'

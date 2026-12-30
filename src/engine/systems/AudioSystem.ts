@@ -722,6 +722,13 @@ export class WorldAudioSystem {
     this.playNoiseBurst(0.07, 0.05, 2900, 0.05, 2.0)
   }
 
+  playHorn(): void {
+    this.playTone(415, 415, 0.22, 0.055, 'sawtooth', 0)
+    this.playTone(523, 523, 0.22, 0.048, 'triangle', 0)
+    this.playTone(415, 415, 0.16, 0.05, 'sawtooth', 0.27)
+    this.playTone(523, 523, 0.16, 0.042, 'triangle', 0.27)
+  }
+
   playSplash(): void {
     this.playNoiseBurst(0.18, 0.14, 1150, 0, 0.85)
     this.playNoiseBurst(0.12, 0.08, 2800, 0.05, 1.0)

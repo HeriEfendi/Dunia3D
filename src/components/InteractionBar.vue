@@ -60,6 +60,10 @@ export default defineComponent({
       type: Boolean,
       default: false,
     },
+    isMountedVehicle: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: [
     'close',
@@ -74,6 +78,11 @@ export default defineComponent({
     'mission-action',
     'rename-animal',
     'drop-animal',
+    'honk',
+    'wash-vehicle',
+    'campfire',
+    'shake-tree',
+    'harvest-crop',
   ],
   data() {
     return {
@@ -126,7 +135,9 @@ export default defineComponent({
             run: () => this.$emit('npc-action', 'follow'),
           },
           { key: 'pose', label: '📸 Pose', run: () => this.$emit('npc-action', 'pose') },
-          { key: 'sit', label: '🪑 Duduk', run: () => this.$emit('npc-action', 'sit_together') },
+          { key: 'rps', label: '✊ Suit', run: () => this.$emit('npc-action', 'rps') },
+          { key: 'sit', label: '🍵 Teh', run: () => this.$emit('npc-action', 'sit_together') },
+          { key: 'help_feed', label: '🤝 Bantu', run: () => this.$emit('npc-action', 'help_feed') },
           { key: 'mission', label: this.social.activeMission?.done ? '🎁 Klaim Misi' : '📋 Misi', active: Boolean(this.social.activeMission?.done), run: () => this.$emit('mission-action') },
           {
             key: 'shop',
@@ -157,12 +168,18 @@ export default defineComponent({
           })
         }
         list.push(
-          { key: 'feed', label: `🌾 Makan ${this.social.inventory.feed}`, run: () => this.$emit('animal-action', 'feed') },
+          { key: 'feed', label: `🌾 Makan ${(this.social.inventory.feed ?? 0) + (this.social.inventory.rice ?? 0) + (this.social.inventory.corn ?? 0)}`, run: () => this.$emit('animal-action', 'feed') },
           { key: 'groom', label: '🫧 Sikat', run: () => this.$emit('animal-action', 'groom') },
         )
         const sp = this.target?.speciesKey ?? ''
+        if (['cow', 'buffalo', 'horse', 'sheep', 'goat', 'alpaca'].includes(sp)) {
+          list.push({ key: 'water', label: '💧 Minum', run: () => this.$emit('animal-action', 'water') })
+        }
         if (sp === 'dog' || sp === 'cat') {
-          list.push({ key: 'ball', label: '🎾 Bola', run: () => this.$emit('animal-action', 'play_ball') })
+          list.push(
+            { key: 'ball', label: '🎾 Bola', run: () => this.$emit('animal-action', 'play_ball') },
+            { key: 'tug', label: '🪢 Tali', run: () => this.$emit('animal-action', 'play_tug') },
+          )
         }
         return list
       }
@@ -182,6 +199,16 @@ export default defineComponent({
         )
       }
       list.push({ key: 'whistle', label: '🎵 Siul', run: () => this.$emit('whistle') })
+      if (this.isMountedVehicle) {
+        list.push({ key: 'honk', label: '📢 Klakson', primary: true, run: () => this.$emit('honk') })
+      } else {
+        list.push(
+          { key: 'harvest_crop', label: '🌾 Panen', run: () => this.$emit('harvest-crop') },
+          { key: 'wash', label: '🫧 Cuci', run: () => this.$emit('wash-vehicle') },
+          { key: 'shake', label: '🌳 Guncang', run: () => this.$emit('shake-tree') },
+          { key: 'campfire', label: '🔥 Api', run: () => this.$emit('campfire') },
+        )
+      }
       if (this.hasCompanion) {
         list.push(
           { key: 'ball', label: '🎾 Bola', run: () => this.$emit('animal-action', 'play_ball') },
