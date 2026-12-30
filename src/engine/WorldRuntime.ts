@@ -879,7 +879,7 @@ export class WorldRuntime {
 
     if (action === 'help_feed') {
       const animals = this.getActiveAnimalsList()
-      let nearest: THREE.Group | null = null
+      let nearest: THREE.Object3D | null = null
       let bestDist = Infinity
       const awp = new THREE.Vector3()
       for (const a of animals) {
@@ -1038,7 +1038,7 @@ export class WorldRuntime {
       )
       const now = performance.now()
       const animals = this.getActiveAnimalsList()
-      const hungryNearby: THREE.Group[] = []
+      const hungryNearby: THREE.Object3D[] = []
       let nearbyAny = 0
       const wp = new THREE.Vector3()
       for (const a of animals) {

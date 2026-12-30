@@ -505,7 +505,7 @@ export class InteractionFx {
 
     const targets = [player, npc]
     const cups: THREE.Group[] = []
-    for (const t of targets) {
+    for (const _t of targets) {
       const cup = new THREE.Group()
       const body = new THREE.Mesh(this.cupGeo, this.cupMat)
       cup.add(body)
