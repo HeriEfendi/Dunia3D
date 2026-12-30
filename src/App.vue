@@ -205,7 +205,7 @@ function fireHuntingWeapon(): void {
   world?.fireHuntingWeapon()
 }
 const worldTime = ref(15)
-const weather = ref<WeatherKind>('auto')
+const weather = ref<WeatherKind>('clear')
 const weatherPhase = ref<WeatherPhase>('clear')
 const timeMenuOpen = ref(false)
 const timeControlsRef = ref<HTMLElement | null>(null)
@@ -313,36 +313,163 @@ const isTouchDevice = ref(
 
 const primaryTouchAction = computed(() => {
   if (mountedAnimal.value) {
-    return { kind: 'dismount' as const, icon: ArrowUpFromLine, label: 'Turun', accent: 'mount' }
+    return { kind: 'dismount' as const, icon: ArrowUpFromLine, label: 'Turun', hint: `Turun dari ${mountedAnimal.value.label} (G)`, accent: 'mount' }
   }
   if (playerPosture.value === 'sitting') {
-    return { kind: 'stand' as const, icon: ArrowUpFromLine, label: 'Bangun', accent: 'furniture' }
+    return { kind: 'stand' as const, icon: ArrowUpFromLine, label: 'Bangun', hint: `Bangun dari ${postureSpotLabel.value ?? 'Kursi'} (R)`, accent: 'furniture' }
   }
   if (playerPosture.value === 'sleeping') {
-    return { kind: 'stand' as const, icon: Sunrise, label: 'Bangun', accent: 'furniture' }
+    return { kind: 'stand' as const, icon: Sunrise, label: 'Bangun', hint: 'Bangun Tidur (R)', accent: 'furniture' }
+  }
+  if (nearbyMount.value) {
+    return { kind: 'mount' as const, icon: Zap, label: 'Naik', hint: `Naik ${nearbyMount.value.label} (G)`, accent: 'mount' }
   }
   if (nearbyFurniture.value) {
     return nearbyFurniture.value.kind === 'bed'
-      ? { kind: 'furniture' as const, icon: BedDouble, label: 'Tidur', accent: 'furniture' }
-      : { kind: 'furniture' as const, icon: Armchair, label: 'Duduk', accent: 'furniture' }
+      ? { kind: 'furniture' as const, icon: BedDouble, label: 'Tidur', hint: `Tidur di ${nearbyFurniture.value.label} (R)`, accent: 'furniture' }
+      : { kind: 'furniture' as const, icon: Armchair, label: 'Duduk', hint: `Duduk di ${nearbyFurniture.value.label} (R)`, accent: 'furniture' }
   }
   if (nearbyInteract.value && !dialogue.value) {
+    const keyHint = nearbyDoor.value ? 'F' : 'E'
     return nearbyInteract.value.kind === 'npc'
-      ? { kind: 'npc' as const, icon: MessageCircle, label: 'Sapa', accent: 'talk' }
-      : { kind: 'animal' as const, icon: Hand, label: 'Elus', accent: 'pet' }
+      ? { kind: 'npc' as const, icon: MessageCircle, label: 'Sapa', hint: `Sapa ${nearbyInteract.value.label} (${keyHint})`, accent: 'talk' }
+      : { kind: 'animal' as const, icon: Hand, label: 'Elus', hint: `Elus ${nearbyInteract.value.label} (${keyHint})`, accent: 'pet' }
   }
   if (activeInterior.value) {
-    return { kind: 'exit' as const, icon: DoorOpen, label: 'Keluar', accent: 'door' }
+    return { kind: 'exit' as const, icon: DoorOpen, label: 'Keluar', hint: `Keluar dari ${activeInterior.value.label} (E)`, accent: 'door' }
   }
   if (nearbyDoor.value) {
-    return { kind: 'enter' as const, icon: DoorOpen, label: 'Masuk', accent: 'door' }
+    return { kind: 'enter' as const, icon: DoorOpen, label: 'Masuk', hint: `Masuk ${nearbyDoor.value.label} (E)`, accent: 'door' }
   }
-  return { kind: 'emote' as const, icon: Smile, label: 'Emote', accent: 'default' }
+  return { kind: 'emote' as const, icon: Smile, label: 'Emote', hint: 'Emote & ekspresi cepat', accent: 'default' }
+})
+
+const secondaryTouchActions = computed(() => {
+  const primary = primaryTouchAction.value.kind
+  const actions: Array<{ id: string; label: string; hint: string; icon: typeof Zap; accent: string; active?: boolean; run: () => void }> = []
+  // Contextual actions first so they sit closest to thumb reach
+  if (nearbyMount.value && !mountedAnimal.value && playerPosture.value === 'standing' && primary !== 'mount') {
+    actions.push({ id: 'mount', label: 'Naik', hint: `Naik ${nearbyMount.value.label} (G)`, icon: Zap, accent: 'mount', run: mountAnimal })
+  }
+  if (nearbyInteract.value && !dialogue.value && playerPosture.value === 'standing' && primary !== 'npc' && primary !== 'animal') {
+    const keyHint = nearbyDoor.value ? 'F' : 'E'
+    actions.push({
+      id: 'interact',
+      label: nearbyInteract.value.kind === 'npc' ? 'Sapa' : 'Elus',
+      hint: nearbyInteract.value.kind === 'npc'
+        ? `Sapa ${nearbyInteract.value.label} (${keyHint})`
+        : `Elus ${nearbyInteract.value.label} (${keyHint})`,
+      icon: nearbyInteract.value.kind === 'npc' ? MessageCircle : Hand,
+      accent: nearbyInteract.value.kind === 'npc' ? 'talk' : 'pet',
+      run: triggerInteract,
+    })
+  }
+  if (nearbyFurniture.value && playerPosture.value === 'standing' && primary !== 'furniture') {
+    actions.push({
+      id: 'furniture',
+      label: nearbyFurniture.value.kind === 'bed' ? 'Tidur' : 'Duduk',
+      hint: nearbyFurniture.value.kind === 'bed'
+        ? `Tidur di ${nearbyFurniture.value.label} (R)`
+        : `Duduk di ${nearbyFurniture.value.label} (R)`,
+      icon: nearbyFurniture.value.kind === 'bed' ? BedDouble : Armchair,
+      accent: 'furniture',
+      run: useFurniture,
+    })
+  }
+  if ((activeInterior.value || nearbyDoor.value) && playerPosture.value === 'standing' && primary !== 'enter' && primary !== 'exit') {
+    actions.push({
+      id: 'door',
+      label: activeInterior.value ? 'Keluar' : 'Masuk',
+      hint: activeInterior.value
+        ? `Keluar dari ${activeInterior.value.label} (E)`
+        : `Masuk ${nearbyDoor.value?.label} (E)`,
+      icon: DoorOpen,
+      accent: 'door',
+      run: toggleInterior,
+    })
+  }
+  // Persistent mobility & social orbs arranged around the same radial arc
+  actions.push({
+    id: 'sprint',
+    label: touchSprint.value ? 'Jalan' : 'Lari',
+    hint: touchSprint.value ? 'Mode Jalan (Shift)' : 'Lari Cepat (Shift)',
+    icon: Footprints,
+    accent: 'sprint',
+    active: touchSprint.value,
+    run: toggleTouchSprint,
+  })
+  actions.push({
+    id: 'pet',
+    label: 'Pet',
+    hint: 'Hewan pengikut (Follow Pet)',
+    icon: PawPrint,
+    accent: 'pet-toggle',
+    active: showPetBar.value || companionPet.value !== 'none',
+    run: () => {
+      showPetBar.value = !showPetBar.value
+      if (showPetBar.value) showEmoteBar.value = false
+    },
+  })
+  if (primary !== 'emote') {
+    actions.push({
+      id: 'emote',
+      label: 'Emote',
+      hint: 'Emote & ekspresi cepat',
+      icon: Smile,
+      accent: 'emote-toggle',
+      active: showEmoteBar.value,
+      run: () => {
+        showEmoteBar.value = !showEmoteBar.value
+        if (showEmoteBar.value) showPetBar.value = false
+      },
+    })
+  }
+  return actions
+})
+
+const orbitTouchActions = computed(() => {
+  const list = secondaryTouchActions.value
+  const count = list.length
+  if (!count) return []
+  // Center of primary 76×76 orb inside .touch-action-pad (inset 6px from right/bottom)
+  const cx = 44
+  const cy = 44
+  const spanDeg = count <= 2 ? 62 : count === 3 ? 92 : count === 4 ? 102 : count === 5 ? 108 : 112
+  const startDeg = (90 - spanDeg) * 0.5
+  const baseRadius = count <= 3 ? 82 : count === 4 ? 86 : count === 5 ? 92 : 98
+  const stepDeg = count > 1 ? spanDeg / (count - 1) : 0
+  const maxByChord = count > 1
+    ? Math.floor(2 * baseRadius * Math.sin(((stepDeg * Math.PI) / 180) * 0.5) - 5)
+    : 48
+  const targetSize = count <= 3 ? 48 : count === 4 ? 44 : count === 5 ? 40 : 36
+  const size = Math.max(30, Math.min(targetSize, maxByChord))
+  const iconSize = size >= 44 ? 19 : size >= 38 ? 16 : 14
+  const showLabel = size >= 34
+
+  return list.map((act, i) => {
+    const deg = count === 1 ? 45 : startDeg + stepDeg * i
+    const rad = (deg * Math.PI) / 180
+    const right = Math.round(cx + Math.cos(rad) * baseRadius - size * 0.5)
+    const bottom = Math.round(cy + Math.sin(rad) * baseRadius - size * 0.5)
+    return {
+      ...act,
+      size,
+      iconSize,
+      showLabel,
+      style: {
+        width: `${size}px`,
+        height: `${size}px`,
+        right: `${right}px`,
+        bottom: `${bottom}px`,
+      },
+    }
+  })
 })
 
 function onPrimaryTouchAction(): void {
   const act = primaryTouchAction.value.kind
   if (act === 'dismount') dismountAnimal()
+  else if (act === 'mount') mountAnimal()
   else if (act === 'stand') standUpPlayer()
   else if (act === 'furniture') useFurniture()
   else if (act === 'npc' || act === 'animal') triggerInteract()
@@ -1223,6 +1350,27 @@ async function save(): Promise<void> {
         <button class="mode-item" :class="{ active: mode === 'explore' }" @click="setMode('explore')"><span class="mode-icon">◉</span><span><strong>Jelajahi</strong><small>Berjalan di dunia</small></span><span class="mode-arrow">↗</span></button>
         <button class="mode-item" :class="{ active: mode === 'build' }" @click="setMode('build')"><span class="mode-icon">＋</span><span><strong>Bangun</strong><small>Tambah, geser, hapus</small></span><span class="mode-arrow">↗</span></button>
         <button class="mode-item" disabled><span class="mode-icon"><Clock :size="16" /></span><span><strong>Kreator</strong><small>Segera hadir</small></span></button>
+        <div v-if="mode === 'explore'" class="ui-switch-row character-row">
+          <span>Karakter</span>
+          <div class="sidebar-char-controls">
+            <select
+              class="sidebar-char-select"
+              :value="activeCharacter"
+              :disabled="characterLoading"
+              aria-label="Pilih karakter"
+              @change="switchCharacter(($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="char in characterList" :key="char.id" :value="char.id">{{ char.label }}</option>
+            </select>
+            <button
+              class="sidebar-char-edit"
+              title="Kustomisasi & tambah karakter"
+              @click="showCharacterEditor = true; sidebarOpen = false"
+            >
+              <Pencil :size="13" /> Kustom
+            </button>
+          </div>
+        </div>
         <div class="ui-switch-row">
           <span>Tampilan: <strong>{{ uiMode === 'compact' ? 'Ringkas' : 'Klasik' }}</strong></span>
           <button @click="toggleUiMode">{{ uiMode === 'compact' ? 'Pakai Klasik' : 'Pakai Ringkas' }}</button>
@@ -1262,11 +1410,23 @@ async function save(): Promise<void> {
               </button>
             </div>
             <div class="compact-cluster">
-              <div v-if="mode === 'explore'" class="compact-pill compact-char-pill">
-                <select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)">
-                  <option v-for="char in characterList" :key="char.id" :value="char.id">{{ char.label }}</option>
-                </select>
-                <button class="compact-char-edit" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true"><Pencil :size="14" /></button>
+              <div v-if="showPerfStats && !photoMode" class="perf-widget">
+                <button
+                  class="perf-badge"
+                  :class="fpsTone"
+                  title="Klik untuk lihat detail performa"
+                  @click="perfExpanded = !perfExpanded; if (perfExpanded) showActivities = false"
+                >
+                  <span class="perf-dot"></span>
+                  <strong>{{ renderStats.fps }} FPS</strong>
+                </button>
+                <div v-if="perfExpanded" class="perf-detail">
+                  <div><span>Draw calls</span><strong :class="{ warn: renderStats.calls > 150 }">{{ renderStats.calls }}</strong></div>
+                  <div><span>Triangles</span><strong>{{ renderStats.triangles.toLocaleString('id-ID') }}</strong></div>
+                  <div><span>Geometries</span><strong>{{ renderStats.geometries }}</strong></div>
+                  <div><span>Textures</span><strong>{{ renderStats.textures }}</strong></div>
+                  <div><span>Shaders</span><strong>{{ renderStats.programs }}</strong></div>
+                </div>
               </div>
               <div class="camera-menu-anchor">
                 <button class="compact-btn compact-cam-btn" :class="{ active: showCameraMenu }" :title="`Perspektif kamera: ${activeCameraLabel} (V)`" @click="showCameraMenu = !showCameraMenu">
@@ -1311,15 +1471,6 @@ async function save(): Promise<void> {
               <button title="Mode Foto (sembunyikan UI)" @click="togglePhotoMode"><Camera :size="16" /></button>
             </div>
           </div>
-          <div v-if="mode === 'explore'" class="character-picker">
-            <label class="character-picker-label">
-              <span>Karakter</span>
-              <select :value="activeCharacter" :disabled="characterLoading" aria-label="Pilih karakter" @change="switchCharacter(($event.target as HTMLSelectElement).value)">
-                <option v-for="char in characterList" :key="char.id" :value="char.id">{{ char.label }} · {{ char.role }}</option>
-              </select>
-            </label>
-            <button class="character-edit-btn" title="Kustomisasi & tambah karakter" @click="showCharacterEditor = true"><Pencil :size="13" /> Kustom</button>
-          </div>
           <div v-if="mode === 'build'" class="build-hint">{{ armedAsset ? `Klik tanah untuk menaruh ${armedAssetLabel}` : selectedEntity ? `Klik tanah untuk memindahkan ${selectedEntity.id}` : 'Klik objek untuk memilih / pilih aset di panel' }}</div>
           <div v-if="mode === 'explore'" class="location-toast"><span class="toast-icon"><MapPin :size="15" /></span><span><strong>{{ activeLocation.name }}</strong><small>{{ activeLocation.description }}</small></span></div>
           <div v-if="petToast" class="pet-toast" role="status" aria-live="polite">
@@ -1340,30 +1491,6 @@ async function save(): Promise<void> {
                 @click="chooseDialogueReply(choice)"
               >{{ choice.label }}</button>
             </div>
-          </div>
-          <div v-if="activeInterior || nearbyDoor || nearbyFurniture || nearbyMount || mountedAnimal || playerPosture !== 'standing' || (nearbyInteract && !dialogue)" class="door-prompt">
-            <button v-if="mountedAnimal" class="door-prompt-btn mount-exit" @click="dismountAnimal">
-              <span class="inline-icon-text"><ArrowUpFromLine :size="15" /> Turun dari {{ mountedAnimal.label }} <kbd>G</kbd></span>
-            </button>
-            <button v-else-if="nearbyMount && playerPosture === 'standing'" class="door-prompt-btn mount" @click="mountAnimal">
-              <span class="inline-icon-text"><Zap :size="15" /> Naik {{ nearbyMount.label }} <kbd>G</kbd></span>
-            </button>
-            <button v-if="playerPosture !== 'standing'" class="door-prompt-btn furniture-wake" @click="standUpPlayer">
-              <span v-if="playerPosture === 'sleeping'" class="inline-icon-text"><Sunrise :size="15" /> Bangun Tidur <kbd>R</kbd></span>
-              <span v-else class="inline-icon-text"><ArrowUpFromLine :size="15" /> Bangun dari {{ postureSpotLabel ?? 'Kursi' }} <kbd>R</kbd></span>
-            </button>
-            <button v-else-if="nearbyFurniture" class="door-prompt-btn furniture" @click="useFurniture">
-              <span v-if="nearbyFurniture.kind === 'bed'" class="inline-icon-text"><BedDouble :size="15" /> Tidur di {{ nearbyFurniture.label }} <kbd>R</kbd></span>
-              <span v-else class="inline-icon-text"><Armchair :size="15" /> Duduk di {{ nearbyFurniture.label }} <kbd>R</kbd></span>
-            </button>
-            <button v-if="nearbyInteract && !dialogue && playerPosture === 'standing'" class="door-prompt-btn interact" @click="triggerInteract">
-              <span v-if="nearbyInteract.kind === 'npc'" class="inline-icon-text"><MessageCircle :size="15" /> Sapa {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
-              <span v-else class="inline-icon-text"><Hand :size="15" /> Elus {{ nearbyInteract.label }} <kbd>{{ nearbyDoor ? 'F' : 'E' }}</kbd></span>
-            </button>
-            <button v-if="(activeInterior || nearbyDoor) && playerPosture === 'standing'" class="door-prompt-btn" @click="toggleInterior">
-              <span v-if="activeInterior" class="inline-icon-text"><DoorOpen :size="15" /> Keluar dari {{ activeInterior.label }} <kbd>E</kbd></span>
-              <span v-else class="inline-icon-text"><DoorOpen :size="15" /> Masuk {{ nearbyDoor?.label }} <kbd>E</kbd></span>
-            </button>
           </div>
           <MiniMap
             v-if="mode === 'explore' && !photoMode && !activeInterior"
@@ -1421,7 +1548,7 @@ async function save(): Promise<void> {
               <button class="photo-bar-btn exit inline-icon-text" @click="togglePhotoMode"><X :size="16" /> Keluar</button>
             </div>
           </div>
-          <div v-if="mode === 'explore' && !photoMode" class="emote-dock">
+          <div v-if="mode === 'explore' && !photoMode && (showPetBar || showEmoteBar)" class="emote-dock">
             <div v-if="showPetBar" class="emote-popover pet-popover">
               <button
                 v-for="p in PET_OPTIONS"
@@ -1447,42 +1574,27 @@ async function save(): Promise<void> {
                 <small>{{ em.label }}</small>
               </button>
             </div>
-            <div class="dock-toggle-row">
-              <button class="compact-icon-btn emote-toggle" :class="{ active: showPetBar || companionPet !== 'none' }" title="Hewan pengikut (Follow Pet)" @click="showPetBar = !showPetBar; if (showPetBar) showEmoteBar = false"><PawPrint :size="18" /></button>
-              <button class="compact-icon-btn emote-toggle" :class="{ active: showEmoteBar }" title="Emote & ekspresi cepat" @click="showEmoteBar = !showEmoteBar; if (showEmoteBar) showPetBar = false"><Smile :size="18" /></button>
-            </div>
           </div>
           <div class="touch-joystick" :class="{ 'is-active': joystickActive, 'is-touch-visible': isTouchDevice && mode === 'explore' && !photoMode }" @pointerdown="(event) => { (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); moveJoystick(event) }" @pointermove="(event) => { if ((event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) moveJoystick(event) }" @pointerup="releaseJoystick" @pointercancel="releaseJoystick"><div class="joystick-knob" :style="{ transform: joystickTransform }"></div></div>
-          <div v-if="mode === 'explore' && !photoMode" class="touch-action-pad" :class="{ 'is-touch-visible': isTouchDevice }">
+          <div v-if="mode === 'explore' && !photoMode" class="touch-action-pad">
             <button
-              class="touch-orb mini pet-orb"
-              :class="{ active: showPetBar || companionPet !== 'none' }"
-              title="Hewan pengikut"
-              @click="showPetBar = !showPetBar; if (showPetBar) showEmoteBar = false"
-            ><PawPrint :size="18" /></button>
-            <button
-              v-if="nearbyInteract && (activeInterior || nearbyDoor)"
-              class="touch-orb secondary door"
-              :title="activeInterior ? 'Keluar' : 'Masuk'"
-              @click="toggleInterior"
+              v-for="act in orbitTouchActions"
+              :key="act.id"
+              class="touch-orb orbit"
+              :class="[`accent-${act.accent}`, { active: act.active, compact: act.size <= 38 }]"
+              :style="act.style"
+              :aria-label="act.hint"
+              :title="act.hint"
+              @click="act.run()"
             >
-              <DoorOpen :size="20" />
-              <small>{{ activeInterior ? 'Keluar' : 'Masuk' }}</small>
-            </button>
-            <button
-              v-else
-              class="touch-orb secondary"
-              :class="{ active: touchSprint }"
-              title="Lari cepat"
-              @click="toggleTouchSprint"
-            >
-              <Footprints :size="20" />
-              <small>{{ touchSprint ? 'Jalan' : 'Lari' }}</small>
+              <component :is="act.icon" :size="act.iconSize" />
+              <small v-if="act.showLabel">{{ act.label }}</small>
             </button>
             <button
               class="touch-orb primary"
               :class="`accent-${primaryTouchAction.accent}`"
-              :aria-label="primaryTouchAction.label"
+              :aria-label="primaryTouchAction.hint"
+              :title="primaryTouchAction.hint"
               @click="onPrimaryTouchAction"
             >
               <component :is="primaryTouchAction.icon" :size="26" />
@@ -1492,37 +1604,31 @@ async function save(): Promise<void> {
           <div v-if="activityToast" class="activity-toast" role="status">
             <Check :size="14" /> {{ activityToast }}
           </div>
-          <div v-if="showPerfStats && !photoMode" class="perf-widget">
-            <button
-              class="perf-badge"
-              :class="fpsTone"
-              title="Klik untuk lihat detail Draw Calls / Triangles / Memori"
-              @click="perfExpanded = !perfExpanded"
-            >
-              <span class="perf-dot"></span>
-              <strong>{{ renderStats.fps }} FPS</strong>
-              <span class="perf-mini">{{ renderStats.calls }} calls</span>
-            </button>
-            <div v-if="perfExpanded" class="perf-detail">
-              <div><span>Draw calls</span><strong :class="{ warn: renderStats.calls > 150 }">{{ renderStats.calls }}</strong></div>
-              <div><span>Triangles</span><strong>{{ renderStats.triangles.toLocaleString('id-ID') }}</strong></div>
-              <div><span>Geometries</span><strong>{{ renderStats.geometries }}</strong></div>
-              <div><span>Textures</span><strong>{{ renderStats.textures }}</strong></div>
-              <div><span>Shaders</span><strong>{{ renderStats.programs }}</strong></div>
-            </div>
-          </div>
-          <div v-if="mode === 'explore' && !photoMode" class="activity-widget">
-            <button class="activity-toggle" :class="{ active: showActivities }" @click="showActivities = !showActivities">
-              <Sparkles :size="13" /> Aktivitas {{ activityDoneCount }}/{{ activityItems.length }}
-            </button>
-            <div v-if="showActivities" class="activity-popover">
-              <div v-for="item in activityItems" :key="item.id" class="activity-row" :class="{ done: item.done }">
-                <span class="activity-check"><Check v-if="item.done" :size="12" /></span>
-                <div class="activity-info">
-                  <strong>{{ item.label }}</strong>
-                  <small>{{ item.hint }}</small>
+          <div v-if="mode === 'explore' && !photoMode" class="top-right-meta">
+            <div class="activity-widget">
+              <button
+                class="activity-toggle"
+                :class="{ active: showActivities }"
+                :aria-label="`Aktivitas ${activityDoneCount}/${activityItems.length}`"
+                :title="`Aktivitas (${activityDoneCount}/${activityItems.length})`"
+                @click="showActivities = !showActivities; if (showActivities) perfExpanded = false"
+              >
+                <Sparkles :size="16" />
+                <span v-if="activityDoneCount > 0" class="activity-badge">{{ activityDoneCount }}</span>
+              </button>
+              <div v-if="showActivities" class="activity-popover">
+                <div class="activity-header">
+                  <strong>Aktivitas</strong>
+                  <span>{{ activityDoneCount }}/{{ activityItems.length }}</span>
                 </div>
-                <span class="activity-count">{{ item.progress }}/{{ item.target }}</span>
+                <div v-for="item in activityItems" :key="item.id" class="activity-row" :class="{ done: item.done }">
+                  <span class="activity-check"><Check v-if="item.done" :size="12" /></span>
+                  <div class="activity-info">
+                    <strong>{{ item.label }}</strong>
+                    <small>{{ item.hint }}</small>
+                  </div>
+                  <span class="activity-count">{{ item.progress }}/{{ item.target }}</span>
+                </div>
               </div>
             </div>
           </div>

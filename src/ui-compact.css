@@ -361,38 +361,84 @@
   color: #9bf3bf;
 }
 
-.perf-widget {
+.ui-switch-row.character-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.sidebar-char-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-char-select {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 23, 33, 0.85);
+  color: #eef4fb;
+  font: 600 11px 'DM Sans', sans-serif;
+}
+
+.sidebar-char-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  white-space: nowrap;
+}
+
+.top-right-meta {
   position: absolute;
   z-index: 17;
-  bottom: max(50px, calc(env(safe-area-inset-bottom) + 46px));
+  top: max(176px, calc(env(safe-area-inset-top) + 166px));
   left: max(12px, env(safe-area-inset-left));
+  right: auto;
   display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: flex-start;
   gap: 6px;
+}
+
+@media (max-width: 780px) {
+  .top-right-meta {
+    top: max(152px, calc(env(safe-area-inset-top) + 142px));
+  }
+}
+
+.perf-widget {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  z-index: 20;
 }
 
 .perf-badge {
+  height: 36px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(16, 23, 33, 0.82);
-  color: #e6eef8;
-  font: 600 11px 'DM Sans', sans-serif;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 24, 34, 0.45);
+  color: #f4f8fc;
+  font: 600 11.5px 'DM Sans', sans-serif;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
 }
 
 .perf-badge strong {
-  font-variant-numeric: tabular-nums;
-}
-
-.perf-mini {
-  color: rgba(230, 238, 248, 0.68);
-  font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -412,16 +458,21 @@
 }
 
 .perf-detail {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 22;
   min-width: 170px;
   padding: 8px 10px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(16, 23, 33, 0.9);
+  background: rgba(16, 23, 33, 0.92);
   backdrop-filter: blur(10px);
   display: grid;
   gap: 4px;
   font-size: 11px;
   color: rgba(230, 238, 248, 0.78);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
 }
 
 .perf-detail > div {
@@ -645,29 +696,6 @@
   top: max(56px, calc(env(safe-area-inset-top) + 48px));
 }
 
-.door-prompt {
-  position: absolute;
-  z-index: 15;
-  left: auto;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(14px, env(safe-area-inset-bottom));
-  transform: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.door-prompt-btn.interact {
-  border-color: rgba(241, 196, 15, 0.4);
-  background: rgba(58, 48, 20, 0.16);
-  color: #fff3bd;
-}
-
-.door-prompt-btn.interact:hover {
-  background: rgba(68, 56, 26, 0.42);
-}
-
 .pet-toast {
   position: absolute;
   z-index: 18;
@@ -765,9 +793,9 @@
 /* ---------------- Quick Emote Bar ---------------- */
 .emote-dock {
   position: absolute;
-  z-index: 16;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(68px, calc(env(safe-area-inset-bottom) + 62px));
+  z-index: 18;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(188px, calc(env(safe-area-inset-bottom) + 178px));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -816,12 +844,6 @@
   border-color: rgba(46, 204, 113, 0.58);
 }
 
-.dock-toggle-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .pet-popover {
   grid-template-columns: repeat(4, minmax(52px, 1fr));
 }
@@ -844,7 +866,7 @@
 .app-shell.photo-mode .location-toast,
 .app-shell.photo-mode .touch-joystick,
 .app-shell.photo-mode .time-controls,
-.app-shell.photo-mode .door-prompt,
+.app-shell.photo-mode .touch-action-pad,
 .app-shell.photo-mode .npc-dialogue,
 .app-shell.photo-mode .crosshair,
 .app-shell.photo-mode .sidebar,
@@ -1032,46 +1054,80 @@
 }
 
 .activity-widget {
-  position: absolute;
-  z-index: 16;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  left: max(12px, env(safe-area-inset-left));
+  position: relative;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
 }
 
 .activity-toggle {
+  position: relative;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(16, 23, 33, 0.8);
-  color: #e6eef7;
-  font: 600 11px 'DM Sans', sans-serif;
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 23, 33, 0.82);
+  color: #fde68a;
   backdrop-filter: blur(10px);
   cursor: pointer;
 }
 
 .activity-toggle.active {
-  border-color: rgba(241, 196, 15, 0.65);
-  color: #fde68a;
+  border-color: rgba(241, 196, 15, 0.72);
+  background: rgba(44, 38, 20, 0.9);
+}
+
+.activity-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #2ecc71;
+  color: #0b1610;
+  font: 700 9.5px/15px 'DM Sans', sans-serif;
+  text-align: center;
+  border: 1px solid rgba(12, 18, 26, 0.85);
 }
 
 .activity-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  z-index: 22;
   width: 228px;
   padding: 8px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(15, 22, 32, 0.9);
+  background: rgba(15, 22, 32, 0.92);
   backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   gap: 6px;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
+}
+
+.activity-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  color: #eef4fb;
+}
+
+.activity-header span {
+  font-weight: 700;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
 }
 
 .activity-row {
@@ -1196,18 +1252,14 @@
 }
 
 .touch-action-pad {
-  display: none;
+  display: block;
   position: absolute;
   z-index: 16;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  width: 158px;
-  height: 152px;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 176px;
+  height: 176px;
   pointer-events: none;
-}
-
-.touch-action-pad.is-touch-visible {
-  display: block;
 }
 
 .touch-orb {
@@ -1239,8 +1291,8 @@
 }
 
 .touch-orb.primary {
-  right: 4px;
-  bottom: 4px;
+  right: 6px;
+  bottom: 6px;
   width: 76px;
   height: 76px;
 }
@@ -1290,69 +1342,78 @@
   color: #fff2e0;
 }
 
-.touch-orb.secondary {
-  left: 14px;
-  bottom: 8px;
-  width: 54px;
-  height: 54px;
+.touch-orb.orbit {
+  opacity: 0.82;
+  transition: width 0.16s ease, height 0.16s ease, right 0.16s ease, bottom 0.16s ease, opacity 0.14s ease, transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
-.touch-orb.secondary span {
-  font-size: 19px;
-  line-height: 1.05;
+.touch-orb.orbit small {
+  font: 700 9px/1 'DM Sans', sans-serif;
+  letter-spacing: 0.1px;
 }
 
-.touch-orb.secondary small {
-  font: 700 9px 'DM Sans', sans-serif;
+.touch-orb.orbit.compact small {
+  font-size: 7.5px;
 }
 
-.touch-orb.secondary.active {
-  opacity: 0.88;
-  border-color: rgba(46, 204, 113, 0.58);
-  background: rgba(24, 78, 50, 0.24);
+.touch-orb.orbit.active,
+.touch-orb.orbit.accent-sprint.active {
+  opacity: 0.94;
+  border-color: rgba(46, 204, 113, 0.72);
+  background: rgba(24, 78, 50, 0.42);
   color: #c8f9dc;
 }
 
-.touch-orb.secondary.door {
-  opacity: 0.88;
-  border-color: rgba(46, 204, 113, 0.55);
-  background: rgba(18, 68, 44, 0.2);
+.touch-orb.orbit.accent-pet-toggle.active,
+.touch-orb.orbit.accent-emote-toggle.active {
+  opacity: 0.94;
+  border-color: rgba(241, 196, 15, 0.68);
+  background: rgba(74, 56, 18, 0.42);
+  color: #fde68a;
 }
 
-.touch-orb.mini.pet-orb {
-  right: 16px;
-  top: 4px;
-  width: 44px;
-  height: 44px;
-  font-size: 18px;
+.touch-orb.orbit.accent-mount {
+  opacity: 0.92;
+  border-color: rgba(253, 186, 116, 0.68);
+  background: rgba(124, 45, 18, 0.42);
+  color: #fff2e0;
 }
 
-.touch-orb.mini.active {
-  opacity: 0.88;
-  border-color: rgba(241, 196, 15, 0.55);
-  background: rgba(74, 56, 18, 0.24);
+.touch-orb.orbit.accent-talk {
+  opacity: 0.92;
+  border-color: rgba(241, 196, 15, 0.65);
+  background: rgba(82, 62, 16, 0.42);
+  color: #fff2b8;
+}
+
+.touch-orb.orbit.accent-pet {
+  opacity: 0.92;
+  border-color: rgba(255, 148, 178, 0.68);
+  background: rgba(82, 26, 48, 0.42);
+  color: #ffe0ea;
+}
+
+.touch-orb.orbit.accent-door {
+  opacity: 0.92;
+  border-color: rgba(46, 204, 113, 0.68);
+  background: rgba(18, 68, 44, 0.42);
+  color: #dcffe9;
+}
+
+.touch-orb.orbit.accent-furniture {
+  opacity: 0.92;
+  border-color: rgba(125, 211, 252, 0.68);
+  background: rgba(30, 58, 95, 0.42);
+  color: #e8f6ff;
 }
 
 @media (hover: none) and (pointer: coarse) {
-  .touch-action-pad {
-    display: block;
-  }
-  .app-shell[data-ui='compact'] .door-prompt {
-    display: none;
-  }
   .app-shell[data-ui='compact'] .touch-joystick {
     display: grid;
     left: max(22px, env(safe-area-inset-left));
     bottom: max(20px, env(safe-area-inset-bottom));
     width: 112px;
     height: 112px;
-  }
-  .app-shell[data-ui='compact'] .emote-dock {
-    bottom: max(172px, calc(env(safe-area-inset-bottom) + 162px));
-    right: max(16px, env(safe-area-inset-right));
-  }
-  .app-shell[data-ui='compact'] .emote-dock .dock-toggle-row {
-    display: none;
   }
 }
 
@@ -1372,37 +1433,6 @@
     bottom: max(10px, env(safe-area-inset-bottom));
     right: max(14px, env(safe-area-inset-right));
   }
-}
-
-.door-prompt-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border-radius: 99px;
-  border: 1px solid rgba(46, 204, 113, 0.4);
-  background: rgba(16, 26, 36, 0.16);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  color: #ecfff3;
-  font: 600 12px 'DM Sans', sans-serif;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.14s ease, border-color 0.14s ease;
-}
-
-.door-prompt-btn:hover {
-  background: rgba(34, 62, 50, 0.42);
-}
-
-.door-prompt-btn kbd {
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.14);
-  font: 700 10px 'DM Sans', sans-serif;
-  color: #ffffff;
 }
 
 /* ---------------- Responsive Android / Mobile Tuning ---------------- */
@@ -1547,58 +1577,4 @@
 
 .camera-option-check {
   color: #4ade80;
-}
-
-/* ---------------- Furniture Sit / Sleep / Wake Buttons ---------------- */
-.door-prompt-btn.furniture {
-  background: rgba(30, 58, 95, 0.16);
-  border-color: rgba(125, 211, 252, 0.4);
-  color: #e8f6ff;
-}
-
-.door-prompt-btn.furniture:hover {
-  background: rgba(37, 74, 122, 0.42);
-}
-
-.door-prompt-btn.furniture-wake {
-  background: rgba(120, 53, 15, 0.16);
-  border-color: rgba(252, 211, 77, 0.4);
-  color: #fff6d1;
-}
-
-.door-prompt-btn.furniture-wake:hover {
-  background: rgba(146, 64, 14, 0.42);
-}
-
-.touch-action-orb.furniture {
-  border-color: rgba(125, 211, 252, 0.46);
-  background: rgba(30, 58, 95, 0.22);
-  color: #e0f2fe;
-}
-
-/* ---------------- Animal Riding (Mount / Dismount) Buttons ---------------- */
-.door-prompt-btn.mount {
-  background: rgba(124, 45, 18, 0.16);
-  border-color: rgba(253, 186, 116, 0.4);
-  color: #fff2e0;
-}
-
-.door-prompt-btn.mount:hover {
-  background: rgba(154, 52, 18, 0.42);
-}
-
-.door-prompt-btn.mount-exit {
-  background: rgba(88, 28, 135, 0.16);
-  border-color: rgba(216, 180, 254, 0.4);
-  color: #f6eeff;
-}
-
-.door-prompt-btn.mount-exit:hover {
-  background: rgba(107, 33, 168, 0.42);
-}
-
-.touch-action-orb.mount {
-  border-color: rgba(253, 186, 116, 0.46);
-  background: rgba(124, 45, 18, 0.22);
-  color: #ffedd5;
 }

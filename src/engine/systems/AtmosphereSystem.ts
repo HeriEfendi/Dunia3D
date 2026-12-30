@@ -24,7 +24,7 @@ function randomBetween(min: number, max: number): number {
  */
 export class AtmosphereSystem {
   readonly group = new THREE.Group()
-  private mode: WeatherKind = 'auto'
+  private mode: WeatherKind = 'clear'
   private phase: WeatherPhase = 'clear'
   private phaseTimer = randomBetween(32, 65)
   private cloudCover = 0
