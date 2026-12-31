@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeCanvasTexture } from '../../core/canvas'
 import { seededNoise } from '../../core/noise'
+import { makeSurfaceMaterial } from '../../core/performance'
 
 const geoCache = new Map<string, THREE.BufferGeometry>()
-const matCache = new Map<string, THREE.MeshStandardMaterial>()
+const matCache = new Map<string, THREE.MeshStandardMaterial | THREE.MeshLambertMaterial>()
 const spotTexCache = new Map<string, THREE.CanvasTexture>()
 const isCoarsePointer = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
 
@@ -19,11 +20,11 @@ export function roundedBox(w: number, h: number, d: number, segments: number, ra
   return geo
 }
 
-export function solidMat(color: string, roughness = 0.56, metalness = 0): THREE.MeshStandardMaterial {
+export function solidMat(color: string, roughness = 0.56, metalness = 0): THREE.MeshStandardMaterial | THREE.MeshLambertMaterial {
   const key = `asm:${color}:${roughness}:${metalness}`
   let mat = matCache.get(key)
   if (!mat) {
-    mat = new THREE.MeshStandardMaterial({ color, roughness, metalness })
+    mat = makeSurfaceMaterial({ color, roughness, metalness })
     matCache.set(key, mat)
   }
   return mat

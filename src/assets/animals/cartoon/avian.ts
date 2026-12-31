@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { attachBlobShadow } from '../../core/performance'
 import { addCartoonAnimalEye, addCartoonBox, solidMat } from './common'
 import type { CartoonAnimalRig } from './quadruped'
 
@@ -126,6 +127,7 @@ export function createCartoonChicken(seed = 1): THREE.Group {
   }
 
   root.userData.animation = rig
+  attachBlobShadow(root, 0.28, 0.34, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -226,6 +228,7 @@ export function createCartoonRooster(seed = 1): THREE.Group {
       tailPivot.rotation.x = Math.sin(time * 3.8) * 0.08 * (1 - sleepBlend)
     },
   }
+  attachBlobShadow(root, 0.32, 0.38, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -301,6 +304,7 @@ export function createCartoonChick(seed = 1): THREE.Group {
       headPivot.rotation.y = (!moving && !grazing ? Math.sin(time * 2.2) * 0.35 : 0) * (1 - sleepBlend) + 0.45 * sleepBlend
     },
   }
+  attachBlobShadow(root, 0.16, 0.2, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -430,6 +434,7 @@ function buildCartoonWaterfowl(seed: number, config: WaterfowlConfig): THREE.Gro
   }
 
   root.userData.animation = rig
+  attachBlobShadow(root, 0.32, 0.4, 0.015)
   root.userData.dispose = () => undefined
   return root
 }

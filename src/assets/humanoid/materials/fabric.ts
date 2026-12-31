@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { makeCanvasTexture, makeLinearCanvasTexture } from '../../core/canvas'
 import { seededNoise } from '../../core/noise'
+import { makeSurfaceMaterial } from '../../core/performance'
 export type FabricKind = 'plaid' | 'denim' | 'straw' | 'plain'
 type FabricMaps = { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture }
 const cache = new Map<string, FabricMaps>()
@@ -86,9 +87,10 @@ export function makeFabricMaps(kind: FabricKind, baseColor?: string): FabricMaps
   return maps
 }
 
-export function makeFabricMaterial(kind: FabricKind, baseColor?: string): THREE.MeshStandardMaterial {
+export function makeFabricMaterial(kind: FabricKind, baseColor?: string): THREE.MeshStandardMaterial | THREE.MeshLambertMaterial {
   const maps = makeFabricMaps(kind, baseColor)
-  return new THREE.MeshStandardMaterial({
+  return makeSurfaceMaterial({
+    color: 0xffffff,
     map: maps.map,
     bumpMap: maps.bumpMap,
     bumpScale: kind === 'straw' ? 0.035 : 0.018,

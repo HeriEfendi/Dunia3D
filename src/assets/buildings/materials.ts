@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { buildTexturePair } from '../core/canvas'
 
-const materialCache = new Map<string, THREE.MeshStandardMaterial>()
+type BuildingMaterial = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
+const materialCache = new Map<string, BuildingMaterial>()
 
-export function getWoodSidingMaterial(color: number, repeatX = 2, repeatY = 1, vertical = true): THREE.MeshStandardMaterial {
+export function getWoodSidingMaterial(color: number, repeatX = 2, repeatY = 1, vertical = true): BuildingMaterial {
   const key = `wood:${color}:${repeatX}:${repeatY}:${vertical}`
   const cached = materialCache.get(key)
   if (cached) return cached
@@ -53,12 +54,12 @@ export function getWoodSidingMaterial(color: number, repeatX = 2, repeatY = 1, v
     color ^ (vertical ? 101 : 211),
   )
 
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.018, roughness: 0.58 })
+  const m = new THREE.MeshLambertMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.018 })
   materialCache.set(key, m)
   return m
 }
 
-export function getRoofMaterial(kind: 'metal' | 'shingle' | 'slate', color: number, repeatX = 3, repeatY = 2): THREE.MeshStandardMaterial {
+export function getRoofMaterial(kind: 'metal' | 'shingle' | 'slate', color: number, repeatX = 3, repeatY = 2): BuildingMaterial {
   const key = `roof:${kind}:${color}:${repeatX}:${repeatY}`
   const cached = materialCache.get(key)
   if (cached) return cached
@@ -104,18 +105,24 @@ export function getRoofMaterial(kind: 'metal' | 'shingle' | 'slate', color: numb
     color ^ 409,
   )
 
-  const m = new THREE.MeshStandardMaterial({
-    map: pair.map,
-    bumpMap: pair.bumpMap,
-    bumpScale: kind === 'metal' ? 0.022 : 0.025,
-    roughness: kind === 'metal' ? 0.36 : 0.54,
-    metalness: kind === 'metal' ? 0.28 : 0.02,
-  })
+  const m = kind === 'metal'
+    ? new THREE.MeshStandardMaterial({
+      map: pair.map,
+      bumpMap: pair.bumpMap,
+      bumpScale: 0.022,
+      roughness: 0.36,
+      metalness: 0.28,
+    })
+    : new THREE.MeshLambertMaterial({
+      map: pair.map,
+      bumpMap: pair.bumpMap,
+      bumpScale: 0.025,
+    })
   materialCache.set(key, m)
   return m
 }
 
-export function getStoneMaterial(color = 0x8b8a83, repeatX = 3, repeatY = 1): THREE.MeshStandardMaterial {
+export function getStoneMaterial(color = 0x8b8a83, repeatX = 3, repeatY = 1): BuildingMaterial {
   const key = `stone:${color}:${repeatX}:${repeatY}`
   const cached = materialCache.get(key)
   if (cached) return cached
@@ -150,12 +157,12 @@ export function getStoneMaterial(color = 0x8b8a83, repeatX = 3, repeatY = 1): TH
     color ^ 613,
   )
 
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.024, roughness: 0.62 })
+  const m = new THREE.MeshLambertMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.024 })
   materialCache.set(key, m)
   return m
 }
 
-export function getStuccoMaterial(color = 0xf0e6d0, repeatX = 2, repeatY = 2): THREE.MeshStandardMaterial {
+export function getStuccoMaterial(color = 0xf0e6d0, repeatX = 2, repeatY = 2): BuildingMaterial {
   const key = `stucco:${color}:${repeatX}:${repeatY}`
   const cached = materialCache.get(key)
   if (cached) return cached
@@ -179,7 +186,7 @@ export function getStuccoMaterial(color = 0xf0e6d0, repeatX = 2, repeatY = 2): T
     color ^ 733,
   )
 
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.014, roughness: 0.58 })
+  const m = new THREE.MeshLambertMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.014 })
   materialCache.set(key, m)
   return m
 }
@@ -187,7 +194,7 @@ export function getStuccoMaterial(color = 0xf0e6d0, repeatX = 2, repeatY = 2): T
 export function getCorrugatedMetalMaterial(color = 0xbac5cd, repeatX = 4, repeatY = 2): THREE.MeshStandardMaterial {
   const key = `galv:${color}:${repeatX}:${repeatY}`
   const cached = materialCache.get(key)
-  if (cached) return cached
+  if (cached) return cached as THREE.MeshStandardMaterial
 
   const baseHex = `#${color.toString(16).padStart(6, '0')}`
   const pair = buildTexturePair(
@@ -228,13 +235,13 @@ export function getCorrugatedMetalMaterial(color = 0xbac5cd, repeatX = 4, repeat
 export function getWindowGlassMaterial(): THREE.MeshStandardMaterial {
   const key = 'window:glass'
   const cached = materialCache.get(key)
-  if (cached) return cached
+  if (cached) return cached as THREE.MeshStandardMaterial
   const m = new THREE.MeshStandardMaterial({ color: 0x6ec5f5, emissive: 0x1e4e70, emissiveIntensity: 0.28, roughness: 0.14, metalness: 0.22 })
   materialCache.set(key, m)
   return m
 }
 
-export function getBrickMaterial(color = 0x8e4232, repeatX = 1.5, repeatY = 2.5): THREE.MeshStandardMaterial {
+export function getBrickMaterial(color = 0x8e4232, repeatX = 1.5, repeatY = 2.5): BuildingMaterial {
   const key = `brick:${color}:${repeatX}:${repeatY}`
   const cached = materialCache.get(key)
   if (cached) return cached
@@ -261,12 +268,12 @@ export function getBrickMaterial(color = 0x8e4232, repeatX = 1.5, repeatY = 2.5)
     },
     color ^ 941,
   )
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.02, roughness: 0.58 })
+  const m = new THREE.MeshLambertMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.02 })
   materialCache.set(key, m)
   return m
 }
 
-export function getBarkMaterial(color = 0x563c27, repeatX = 1.5, repeatY = 2.2): THREE.MeshStandardMaterial {
+export function getBarkMaterial(color = 0x563c27, repeatX = 1.5, repeatY = 2.2): BuildingMaterial {
   const key = `bark:${color}:${repeatX}:${repeatY}`
   const cached = materialCache.get(key)
   if (cached) return cached
@@ -288,12 +295,12 @@ export function getBarkMaterial(color = 0x563c27, repeatX = 1.5, repeatY = 2.2):
     },
     color ^ 1223,
   )
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.026, roughness: 0.66 })
+  const m = new THREE.MeshLambertMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.026 })
   materialCache.set(key, m)
   return m
 }
 
-export function getHayMaterial(): THREE.MeshStandardMaterial {
+export function getHayMaterial(): BuildingMaterial {
   const key = 'hay:bale'
   const cached = materialCache.get(key)
   if (cached) return cached
@@ -316,7 +323,7 @@ export function getHayMaterial(): THREE.MeshStandardMaterial {
     },
     1447,
   )
-  const m = new THREE.MeshStandardMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.022, roughness: 0.68 })
+  const m = new THREE.MeshLambertMaterial({ map: pair.map, bumpMap: pair.bumpMap, bumpScale: 0.022 })
   materialCache.set(key, m)
   return m
 }
@@ -324,7 +331,7 @@ export function getHayMaterial(): THREE.MeshStandardMaterial {
 export function getIronMaterial(): THREE.MeshStandardMaterial {
   const key = 'iron:dark'
   const cached = materialCache.get(key)
-  if (cached) return cached
+  if (cached) return cached as THREE.MeshStandardMaterial
   const m = new THREE.MeshStandardMaterial({ color: 0x3b444d, roughness: 0.42, metalness: 0.58 })
   materialCache.set(key, m)
   return m

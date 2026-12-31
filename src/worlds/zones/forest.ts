@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { solidMat } from '../../assets/animals/cartoon'
+import { createInstancedGroup, mergeStaticByMaterial } from '../../assets/core'
 import {
   addGableWall,
   addPitchedRoof,
@@ -13,7 +14,6 @@ import {
   type CartoonHumanProfile,
 } from '../../assets/humanoid'
 import {
-  addCanopyClusters,
   createBushCluster,
   createFlaredTrunk,
   createScallopedCone,
@@ -73,61 +73,6 @@ function createTargetTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
-}
-
-function addPineTree(
-  parent: THREE.Object3D,
-  x: number,
-  z: number,
-  scale: number,
-  barkMat: THREE.Material,
-  pineMats: THREE.Material[],
-): void {
-  const tree = new THREE.Group()
-  tree.position.set(x, 0, z)
-  tree.scale.setScalar(scale)
-  tree.add(createFlaredTrunk(3.1, 0.2, 0.34, barkMat))
-  const tier1 = new THREE.Mesh(createScallopedCone(2.15, 2.7, 9, 6, 0.24), pineMats[0]!)
-  tier1.position.y = 3.2
-  tier1.castShadow = true
-  tier1.receiveShadow = true
-  tree.add(tier1)
-  const tier2 = new THREE.Mesh(createScallopedCone(1.65, 2.3, 9, 5, 0.2), pineMats[1]!)
-  tier2.position.y = 4.65
-  tier2.castShadow = true
-  tier2.receiveShadow = true
-  tree.add(tier2)
-  const tier3 = new THREE.Mesh(createScallopedCone(1.08, 1.85, 8, 5, 0.14), pineMats[2]!)
-  tier3.position.y = 5.95
-  tier3.castShadow = true
-  tier3.receiveShadow = true
-  tree.add(tier3)
-  parent.add(tree)
-}
-
-function addBroadleafTree(
-  parent: THREE.Object3D,
-  x: number,
-  z: number,
-  scale: number,
-  barkMat: THREE.Material,
-  leafMats: THREE.Material[],
-): void {
-  const tree = new THREE.Group()
-  tree.position.set(x, 0, z)
-  tree.scale.setScalar(scale)
-  tree.add(createFlaredTrunk(2.7, 0.22, 0.36, barkMat))
-  addCanopyClusters(
-    tree,
-    [
-      { pos: [0, 3.6, 0], scale: [1.55, 1.25, 1.5], matIndex: 0 },
-      { pos: [0.95, 3.2, 0.5], scale: [1.1, 0.9, 1.0], matIndex: 1 },
-      { pos: [-0.9, 3.3, -0.45], scale: [1.05, 0.9, 1.1], matIndex: 2 },
-      { pos: [0.1, 4.45, -0.2], scale: [1.0, 0.8, 0.95], matIndex: 1 },
-    ],
-    leafMats,
-  )
-  parent.add(tree)
 }
 
 function addHuntingLodge(parent: THREE.Object3D): void {
@@ -213,6 +158,8 @@ function addHuntingLodge(parent: THREE.Object3D): void {
   crate2.rotation.y = 0.28
   crate2.castShadow = true
   lodge.add(crate2)
+
+  mergeStaticByMaterial(lodge)
 }
 
 function addTargetStand(parent: THREE.Object3D, x: number, z: number, rotY = 0): void {
@@ -234,10 +181,11 @@ function addTargetStand(parent: THREE.Object3D, x: number, z: number, rotY = 0):
 
   const face = new THREE.Mesh(
     new THREE.CircleGeometry(0.7, 16),
-    new THREE.MeshStandardMaterial({ map: createTargetTexture(), roughness: 0.78 }),
+    new THREE.MeshLambertMaterial({ map: createTargetTexture() }),
   )
   face.position.set(0, 1.35, 0.14)
   stand.add(face)
+  mergeStaticByMaterial(stand)
   parent.add(stand)
 }
 
@@ -277,10 +225,9 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
 
   // Forest floor meadow & clearing
   const { map: grassMap } = createGrassTextures()
-  const floorMat = new THREE.MeshStandardMaterial({
+  const floorMat = new THREE.MeshLambertMaterial({
     map: grassMap,
     color: 0x5b8f4d,
-    roughness: 0.94,
   })
   const floor = new THREE.Mesh(new THREE.CircleGeometry(56, 36), floorMat)
   floor.rotation.x = -Math.PI / 2
@@ -289,10 +236,9 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
   detail.add(floor)
 
   // Dirt clearing around the hunting camp & entrance trail
-  const dirtMat = new THREE.MeshStandardMaterial({
+  const dirtMat = new THREE.MeshLambertMaterial({
     map: createDirtTexture(2, 2, 113),
     color: 0xb7996e,
-    roughness: 0.88,
   })
   const clearing = new THREE.Mesh(new THREE.CircleGeometry(12.5, 24), dirtMat)
   clearing.rotation.x = -Math.PI / 2
@@ -324,11 +270,12 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
   }
   const board = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 1.0, 0.14),
-    new THREE.MeshStandardMaterial({ map: createSignTexture('HUTAN BERBURU', 'Area Satwa Liar'), roughness: 0.8 }),
+    new THREE.MeshLambertMaterial({ map: createSignTexture('HUTAN BERBURU', 'Area Satwa Liar') }),
   )
   board.position.y = 1.95
   board.castShadow = true
   signGroup.add(board)
+  mergeStaticByMaterial(signGroup)
   detail.add(signGroup)
 
   // Campfire ring with animated ember glow
@@ -388,8 +335,19 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
     [9.6, -4.6, 0.75], // target 2
   ]
 
-  // Deterministic forest ring & glade trees (leaving camp & east road open)
+  // Deterministic forest ring & glade trees (instanced so dozens of trees cost only a few draw calls)
   const placedTrees: Array<[number, number]> = []
+  const pineTrunkMatrices: THREE.Matrix4[] = []
+  const pineTier1Matrices: THREE.Matrix4[] = []
+  const pineTier2Matrices: THREE.Matrix4[] = []
+  const pineTier3Matrices: THREE.Matrix4[] = []
+  const broadTrunkMatrices: THREE.Matrix4[] = []
+  const broadCanopyMatrices: [THREE.Matrix4[], THREE.Matrix4[], THREE.Matrix4[]] = [[], [], []]
+  const tmpPos = new THREE.Vector3()
+  const tmpQuat = new THREE.Quaternion()
+  const tmpEuler = new THREE.Euler()
+  const tmpScale = new THREE.Vector3()
+
   for (let i = 0; i < 95; i++) {
     const angle = rand() * Math.PI * 2
     const radius = 15.5 + rand() * 36.5
@@ -406,14 +364,55 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
     placedTrees.push([tx, tz])
     const s = 0.88 + rand() * 0.58
     if (rand() < 0.68) {
-      addPineTree(detail, tx, tz, s, barkMat, pineMats)
+      pineTrunkMatrices.push(new THREE.Matrix4().compose(tmpPos.set(tx, 1.55 * s, tz), tmpQuat.identity(), tmpScale.set(s, s, s)))
+      pineTier1Matrices.push(new THREE.Matrix4().compose(tmpPos.set(tx, 3.2 * s, tz), tmpQuat.identity(), tmpScale.set(s, s, s)))
+      pineTier2Matrices.push(new THREE.Matrix4().compose(tmpPos.set(tx, 4.65 * s, tz), tmpQuat.identity(), tmpScale.set(s, s, s)))
+      pineTier3Matrices.push(new THREE.Matrix4().compose(tmpPos.set(tx, 5.95 * s, tz), tmpQuat.identity(), tmpScale.set(s, s, s)))
     } else {
-      addBroadleafTree(detail, tx, tz, s, barkMat, leafMats)
+      broadTrunkMatrices.push(new THREE.Matrix4().compose(tmpPos.set(tx, 1.35 * s, tz), tmpQuat.identity(), tmpScale.set(s, s, s)))
+      const clusters: Array<{ pos: [number, number, number]; scale: [number, number, number]; matIndex: number }> = [
+        { pos: [0, 3.6, 0], scale: [1.55, 1.25, 1.5], matIndex: 0 },
+        { pos: [0.95, 3.2, 0.5], scale: [1.1, 0.9, 1.0], matIndex: 1 },
+        { pos: [-0.9, 3.3, -0.45], scale: [1.05, 0.9, 1.1], matIndex: 2 },
+        { pos: [0.1, 4.45, -0.2], scale: [1.0, 0.8, 0.95], matIndex: 1 },
+      ]
+      for (const c of clusters) {
+        tmpEuler.set(c.pos[0] * 0.4, c.pos[2] * 0.6, c.pos[1] * 0.2)
+        tmpQuat.setFromEuler(tmpEuler)
+        broadCanopyMatrices[c.matIndex]!.push(
+          new THREE.Matrix4().compose(
+            tmpPos.set(tx + c.pos[0] * s, c.pos[1] * s, tz + c.pos[2] * s),
+            tmpQuat,
+            tmpScale.set(c.scale[0] * s, c.scale[1] * s, c.scale[2] * s),
+          ),
+        )
+      }
     }
     obstacleCircles.push([tx, tz, 0.55 * s])
   }
 
-  // Mossy boulders, bushes, and forest mushrooms
+  if (pineTrunkMatrices.length > 0) {
+    const pineTrunkGeo = createFlaredTrunk(3.1, 0.2, 0.34, barkMat).geometry
+    detail.add(createInstancedGroup(pineTrunkGeo, barkMat, pineTrunkMatrices, { name: 'ForestPineTrunks' }))
+    detail.add(createInstancedGroup(createScallopedCone(2.15, 2.7, 9, 6, 0.24), pineMats[0]!, pineTier1Matrices, { name: 'ForestPineTier1' }))
+    detail.add(createInstancedGroup(createScallopedCone(1.65, 2.3, 9, 5, 0.2), pineMats[1]!, pineTier2Matrices, { name: 'ForestPineTier2' }))
+    detail.add(createInstancedGroup(createScallopedCone(1.08, 1.85, 8, 5, 0.14), pineMats[2]!, pineTier3Matrices, { name: 'ForestPineTier3' }))
+  }
+  if (broadTrunkMatrices.length > 0) {
+    const broadTrunkGeo = createFlaredTrunk(2.7, 0.22, 0.36, barkMat).geometry
+    const canopyGeo = new THREE.IcosahedronGeometry(1, 1)
+    detail.add(createInstancedGroup(broadTrunkGeo, barkMat, broadTrunkMatrices, { name: 'ForestBroadTrunks' }))
+    for (let m = 0; m < 3; m++) {
+      if (broadCanopyMatrices[m]!.length > 0) {
+        detail.add(createInstancedGroup(canopyGeo, leafMats[m]!, broadCanopyMatrices[m]!, { name: `ForestBroadCanopy${m}` }))
+      }
+    }
+  }
+
+  // Mossy boulders, bushes, and forest mushrooms (instanced for rocks & mushrooms)
+  const rockMatrices: THREE.Matrix4[] = []
+  const mushStemMatrices: THREE.Matrix4[] = []
+  const mushCapMatrices: THREE.Matrix4[] = []
   for (let i = 0; i < 24; i++) {
     const angle = rand() * Math.PI * 2
     const radius = 13 + rand() * 33
@@ -422,19 +421,26 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
     if (rx > 6 && Math.abs(rz) < 5) continue
 
     if (i % 3 === 0) {
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 + rand() * 0.65, 0), rockMat)
-      rock.position.set(rx, 0.35, rz)
-      rock.scale.set(1.2, 0.72, 1.0)
-      rock.rotation.y = rand() * Math.PI
-      rock.castShadow = true
-      rock.receiveShadow = true
-      detail.add(rock)
+      const rockScale = 0.65 + rand() * 0.65
+      tmpEuler.set(0, rand() * Math.PI, 0)
+      tmpQuat.setFromEuler(tmpEuler)
+      rockMatrices.push(
+        new THREE.Matrix4().compose(
+          tmpPos.set(rx, 0.35, rz),
+          tmpQuat,
+          tmpScale.set(rockScale * 1.2, rockScale * 0.72, rockScale * 1.0),
+        ),
+      )
       obstacleCircles.push([rx, rz, 0.85])
     } else {
       const bush = createBushCluster(0.75 + rand() * 0.45, i % 2 === 0 ? '#4b8338' : '#3d6e2e')
       bush.position.set(rx, 0, rz)
+      mergeStaticByMaterial(bush)
       detail.add(bush)
     }
+  }
+  if (rockMatrices.length > 0) {
+    detail.add(createInstancedGroup(new THREE.DodecahedronGeometry(1, 0), rockMat, rockMatrices, { name: 'ForestRocks' }))
   }
 
   for (let i = 0; i < 18; i++) {
@@ -443,12 +449,13 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
     const mx = Math.cos(angle) * radius
     const mz = Math.sin(angle) * radius
     if (mx > 6 && Math.abs(mz) < 4) continue
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.22, 6), solidMat('#f1e8d8', 0.85))
-    stem.position.set(mx, 0.11, mz)
-    detail.add(stem)
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.16, 7), capMat)
-    cap.position.set(mx, 0.28, mz)
-    detail.add(cap)
+    tmpQuat.identity()
+    mushStemMatrices.push(new THREE.Matrix4().compose(tmpPos.set(mx, 0.11, mz), tmpQuat, tmpScale.set(1, 1, 1)))
+    mushCapMatrices.push(new THREE.Matrix4().compose(tmpPos.set(mx, 0.28, mz), tmpQuat, tmpScale.set(1, 1, 1)))
+  }
+  if (mushStemMatrices.length > 0) {
+    detail.add(createInstancedGroup(new THREE.CylinderGeometry(0.06, 0.08, 0.22, 6), solidMat('#f1e8d8', 0.85), mushStemMatrices, { name: 'ForestMushStems', castShadow: false }))
+    detail.add(createInstancedGroup(new THREE.ConeGeometry(0.18, 0.16, 7), capMat, mushCapMatrices, { name: 'ForestMushCaps', castShadow: false }))
   }
 
   // Lightweight distant silhouette

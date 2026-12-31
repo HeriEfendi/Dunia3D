@@ -5,7 +5,7 @@ import {
   createCartoonDog,
   solidMat,
 } from '../../assets/animals/cartoon'
-import { addFakeLampGlow } from '../../assets/core'
+import { addFakeLampGlow, mergeStaticByMaterial } from '../../assets/core'
 import { addGableWall, addPitchedRoof, addWindow, getRoofMaterial, getWoodSidingMaterial } from '../../assets/buildings'
 import { createGrassTextures } from '../../assets/environment'
 import { addCanopyClusters, createBushCluster, createFlaredTrunk } from '../../assets/plants'
@@ -103,12 +103,11 @@ function makeOrganicCityGround(): THREE.Mesh {
   uv.needsUpdate = true
 
   const pair = createGrassTextures(2, 2)
-  const mat = new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshLambertMaterial({
     color: '#91d698',
     map: pair.map,
     bumpMap: pair.bumpMap,
     bumpScale: 0.02,
-    roughness: 0.9,
   })
   const mesh = new THREE.Mesh(geo, mat)
   mesh.receiveShadow = true
@@ -165,6 +164,7 @@ function addCityBench(parent: THREE.Object3D, x: number, z: number, rotY = 0): v
   for (const lx of [-0.78, 0.78]) {
     addCartoonBox(g, 0.1, 0.46, 0.46, 1, 0.02, iron, lx, 0.23, 0)
   }
+  mergeStaticByMaterial(g)
 }
 
 function addPierBoat(parent: THREE.Object3D, x: number, y: number, z: number, rotY: number, hullColor: string): THREE.Group {
@@ -409,6 +409,9 @@ function addBuildingMesh(parent: THREE.Object3D, spec: CityBuildingSpec): void {
       addCartoonBox(g, spec.w + 0.5, 0.48, spec.d + 0.5, 1, 0.06, roofMat, 0, spec.h + 0.38, 0)
     }
   }
+
+  // Merge static sub-meshes per material (preserves all textures, UVs & bump maps).
+  mergeStaticByMaterial(g)
 }
 
 function addCityTree(parent: THREE.Object3D, x: number, z: number, scale = 1): void {
@@ -422,6 +425,7 @@ function addCityTree(parent: THREE.Object3D, x: number, z: number, scale = 1): v
     { pos: [-0.95, 3.15, 0.55], scale: [0.95, 0.82, 0.92], matIndex: 1 },
     { pos: [0.95, 3.2, -0.45], scale: [1.0, 0.85, 0.95], matIndex: 1 },
   ], [solidMat('#2b8a47', 0.74), solidMat('#42b35d', 0.72)])
+  mergeStaticByMaterial(g)
 }
 
 export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
@@ -431,30 +435,34 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
 
   detail.add(makeOrganicCityGround())
 
-  // Main city road network (east-west avenues + north-south boulevards)
-  addRoadStrip(detail, 0, -24, 148, 7.6)
-  addRoadStrip(detail, 0, 2, 148, 8.2)
-  addRoadStrip(detail, 0, 26, 148, 7.6)
-  addRoadStrip(detail, -31, 0, 7.4, 106)
-  addRoadStrip(detail, 0, 0, 8.4, 106)
-  addRoadStrip(detail, 31, 0, 7.4, 106)
+  // Main city road network (merged per material so all avenues/lanes cost ~3 draw calls)
+  const roadsGroup = new THREE.Group()
+  roadsGroup.name = 'CityRoads'
+  detail.add(roadsGroup)
+  addRoadStrip(roadsGroup, 0, -24, 148, 7.6)
+  addRoadStrip(roadsGroup, 0, 2, 148, 8.2)
+  addRoadStrip(roadsGroup, 0, 26, 148, 7.6)
+  addRoadStrip(roadsGroup, -31, 0, 7.4, 106)
+  addRoadStrip(roadsGroup, 0, 0, 8.4, 106)
+  addRoadStrip(roadsGroup, 31, 0, 7.4, 106)
 
   // --- Circular Roundabout Road & Detailed Multi-Tier Fountain ([0, 2]) ---
   const rbWalk = new THREE.Mesh(new THREE.CylinderGeometry(8.9, 9.0, 0.1, 32), solidMat('#cbd5e1', 0.84))
   rbWalk.position.set(0, 0.055, 2)
   rbWalk.receiveShadow = true
-  detail.add(rbWalk)
+  roadsGroup.add(rbWalk)
   const rbAsphalt = new THREE.Mesh(new THREE.CylinderGeometry(8.0, 8.0, 0.13, 32), solidMat('#4b5563', 0.88))
   rbAsphalt.position.set(0, 0.068, 2)
   rbAsphalt.receiveShadow = true
-  detail.add(rbAsphalt)
+  roadsGroup.add(rbAsphalt)
   // Dashed circular lane markings so traffic flow around the fountain reads clearly
   const rbLaneMat = solidMat('#facc15', 0.72)
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2
-    const dash = addCartoonBox(detail, 0.22, 0.03, 1.35, 1, 0.01, rbLaneMat, Math.cos(a) * 5.4, 0.14, 2 + Math.sin(a) * 5.4, false, false)
+    const dash = addCartoonBox(roadsGroup, 0.22, 0.03, 1.35, 1, 0.01, rbLaneMat, Math.cos(a) * 5.4, 0.14, 2 + Math.sin(a) * 5.4, false, false)
     dash.rotation.y = -a
   }
+  mergeStaticByMaterial(roadsGroup)
 
   // Compact, detailed 3-tier stone fountain (outer radius 2.65m — plenty of road space around it)
   const ftnStone = solidMat('#e2e8f0', 0.68)

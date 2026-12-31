@@ -5,6 +5,7 @@
   "theme_color": "#16221d",
   "background_color": "#16221d",
   "display": "standalone",
+  "orientation": "landscape",
   "icons": [
     {
       "src": "/icon-192.png",

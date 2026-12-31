@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mesh, type Vec3 } from '../core'
+import { mat, mesh, type Vec3 } from '../core'
 
 const trunkGeoCache = new Map<string, THREE.BufferGeometry>()
 const coneGeoCache = new Map<string, THREE.BufferGeometry>()
@@ -81,13 +81,13 @@ export function addCanopyClusters(parent: THREE.Object3D, clusters: CanopyCluste
 /** Reusable curved coconut palm tree with segmented trunk, coconuts, and drooping fronds. */
 export function createPalmTree(height = 5.2, spinOffset = 0): THREE.Group {
   const g = new THREE.Group()
-  const trunkA = new THREE.MeshStandardMaterial({ color: 0x9b6b42, roughness: 0.78 })
-  const trunkB = new THREE.MeshStandardMaterial({ color: 0x7c5230, roughness: 0.82 })
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x6ca848, roughness: 0.7 })
-  const leafDark = new THREE.MeshStandardMaterial({ color: 0x2f9440, roughness: 0.62 })
-  const leafMid = new THREE.MeshStandardMaterial({ color: 0x45b549, roughness: 0.6 })
-  const leafLight = new THREE.MeshStandardMaterial({ color: 0x5bc656, roughness: 0.58 })
-  const cocoMat = new THREE.MeshStandardMaterial({ color: 0x6e4422, roughness: 0.72 })
+  const trunkA = mat(0x9b6b42, 0.78)
+  const trunkB = mat(0x7c5230, 0.82)
+  const stemMat = mat(0x6ca848, 0.7)
+  const leafDark = mat(0x2f9440, 0.65)
+  const leafMid = mat(0x45b549, 0.65)
+  const leafLight = mat(0x5bc656, 0.65)
+  const cocoMat = mat(0x6e4422, 0.72)
 
   const segs = 6
   const segH = height / segs
@@ -114,7 +114,7 @@ export function createPalmTree(height = 5.2, spinOffset = 0): THREE.Group {
   }
 
   // Helper to build one stylized arched, feathered palm frond matching the reference look
-  const addFrond = (angle: number, scale: number, pitchOffset: number, leafMat: THREE.MeshStandardMaterial) => {
+  const addFrond = (angle: number, scale: number, pitchOffset: number, leafMat: THREE.Material) => {
     const frond = new THREE.Group()
     frond.position.set(cx, cy + 0.06, 0)
     frond.rotation.y = -angle
@@ -178,8 +178,8 @@ export function createPalmTree(height = 5.2, spinOffset = 0): THREE.Group {
 export function createBushCluster(scale = 1, color = '#2f9e52'): THREE.Group {
   const g = new THREE.Group()
   g.scale.setScalar(scale)
-  const leafA = new THREE.MeshStandardMaterial({ color, roughness: 0.76 })
-  const leafB = new THREE.MeshStandardMaterial({ color: '#45b864', roughness: 0.74 })
+  const leafA = mat(new THREE.Color(color).getHex(), 0.76)
+  const leafB = mat(0x45b864, 0.74)
   addCanopyClusters(g, [
     { pos: [0, 0.4, 0], scale: [0.58, 0.42, 0.55], matIndex: 0 },
     { pos: [0.38, 0.32, 0.22], scale: [0.42, 0.34, 0.4], matIndex: 1 },

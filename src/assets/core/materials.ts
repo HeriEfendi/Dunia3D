@@ -1,14 +1,15 @@
 import * as THREE from 'three'
 import type { Vec3 } from './geometry'
+import { makeSurfaceMaterial } from './performance'
 
-const standardCache = new Map<string, THREE.MeshStandardMaterial>()
+const surfaceCache = new Map<string, THREE.MeshStandardMaterial | THREE.MeshLambertMaterial>()
 
-export function mat(color: number, roughness = 0.85, metalness = 0): THREE.MeshStandardMaterial {
+export function mat(color: number, roughness = 0.85, metalness = 0): THREE.MeshStandardMaterial | THREE.MeshLambertMaterial {
   const key = `${color}:${roughness}:${metalness}`
-  if (!standardCache.has(key)) {
-    standardCache.set(key, new THREE.MeshStandardMaterial({ color, roughness, metalness }))
+  if (!surfaceCache.has(key)) {
+    surfaceCache.set(key, makeSurfaceMaterial({ color, roughness, metalness }))
   }
-  return standardCache.get(key)!
+  return surfaceCache.get(key)!
 }
 
 export function mesh(

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { WorldEntity, WorldLocation, WorldProject } from '../domain/project'
-import { getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
+import { engageAnimalInteraction, getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { applyNightEmissives, updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { AtmosphereSystem, type WeatherKind, type WeatherPhase } from './systems/AtmosphereSystem'
 import { isActorKnockedDown, resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
@@ -504,11 +504,15 @@ export class WorldRuntime {
     const seenTex = new Set<THREE.Texture>()
     root.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return
+      if (obj.userData?.isBlobShadow) {
+        obj.visible = !profile.shadows
+        return
+      }
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
       for (const m of mats) {
         if (seenMats.has(m)) continue
         seenMats.add(m)
-        if (m instanceof THREE.MeshStandardMaterial) {
+        if (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshLambertMaterial) {
           if (profile.disableBumpMaps) {
             if (m.bumpMap) {
               m.userData.__origBumpMap = m.bumpMap
@@ -957,6 +961,7 @@ export class WorldRuntime {
       const awp = new THREE.Vector3()
       obj.getWorldPosition(awp)
       this.player.rotation.y = Math.atan2(awp.x - this.player.position.x, awp.z - this.player.position.z)
+      engageAnimalInteraction(obj, 'play', 3.4, this.player.position)
       this.interactionFx.startTugPlay(obj, this.player, () => {
         this.pettingFx.spawnHearts(obj, 3)
       })
@@ -974,6 +979,7 @@ export class WorldRuntime {
       const awp = new THREE.Vector3()
       obj.getWorldPosition(awp)
       this.player.rotation.y = Math.atan2(awp.x - this.player.position.x, awp.z - this.player.position.z)
+      engageAnimalInteraction(obj, 'drink', 6.8, this.player.position)
       this.interactionFx.startWaterTrough(obj, this.player, () => {
         this.pettingFx.spawnHearts(obj, 2)
       })
@@ -1012,18 +1018,7 @@ export class WorldRuntime {
         this.interactionFx.spawnHayPile(hayPos, 6.5)
         this.interactionFx.spawnBurst(hayPos, 'straw', 6)
 
-        const ai = animalObj.userData?.animalAI as {
-          isEating?: boolean
-          eatTimer?: number
-          napTimer?: number
-          wait?: number
-        } | undefined
-        if (ai) {
-          ai.napTimer = 0
-          ai.isEating = true
-          ai.eatTimer = 4.5
-          ai.wait = 4.5
-        }
+        engageAnimalInteraction(animalObj, 'feed', 5.0, hayPos)
         this.pettingFx.spawnHearts(animalObj, 2)
         if (this.followingNpc) {
           this.performNpcAction('help_feed')
@@ -1062,14 +1057,16 @@ export class WorldRuntime {
         a.getWorldPosition(wp)
         count++
         this.feedCooldowns.set(a, now + 35_000)
-        const ai = a.userData?.animalAI as { target?: THREE.Vector2; state?: string; waitTimer?: number } | undefined
+        const ai = a.userData?.animalAI as { target?: THREE.Vector2; wait?: number; napTimer?: number; interactTimer?: number; interactKind?: string } | undefined
         if (ai?.target && !a.userData?.waterArea) {
           ai.target.set(
             forwardPos.x + (Math.random() - 0.5) * 1.8,
             forwardPos.z + (Math.random() - 0.5) * 1.8,
           )
-          ai.state = 'walk'
-          ai.waitTimer = 0
+          ai.napTimer = 0
+          ai.interactTimer = 0
+          ai.interactKind = 'none'
+          ai.wait = 0
         }
         a.rotation.y = Math.atan2(forwardPos.x - wp.x, forwardPos.z - wp.z)
         this.pettingFx.spawnHearts(a, 1)
@@ -1129,6 +1126,7 @@ export class WorldRuntime {
 
     if (action === 'groom') {
       this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+      engageAnimalInteraction(obj, 'bath', 3.4, this.player.position)
       this.interactionFx.startBath(obj, this.player, () => {
         this.pettingFx.spawnHearts(obj, 3)
         const bump = obj.userData?.__bumpState as { hopVel?: number } | undefined
@@ -1164,16 +1162,19 @@ export class WorldRuntime {
       const spotZ = udderZ + sideRightZ * sideSign * 0.72
       this.player.position.set(spotX, this.player.position.y, spotZ)
       this.player.rotation.y = Math.atan2(udderX - spotX, udderZ - spotZ)
+      engageAnimalInteraction(obj, 'harvest', 3.0, this.player.position)
       pPlayHarvest?.('milk')
       this.interactionFx.spawnBurst(new THREE.Vector3(udderX, 0.55, udderZ), 'bubble', 7)
     } else if (speciesKey === 'sheep') {
       this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+      engageAnimalInteraction(obj, 'harvest', 2.6, this.player.position)
       this.interactionFx.startShear(obj, this.player, () => {
         this.pettingFx.spawnHearts(obj, 2)
       })
       return { ok: true, speciesKey, label, harvested: item, message: 'Mencukur bulu domba...' }
     } else {
       this.player.rotation.y = Math.atan2(wp.x - this.player.position.x, wp.z - this.player.position.z)
+      engageAnimalInteraction(obj, 'harvest', 2.0, this.player.position)
       pPlayHarvest?.('working')
     }
     this.interactionFx.spawnBurst(wp, 'star', 5)
@@ -1509,6 +1510,7 @@ export class WorldRuntime {
 
     // Animal petting: start smooth turn-to-face, crouch/stroke, animal wiggle & floating hearts!
     const pet = getAnimalPetReaction(target.speciesKey ?? 'animal')
+    engageAnimalInteraction(obj, 'pet', 2.2, this.player.position)
     const bump = obj.userData?.__bumpState as { hopVel?: number; tiltX?: number; tiltZ?: number } | undefined
     if (bump && pet.hopVelocity > 0 && !obj.userData?.waterArea) {
       bump.hopVel = Math.max(bump.hopVel ?? 0, pet.hopVelocity)

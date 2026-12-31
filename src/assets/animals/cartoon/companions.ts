@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { attachBlobShadow } from '../../core/performance'
 import { addCartoonAnimalEye, addCartoonBox, solidMat } from './common'
 import { makeQuadrupedAnimation } from './quadruped'
 
@@ -123,6 +124,7 @@ export function createCartoonHorse(seed = 1): THREE.Group {
     tailBaseX: 0.12,
     bounceAmp: 0.052,
   })
+  attachBlobShadow(root, 0.62, 1.05, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -233,6 +235,7 @@ export function createCartoonGoat(seed = 1): THREE.Group {
     tailBaseX: -0.25,
     bounceAmp: 0.046,
   })
+  attachBlobShadow(root, 0.4, 0.58, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -338,6 +341,7 @@ export function createCartoonDog(seed = 1): THREE.Group {
     earTwitchAmp: 0.06,
     bounceAmp: 0.05,
   })
+  attachBlobShadow(root, 0.34, 0.5, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -437,6 +441,7 @@ export function createCartoonCat(seed = 1): THREE.Group {
     earTwitchAmp: 0.07,
     bounceAmp: 0.032,
   })
+  attachBlobShadow(root, 0.28, 0.44, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -541,6 +546,7 @@ export function createCartoonBuffalo(seed = 1): THREE.Group {
     tailWagAmp: 0.2,
     bounceAmp: 0.036,
   })
+  attachBlobShadow(root, 0.78, 1.12, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -636,6 +642,7 @@ export function createCartoonRabbit(seed = 1): THREE.Group {
     earTwitchSpeed: 4.5,
     bounceAmp: 0.06,
   })
+  attachBlobShadow(root, 0.22, 0.28, 0.015)
   root.userData.dispose = () => undefined
   return root
 }

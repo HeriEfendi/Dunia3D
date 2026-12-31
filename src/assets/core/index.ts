@@ -9,3 +9,12 @@ export {
   getLampPoolMaterial,
   getLampHaloMaterial,
 } from './lampGlow'
+export {
+  makeSurfaceMaterial,
+  attachBlobShadow,
+  disposeBlobShadowAssets,
+  mergeStaticByMaterial,
+  createInstancedGroup,
+  type SurfaceMaterialOptions,
+  type InstancedGroupOptions,
+} from './performance'

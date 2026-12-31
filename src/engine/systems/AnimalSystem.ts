@@ -8,6 +8,8 @@ export interface WaterArea {
   radius: number
 }
 
+export type AnimalInteractionKind = 'none' | 'pet' | 'feed' | 'bath' | 'drink' | 'harvest' | 'play'
+
 export interface AnimalRuntimeData {
   region: [number, number, number, number]
   speed: number
@@ -26,6 +28,47 @@ export interface AnimalRuntimeData {
   eatQueueOrder: number
   napTimer: number
   napCooldown: number
+  interactTimer?: number
+  interactKind?: AnimalInteractionKind
+  interactFaceX?: number
+  interactFaceZ?: number
+  hasInteractFace?: boolean
+}
+
+/**
+ * Pause an animal's wandering AI so it faces the player/target and responds
+ * appropriately to petting, feeding, bathing, drinking, harvesting, or play.
+ */
+export function engageAnimalInteraction(
+  animal: THREE.Object3D,
+  kind: Exclude<AnimalInteractionKind, 'none'>,
+  duration: number,
+  faceTarget?: { x: number; z: number } | null,
+): void {
+  const ai = animal.userData?.animalAI as AnimalRuntimeData | undefined
+  if (!ai) return
+  ai.napTimer = 0
+  ai.startleTimer = 0
+  ai.sheepFleeTimer = 0
+  ai.sheepJumpTimer = 0
+  ai.interactKind = kind
+  ai.interactTimer = Math.max(ai.interactTimer ?? 0, duration)
+  ai.wait = Math.max(ai.wait, ai.interactTimer)
+  if (kind === 'feed' || kind === 'drink') {
+    ai.isEating = true
+    ai.eatTimer = Math.max(ai.eatTimer, ai.interactTimer)
+  } else {
+    ai.isEating = false
+    ai.eatTimer = 0
+    ai.eatQueueOrder = -1
+  }
+  if (faceTarget) {
+    ai.interactFaceX = faceTarget.x
+    ai.interactFaceZ = faceTarget.z
+    ai.hasInteractFace = true
+  } else {
+    ai.hasInteractFace = false
+  }
 }
 
 const CHICKEN_STARTLE_RADIUS = 2.1
@@ -271,6 +314,55 @@ export function updateAnimals(
 
     ai.startleCooldown = Math.max(0, ai.startleCooldown - dt)
     ai.napCooldown = Math.max(0, ai.napCooldown - dt)
+
+    // Hold animal in place and play a responsive reaction while interacting with the player
+    if ((ai.interactTimer ?? 0) > 0) {
+      ai.interactTimer = Math.max(0, (ai.interactTimer ?? 0) - dt)
+      ai.wait = Math.max(ai.wait, ai.interactTimer)
+      ai.startleTimer = 0
+      ai.sheepFleeTimer = 0
+      ai.sheepJumpTimer = 0
+      ai.napTimer = 0
+      const kind = ai.interactKind ?? 'none'
+      if (ai.hasInteractFace && ai.interactFaceX !== undefined && ai.interactFaceZ !== undefined) {
+        const dx = ai.interactFaceX - animal.position.x
+        const dz = ai.interactFaceZ - animal.position.z
+        if (dx * dx + dz * dz > 0.01) {
+          const desired = Math.atan2(dx, dz)
+          const delta = Math.atan2(Math.sin(desired - animal.rotation.y), Math.cos(desired - animal.rotation.y))
+          animal.rotation.y += delta * Math.min(1, dt * 6.5)
+        }
+      }
+      const isConsuming = kind === 'feed' || kind === 'drink'
+      const baseY = (animal.userData.baseY as number | undefined) ?? 0
+      let reactHop = 0
+      if (kind === 'bath') {
+        animal.rotation.z = Math.sin(time * 9.5 + animal.id * 1.7) * 0.08
+      } else if (kind === 'play') {
+        animal.rotation.z = Math.sin(time * 12 + animal.id) * 0.07
+        reactHop = waterArea ? 0 : Math.abs(Math.sin(time * 6.2 + animal.id)) * 0.14
+      } else if (kind === 'pet') {
+        animal.rotation.z = Math.sin(time * 8 + animal.id) * 0.06
+        reactHop = waterArea ? 0 : Math.abs(Math.sin(time * 4.2 + animal.id)) * 0.06
+      } else if (kind === 'feed' || kind === 'drink') {
+        animal.rotation.z = Math.sin(time * 4.5 + animal.id) * 0.025
+      } else {
+        animal.rotation.z *= Math.max(0, 1 - dt * 10)
+      }
+      rig?.update?.(dt, false, isConsuming, kind === 'play', false, false)
+      animal.position.y = baseY + reactHop
+      if (ai.interactTimer === 0) {
+        ai.interactKind = 'none'
+        ai.hasInteractFace = false
+        animal.rotation.z = 0
+        if (isConsuming) {
+          ai.isEating = false
+          ai.eatTimer = 0
+        }
+      }
+      continue
+    }
+
     if (ai.napTimer > 0) {
       ai.napTimer = Math.max(0, ai.napTimer - dt)
       if (ai.napTimer === 0) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { attachBlobShadow } from '../../core/performance'
 import { addCartoonAnimalEye, addCartoonBox, solidMat } from './common'
 import { makeQuadrupedAnimation } from './quadruped'
 
@@ -75,6 +76,7 @@ export function createCartoonDeer(seed = 1): THREE.Group {
     'horse',
     { walkSpeed: 9.5, runSpeed: 15.0, maxLegSwing: 0.55 },
   )
+  attachBlobShadow(group, 0.5, 0.85, 0.015)
   return group
 }
 
@@ -140,6 +142,7 @@ export function createCartoonBoar(seed = 1): THREE.Group {
     'goat',
     { walkSpeed: 10.5, runSpeed: 15.5, maxLegSwing: 0.5 },
   )
+  attachBlobShadow(group, 0.42, 0.62, 0.015)
   return group
 }
 
@@ -209,6 +212,7 @@ export function createCartoonWolf(seed = 1): THREE.Group {
     'dog',
     { walkSpeed: 11.0, runSpeed: 16.5, maxLegSwing: 0.56 },
   )
+  attachBlobShadow(group, 0.42, 0.72, 0.015)
   return group
 }
 
@@ -269,5 +273,6 @@ export function createCartoonBear(seed = 1): THREE.Group {
     'buffalo',
     { walkSpeed: 7.2, runSpeed: 12.0, maxLegSwing: 0.42 },
   )
+  attachBlobShadow(group, 0.78, 1.08, 0.015)
   return group
 }

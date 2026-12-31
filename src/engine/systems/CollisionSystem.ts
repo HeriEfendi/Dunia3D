@@ -132,14 +132,18 @@ function triggerKnockdown(
 
   const basePower = attacker.isVehicleMount ? 12.5 : 8.5
   const speedBonus = THREE.MathUtils.clamp(attackerSpeed * 0.55, 0, 5.5)
-  const massFactor = THREE.MathUtils.clamp(1.25 / Math.max(0.45, victim.mass), 0.55, 1.65)
+  const rawMassFactor = 1.25 / Math.max(0.45, victim.mass)
+  // Keep animal knockback comparable to NPCs (only slightly farther for small animals)
+  const massFactor = victim.kind === 'animal'
+    ? THREE.MathUtils.clamp(rawMassFactor, 0.55, 1.15)
+    : THREE.MathUtils.clamp(rawMassFactor, 0.55, 1.65)
   const launchSpeed = (basePower + speedBonus) * massFactor
 
   state.knockVx = dirX * launchSpeed
   state.knockVz = dirZ * launchSpeed
 
-  // Juicy upward launch arc
-  const hopBase = victim.kind === 'npc' ? 3.8 : victim.mass < 0.7 ? 4.8 : 3.2
+  // Juicy upward launch arc (slightly above NPC for small animals, no excessive soaring)
+  const hopBase = victim.kind === 'npc' ? 3.8 : victim.mass < 0.7 ? 4.05 : 3.2
   state.hopVel = Math.max(state.hopVel, hopBase + Math.min(1.8, attackerSpeed * 0.18))
   if (state.hopOffset <= 0) state.hopOffset = 0.02
 

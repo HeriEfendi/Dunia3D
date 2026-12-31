@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { attachBlobShadow } from '../../core/performance'
 import { addCartoonAnimalEye, addCartoonBox, makeCowSpotTexture, solidMat } from './common'
 
 export interface CartoonAnimalRig {
@@ -112,6 +113,7 @@ export function createCartoonCow(seed = 1): THREE.Group {
 
   const rig = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.96, seed, 'cow')
   root.userData.animation = rig
+  attachBlobShadow(root, 0.72, 1.05, 0.015)
   root.userData.dispose = () => undefined
   return root
 }
@@ -207,6 +209,7 @@ export function createCartoonSheep(seed = 1): THREE.Group {
 
   const rig = makeQuadrupedAnimation(torsoPivot, headPivot, tailPivot, legs, ears, 0.68, seed, 'sheep')
   root.userData.animation = rig
+  attachBlobShadow(root, 0.48, 0.66, 0.015)
   root.userData.dispose = () => undefined
   return root
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { makeCanvasTexture } from '../../core/canvas'
+import { attachBlobShadow, makeSurfaceMaterial } from '../../core/performance'
 import { makeFabricMaterial } from '../materials/fabric'
 import type { FabricKind } from '../materials/fabric'
 import {
@@ -64,7 +65,7 @@ export interface CartoonHumanProfile {
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>()
-const matCache = new Map<string, THREE.MeshStandardMaterial>()
+const matCache = new Map<string, THREE.MeshStandardMaterial | THREE.MeshLambertMaterial>()
 
 function roundedBox(w: number, h: number, d: number, segments: number, radius: number): THREE.BufferGeometry {
   const key = `rb:${w}:${h}:${d}:${segments}:${radius}`
@@ -76,11 +77,11 @@ function roundedBox(w: number, h: number, d: number, segments: number, radius: n
   return geo
 }
 
-function solidMat(color: string, roughness = 0.56, metalness = 0): THREE.MeshStandardMaterial {
+function solidMat(color: string, roughness = 0.56, metalness = 0): THREE.MeshStandardMaterial | THREE.MeshLambertMaterial {
   const key = `sm:${color}:${roughness}:${metalness}`
   let mat = matCache.get(key)
   if (!mat) {
-    mat = new THREE.MeshStandardMaterial({ color, roughness, metalness })
+    mat = makeSurfaceMaterial({ color, roughness, metalness })
     matCache.set(key, mat)
   }
   return mat
@@ -124,7 +125,7 @@ function addMittenHand(
   armW: number,
   side: number,
   isFemale: boolean,
-  handMat: THREE.MeshStandardMaterial,
+  handMat: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial,
 ): void {
   const s = isFemale ? 0.90 : 1.0
   const handGroup = new THREE.Group()
@@ -810,6 +811,9 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     playAction: (clipName: string) => playPose(clipName),
   }
   root.userData.playAction = (clipName: string) => playPose(clipName)
+  // Lightweight blob shadow shown automatically when real-time shadows are off (Low preset).
+  attachBlobShadow(root, 0.44, 0.36, 0.015)
+
   // Geometries/materials/textures are shared in caches for maximum lightness.
   root.userData.dispose = () => undefined
   return root
