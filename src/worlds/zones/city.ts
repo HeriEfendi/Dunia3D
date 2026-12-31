@@ -114,19 +114,19 @@ function makeOrganicCityGround(): THREE.Mesh {
   return mesh
 }
 
-function addRoadStrip(parent: THREE.Object3D, x: number, z: number, w: number, d: number): void {
+function addRoadStrip(parent: THREE.Object3D, x: number, z: number, w: number, d: number, surfaceOffset = 0): void {
   const asphalt = solidMat('#4b5563', 0.88)
   const lane = solidMat('#facc15', 0.72)
   const walk = solidMat('#cbd5e1', 0.84)
-  addCartoonBox(parent, w + 1.4, 0.1, d + 1.4, 1, 0.02, walk, x, 0.05, z, false, true)
-  addCartoonBox(parent, w, 0.12, d, 1, 0.02, asphalt, x, 0.06, z, false, true)
+  addCartoonBox(parent, w + 1.4, 0.1, d + 1.4, 1, 0.02, walk, x, 0.05 + surfaceOffset, z, false, true)
+  addCartoonBox(parent, w, 0.12, d, 1, 0.02, asphalt, x, 0.06 + surfaceOffset, z, false, true)
   if (w > d) {
     for (let sx = x - w * 0.42; sx <= x + w * 0.42; sx += 5.5) {
-      addCartoonBox(parent, 2.6, 0.03, 0.22, 1, 0.01, lane, sx, 0.13, z, false, false)
+      addCartoonBox(parent, 2.6, 0.03, 0.22, 1, 0.01, lane, sx, 0.13 + surfaceOffset, z, false, false)
     }
   } else {
     for (let sz = z - d * 0.42; sz <= z + d * 0.42; sz += 5.5) {
-      addCartoonBox(parent, 0.22, 0.03, 2.6, 1, 0.01, lane, x, 0.13, sz, false, false)
+      addCartoonBox(parent, 0.22, 0.03, 2.6, 1, 0.01, lane, x, 0.13 + surfaceOffset, sz, false, false)
     }
   }
 }
@@ -439,12 +439,13 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
   const roadsGroup = new THREE.Group()
   roadsGroup.name = 'CityRoads'
   detail.add(roadsGroup)
-  addRoadStrip(roadsGroup, 0, -24, 148, 7.6)
-  addRoadStrip(roadsGroup, 0, 2, 148, 8.2)
-  addRoadStrip(roadsGroup, 0, 26, 148, 7.6)
-  addRoadStrip(roadsGroup, -31, 0, 7.4, 106)
-  addRoadStrip(roadsGroup, 0, 0, 8.4, 106)
-  addRoadStrip(roadsGroup, 31, 0, 7.4, 106)
+  // Separate overlapping road tops by a few millimeters to prevent z-fighting at crossings.
+  addRoadStrip(roadsGroup, 0, -24, 148, 7.6, 0)
+  addRoadStrip(roadsGroup, 0, 2, 148, 8.2, 0.003)
+  addRoadStrip(roadsGroup, 0, 26, 148, 7.6, 0.006)
+  addRoadStrip(roadsGroup, -31, 0, 7.4, 106, 0.009)
+  addRoadStrip(roadsGroup, 0, 0, 8.4, 106, 0.012)
+  addRoadStrip(roadsGroup, 31, 0, 7.4, 106, 0.015)
 
   // --- Circular Roundabout Road & Detailed Multi-Tier Fountain ([0, 2]) ---
   const rbWalk = new THREE.Mesh(new THREE.CylinderGeometry(8.9, 9.0, 0.1, 32), solidMat('#cbd5e1', 0.84))
@@ -587,8 +588,10 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
     { obj: addCityCar(detail, -56, 2, Math.PI / 2, '#f1c40f'), wp: [[-60, 2], [-7, 2], [-7, -24], [-60, -24]], idx: 1, speed: 5.4 },
     { obj: addCityCar(detail, 56, 2, -Math.PI / 2, '#2ecc71'), wp: [[60, 2], [7, 2], [7, 26], [60, 26]], idx: 1, speed: 5.6 },
   ]
-  addCityCar(detail, -31, 18, 0, '#9b59b6')
-  addCityCar(detail, 31, -28, Math.PI, '#f97316')
+  const parkedCars = [
+    addCityCar(detail, -31, 18, 0, '#9b59b6'),
+    addCityCar(detail, 31, -28, Math.PI, '#f97316'),
+  ]
 
   // Build all 17 city buildings + colliders
   const boxes: Array<[number, number, number, number]> = []
@@ -655,6 +658,36 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
   ]
   const cityActors: CityActor[] = []
   const actorBodies: ActorBody[] = []
+  const trafficBodies = new Map<THREE.Object3D, ActorBody>()
+  for (const car of movingCars) {
+    trafficBodies.set(car.obj, {
+      object: car.obj,
+      offsetX: def.center[0],
+      offsetZ: def.center[1],
+      kind: 'vehicle',
+      radius: 2.05,
+      mass: 8,
+      canHop: false,
+      baseY: car.obj.position.y,
+      vx: 0,
+      vz: 0,
+    })
+  }
+  for (const car of parkedCars) {
+    trafficBodies.set(car, {
+      object: car,
+      offsetX: def.center[0],
+      offsetZ: def.center[1],
+      kind: 'vehicle',
+      radius: 2.05,
+      mass: 8,
+      canHop: false,
+      baseY: car.position.y,
+      vx: 0,
+      vz: 0,
+    })
+  }
+  actorBodies.push(...trafficBodies.values())
 
   for (let i = 0; i < npcDefs.length; i++) {
     const d = npcDefs[i]!
@@ -725,9 +758,14 @@ export function createCityZone(def: WorldZoneDef): ZoneRuntimeEntry {
         const dx = tx - car.obj.position.x
         const dz = tz - car.obj.position.z
         const dist = Math.hypot(dx, dz)
+        const body = trafficBodies.get(car.obj)!
         if (dist < 0.8) {
+          body.vx = 0
+          body.vz = 0
           car.idx = (car.idx + 1) % car.wp.length
         } else {
+          body.vx = (dx / dist) * car.speed
+          body.vz = (dz / dist) * car.speed
           const step = Math.min(dist, car.speed * dt)
           car.obj.position.x += (dx / dist) * step
           car.obj.position.z += (dz / dist) * step

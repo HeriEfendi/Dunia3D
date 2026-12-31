@@ -25,7 +25,7 @@ import {
 } from '../../assets/plants'
 import { createDirtTexture, createGrassTextures } from '../../assets/environment'
 import { makeFabricMaterial } from '../../assets/humanoid'
-import { isActorKnockedDown, type ActorBody, type WorldObstacles } from '../../engine/systems/CollisionSystem'
+import { getAnimalCollisionMass, isActorKnockedDown, type ActorBody, type WorldObstacles } from '../../engine/systems/CollisionSystem'
 import { createZoneSilhouette } from './silhouette'
 import { createCityZone } from './city'
 import { createForestZone } from './forest'
@@ -171,7 +171,7 @@ function toActorBodies(def: WorldZoneDef, actors: ZoneActor[]): ActorBody[] {
       offsetZ: oz,
       kind: isNpc ? 'npc' : 'animal',
       radius: isNpc ? 0.45 : isHeavy ? 0.92 : isWater ? 0.36 : 0.42,
-      mass: isNpc ? 1.2 : isHeavy ? 3.5 : isWater ? 0.5 : 0.65,
+      mass: isNpc ? 1.2 : getAnimalCollisionMass(isHeavy, isWater),
       canHop: !isWater,
       baseY: actor.baseY,
     }

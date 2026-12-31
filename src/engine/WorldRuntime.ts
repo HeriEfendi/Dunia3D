@@ -4,11 +4,11 @@ import type { WorldEntity, WorldLocation, WorldProject } from '../domain/project
 import { engageAnimalInteraction, getAnimalCollisionRadius, getAnimalWorldPosition, updateAnimals } from './systems/AnimalSystem'
 import { applyNightEmissives, updateDayNight, type DayNightState } from './systems/DayNightCycle'
 import { AtmosphereSystem, type WeatherKind, type WeatherPhase } from './systems/AtmosphereSystem'
-import { isActorKnockedDown, resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
+import { getAnimalCollisionMass, isActorKnockedDown, resolveActorInteractions, resolveWorldCollision, type ActorBody, type WorldObstacles } from './systems/CollisionSystem'
 import { findWorldPath } from './systems/NavigationSystem'
 import type { ChunkStreamer, ChunkStreamStats } from './systems/ChunkSystem'
 import type { WorldZoneId, ZoneManager } from '../worlds/zones'
-import { WORLD_ZONE_MAP } from '../worlds/zones/layout'
+import { WORLD_BOUNDARY_OBSTACLES, WORLD_ZONE_MAP } from '../worlds/zones/layout'
 import {
   createHuntingWeaponModel,
   HuntingSystem,
@@ -2852,7 +2852,7 @@ export class WorldRuntime {
           .map((v) => [v.position.x, v.position.z, (v.userData.colliderRadius as number | undefined) ?? 1.25] as [number, number, number])
         const dynamic: WorldObstacles = activeZone === 'farmstead'
           ? {
-              boxes: baseObstacles.boxes,
+              boxes: [...baseObstacles.boxes, ...WORLD_BOUNDARY_OBSTACLES.boxes],
               circles: [
                 ...baseObstacles.circles,
                 ...vehicleCircles,
@@ -2866,7 +2866,7 @@ export class WorldRuntime {
               ],
             }
           : {
-              boxes: [...(satObs?.boxes ?? [])],
+              boxes: [...(satObs?.boxes ?? []), ...WORLD_BOUNDARY_OBSTACLES.boxes],
               circles: [...(satObs?.circles ?? []), ...vehicleCircles],
             }
         resolveWorldCollision(this.player.position, this.mountedAnimal ? this.mountedAnimal.colliderRadius : 0.45, dynamic)
@@ -3155,6 +3155,16 @@ export class WorldRuntime {
     }
     const zoneManager = this.scene.userData.zoneManager as ZoneManager | undefined
     zoneManager?.update(dt, this.player.position.x, this.player.position.z)
+    const boundaryWalls = this.scene.userData.worldBoundaryWalls as THREE.Object3D[] | undefined
+    if (boundaryWalls) {
+      for (const wall of boundaryWalls) {
+        const distance = Math.hypot(
+          this.player.position.x - (wall.userData.boundaryX as number),
+          this.player.position.z - (wall.userData.boundaryZ as number),
+        )
+        wall.visible = distance < 45
+      }
+    }
     const activeWildlife = zoneManager?.getActiveWildlife() ?? null
     this.hunting.update(dt, activeWildlife, WORLD_ZONE_MAP.forest.center)
     this.syncHeldHuntingWeapon()
@@ -3215,6 +3225,7 @@ export class WorldRuntime {
       ? [
           {
             object: this.player,
+            reactionObject: this.mountedAnimal.isVehicle ? this.mountedAnimal.object : undefined,
             kind: 'player',
             radius: this.mountedAnimal.colliderRadius,
             mass: this.mountedAnimal.isVehicle ? 14 : 6,
@@ -3251,12 +3262,11 @@ export class WorldRuntime {
         if (animal === this.mountedAnimal?.object) return
         const r = getAnimalCollisionRadius(animal)
         const isHeavy = r >= 0.85
-        const isSmall = r <= 0.42
         activeBodies.push({
           object: animal,
           kind: 'animal',
           radius: Math.max(0.32, r * 0.78),
-          mass: isHeavy ? 3.5 : isSmall ? 0.5 : 1.0,
+          mass: getAnimalCollisionMass(isHeavy, Boolean(animal.userData.waterArea)),
           canHop: !isHeavy && !animal.userData.waterArea,
           baseY: animal.userData.baseY as number | undefined ?? animal.position.y,
         })
@@ -3285,7 +3295,7 @@ export class WorldRuntime {
         const satObs = zoneManager?.getAllSatelliteObstacles()
         const wallObs: WorldObstacles = inFarmstead
           ? baseObs
-          : { boxes: [...(satObs?.boxes ?? [])], circles: [...(satObs?.circles ?? [])] }
+          : { boxes: [...(satObs?.boxes ?? []), ...WORLD_BOUNDARY_OBSTACLES.boxes], circles: [...(satObs?.circles ?? [])] }
         for (let i = 0; i < activeBodies.length; i++) {
           const b = activeBodies[i]!
           if (b.object.userData.waterArea) continue

@@ -2,10 +2,12 @@ import * as THREE from 'three'
 
 export interface WorldObstacles { boxes: Array<[number, number, number, number]>; circles: Array<[number, number, number]> }
 
-export type ActorKind = 'player' | 'npc' | 'animal'
+export type ActorKind = 'player' | 'npc' | 'animal' | 'vehicle'
 
 export interface ActorBody {
   object: THREE.Object3D
+  /** Optional visible mount object when `object` is the player's collision root. */
+  reactionObject?: THREE.Object3D
   /** Optional world-space parent offset (for satellite zones positioned at zone center) */
   offsetX?: number
   offsetZ?: number
@@ -23,6 +25,11 @@ export interface ActorBody {
   /** Optional horizontal velocity in world units/s for momentum-aware collisions */
   vx?: number
   vz?: number
+}
+
+/** Shared animal mass profile used by farm and streamed zones. */
+export function getAnimalCollisionMass(isHeavy: boolean, isWater: boolean): number {
+  return isHeavy ? 3.5 : isWater ? 0.5 : 0.65
 }
 
 export type KnockdownPhase = 'none' | 'falling' | 'down' | 'getting_up'
@@ -130,21 +137,39 @@ function triggerKnockdown(
     dirZ /= len
   }
 
-  const basePower = attacker.isVehicleMount ? 12.5 : 8.5
-  const speedBonus = THREE.MathUtils.clamp(attackerSpeed * 0.55, 0, 5.5)
+  const isAnimalVictim = victim.kind === 'animal'
+  const basePower = isAnimalVictim
+    ? attacker.isVehicleMount ? 1.45 : attacker.kind === 'vehicle' ? 1.2 : 1.0
+    : attacker.isVehicleMount || attacker.kind === 'vehicle' ? 12.5 : 8.5
+  const speedBonus = isAnimalVictim
+    ? THREE.MathUtils.clamp(attackerSpeed * 0.12, 0, 0.65)
+    : THREE.MathUtils.clamp(attackerSpeed * 0.55, 0, 5.5)
   const rawMassFactor = 1.25 / Math.max(0.45, victim.mass)
   // Keep animal knockback comparable to NPCs (only slightly farther for small animals)
-  const massFactor = victim.kind === 'animal'
+  const massFactor = victim.kind === 'vehicle'
+    ? THREE.MathUtils.clamp(rawMassFactor, 0.12, 0.42)
+    : victim.kind === 'animal'
     ? THREE.MathUtils.clamp(rawMassFactor, 0.55, 1.15)
     : THREE.MathUtils.clamp(rawMassFactor, 0.55, 1.65)
-  const launchSpeed = (basePower + speedBonus) * massFactor
+  const launchSpeed = isAnimalVictim
+    ? THREE.MathUtils.clamp((basePower + speedBonus) * massFactor, 0.45, 2.1)
+    : (basePower + speedBonus) * massFactor
 
   state.knockVx = dirX * launchSpeed
   state.knockVz = dirZ * launchSpeed
 
   // Juicy upward launch arc (slightly above NPC for small animals, no excessive soaring)
-  const hopBase = victim.kind === 'npc' ? 3.8 : victim.mass < 0.7 ? 4.05 : 3.2
-  state.hopVel = Math.max(state.hopVel, hopBase + Math.min(1.8, attackerSpeed * 0.18))
+  const hopBase = victim.kind === 'vehicle'
+    ? 0.55
+    : victim.kind === 'npc'
+      ? 3.8
+      : isAnimalVictim
+          ? victim.mass < 0.7 ? 0.75 : 0.6
+        : victim.mass < 0.7 ? 4.05 : 3.2
+  const hopBonus = isAnimalVictim
+    ? Math.min(0.18, attackerSpeed * 0.025)
+    : Math.min(1.8, attackerSpeed * 0.18)
+  state.hopVel = Math.max(state.hopVel, hopBase + hopBonus)
   if (state.hopOffset <= 0) state.hopOffset = 0.02
 
   // Compute local fall pitch/roll relative to actor's current yaw so it falls away from impact
@@ -155,7 +180,7 @@ function triggerKnockdown(
   const localX = dirX * cosY - dirZ * sinY
   const localZ = dirX * sinY + dirZ * cosY
 
-  const maxAngle = victim.kind === 'npc' ? Math.PI * 0.47 : Math.PI * 0.42
+  const maxAngle = victim.kind === 'vehicle' ? 0.13 : victim.kind === 'npc' ? Math.PI * 0.47 : Math.PI * 0.42
   // Falling forward/backward pitches around local X (+Z -> +X, -Z -> -X)
   // Falling sideways rolls around local Z (+X -> -Z, -X -> +Z)
   if (Math.abs(localZ) >= Math.abs(localX)) {
@@ -166,7 +191,7 @@ function triggerKnockdown(
     state.fallAngleZ = (localX >= 0 ? -1 : 1) * maxAngle
   }
 
-  state.fallLift = victim.kind === 'npc' ? 0.24 : Math.max(0.12, victim.radius * 0.38)
+  state.fallLift = victim.kind === 'vehicle' ? 0.025 : victim.kind === 'npc' ? 0.24 : Math.max(0.12, victim.radius * 0.38)
   state.knockdownPhase = 'falling'
   state.knockdownTimer = 0
   state.bounceDone = false
@@ -188,7 +213,7 @@ function triggerReaction(
   impactX: number,
   impactZ: number,
 ): void {
-  const obj = body.object
+  const obj = body.reactionObject ?? body.object
   const state = getBumpState(obj, body.baseY ?? obj.position.y)
   if (state.cooldown > 0 || state.knockdownPhase !== 'none') return
 
@@ -264,7 +289,7 @@ export function resolveActorInteractions(bodies: ActorBody[], dt: number): void 
     if (stateA.knockdownPhase !== 'none') {
       stateA.knockdownTimer += dt
       const baseY = a.baseY ?? stateA.baseY
-      const downDuration = a.kind === 'npc' ? DOWN_DURATION_NPC : DOWN_DURATION_ANIMAL
+      const downDuration = a.kind === 'npc' ? DOWN_DURATION_NPC : a.kind === 'vehicle' ? 0.18 : DOWN_DURATION_ANIMAL
 
       if (stateA.knockdownPhase === 'falling') {
         const t = Math.min(1, stateA.knockdownTimer / FALL_DURATION)
@@ -341,10 +366,28 @@ export function resolveActorInteractions(bodies: ActorBody[], dt: number): void 
         stateA.prevExpression = undefined
       }
     }
+
+    // A mounted vehicle is the visible impact target while the player remains
+    // the physical body. Decay its visual recoil separately from player motion.
+    if (a.reactionObject && a.reactionObject !== a.object) {
+      const visualState = getBumpState(a.reactionObject, a.reactionObject.position.y)
+      if (visualState.cooldown > 0) visualState.cooldown = Math.max(0, visualState.cooldown - dt)
+      visualState.tiltX *= Math.max(0, 1 - dt * 8)
+      visualState.tiltZ *= Math.max(0, 1 - dt * 8)
+      a.reactionObject.rotation.x = visualState.tiltX
+      a.reactionObject.rotation.z = visualState.tiltZ
+      if (Math.abs(visualState.tiltX) < 0.002 && Math.abs(visualState.tiltZ) < 0.002) {
+        visualState.tiltX = 0
+        visualState.tiltZ = 0
+        a.reactionObject.rotation.x = 0
+        a.reactionObject.rotation.z = 0
+      }
+    }
   }
 
   for (let i = 0; i < count; i++) {
     const a = bodies[i]!
+    if (a.kind === 'animal' && isActorKnockedDown(a.object)) continue
     const aOx = a.offsetX ?? 0
     const aOz = a.offsetZ ?? 0
     const ax = a.object.position.x + aOx
@@ -352,6 +395,7 @@ export function resolveActorInteractions(bodies: ActorBody[], dt: number): void 
 
     for (let j = i + 1; j < count; j++) {
       const b = bodies[j]!
+      if (b.kind === 'animal' && isActorKnockedDown(b.object)) continue
       const bOx = b.offsetX ?? 0
       const bOz = b.offsetZ ?? 0
       const bx = b.object.position.x + bOx
@@ -375,18 +419,52 @@ export function resolveActorInteractions(bodies: ActorBody[], dt: number): void 
       const nz = dz / dist
       const overlap = minDist - dist
 
+      const aSpeed = Math.hypot(a.vx ?? 0, a.vz ?? 0)
+      const bSpeed = Math.hypot(b.vx ?? 0, b.vz ?? 0)
+      const aIsImpacting = a.isMounted || (a.kind === 'vehicle' && aSpeed > 1.35)
+      const bIsImpacting = b.isMounted || (b.kind === 'vehicle' && bSpeed > 1.35)
+
+      // Vehicle impacts use the same mass- and speed-aware knockback for traffic,
+      // mounted vehicles, pedestrians, NPCs, animals, and other cars.
+      if (a.kind === 'vehicle' && b.kind === 'vehicle') {
+        if (aIsImpacting || bIsImpacting) {
+          triggerKnockdown(a, b, nx, nz)
+          triggerKnockdown(b, a, -nx, -nz)
+        }
+        a.object.position.x += nx * (overlap + 0.04) * 0.5
+        a.object.position.z += nz * (overlap + 0.04) * 0.5
+        b.object.position.x -= nx * (overlap + 0.04) * 0.5
+        b.object.position.z -= nz * (overlap + 0.04) * 0.5
+        continue
+      }
+      if (a.kind === 'vehicle' && bIsImpacting && b.kind !== 'vehicle') {
+        triggerKnockdown(a, b, nx, nz)
+        triggerReaction(b, ax, az, -nx, -nz)
+      } else if (b.kind === 'vehicle' && aIsImpacting && a.kind !== 'vehicle') {
+        triggerKnockdown(b, a, -nx, -nz)
+        triggerReaction(a, bx, bz, nx, nz)
+      } else if (a.kind === 'vehicle' && aIsImpacting && (b.kind === 'player' || b.kind === 'npc' || b.kind === 'animal')) {
+        triggerKnockdown(b, a, -nx, -nz)
+        triggerReaction(a, bx, bz, nx, nz)
+      } else if (b.kind === 'vehicle' && bIsImpacting && (a.kind === 'player' || a.kind === 'npc' || a.kind === 'animal')) {
+        triggerKnockdown(a, b, nx, nz)
+        triggerReaction(b, ax, az, -nx, -nz)
+      }
+
       // Heavy mounted vehicle/animal collision -> knock victim far away with fall & get-up!
       const aMounted = Boolean(a.isMounted)
       const bMounted = Boolean(b.isMounted)
       if (aMounted && !bMounted && (b.kind === 'npc' || b.kind === 'animal')) {
-        b.object.position.x -= nx * (overlap + 0.08)
-        b.object.position.z -= nz * (overlap + 0.08)
+        const impactSeparation = b.kind === 'animal' ? Math.min(0.2, overlap + 0.08) : overlap + 0.08
+        b.object.position.x -= nx * impactSeparation
+        b.object.position.z -= nz * impactSeparation
         triggerKnockdown(b, a, -nx, -nz)
         continue
       }
       if (bMounted && !aMounted && (a.kind === 'npc' || a.kind === 'animal')) {
-        a.object.position.x += nx * (overlap + 0.08)
-        a.object.position.z += nz * (overlap + 0.08)
+        const impactSeparation = a.kind === 'animal' ? Math.min(0.2, overlap + 0.08) : overlap + 0.08
+        a.object.position.x += nx * impactSeparation
+        a.object.position.z += nz * impactSeparation
         triggerKnockdown(a, b, nx, nz)
         continue
       }

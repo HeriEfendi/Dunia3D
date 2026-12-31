@@ -1,6 +1,6 @@
 # Status Proyek (Snapshot Aktif)
 
-Terakhir diperbarui: 2026-12-30
+Terakhir diperbarui: 2026-12-31
 
 > Simpan dokumen ini **tetap ringkas** (kondisi aktif saja, target `< 4 KB`). Perbarui dengan **mengedit/mengganti** poin lama dan **menghapus** info usang — jangan menumpuk changelog di sini. Riwayat lengkap ada di `git log` dan [CHANGELOG.md](./CHANGELOG.md).
 
@@ -14,6 +14,10 @@ Terakhir diperbarui: 2026-12-30
 ## Fitur Utama yang Aktif
 - **8 Zona Dunia Terhubung (`ZoneManager`):** `farmstead`, `terraces`, `orchard`, `mill`, `market`, `irrigation`, `city` (17 bangunan), dan `forest` (mode berburu). Hanya zona aktif yang dirender detail penuh; zona lain berupa siluet ringan.
 - **Peternakan & Chunk Streaming:** `ChunkStreamer` (`32 m`, `loadRadius: 1`, `unloadRadius: 2`), manifest serializable (`98+` entitas termasuk 5 kendaraan), 39 hewan kartun (dengan animasi tidur saat malam), dan roster 10 karakter + `CharacterEditorModal`.
+- **Benturan hewan:** Profil massa hewan farm dan zona memakai helper bersama; knockback global dibatasi (`2.1` horizontal, hop awal `0.6–0.75`) dan hewan yang sedang jatuh tidak dipush ulang.
+- **Benturan kendaraan kota:** Mobil lalu lintas dan parkir terdaftar sebagai actor collider; knockback karakter/kendaraan memakai massa serta kecepatan melalui sistem benturan bersama.
+- **Orientasi & batas dunia:** PWA meminta orientasi landscape saat dibuka/ada gesture; perimeter dunia terhalang collider dan ditandai barisan batu instanced.
+- **Permukaan kota:** Elevasi permukaan tiap strip jalan dibedakan tipis untuk mencegah z-fighting pada persimpangan.
 - **Interior & Kendaraan Lintas Map:** Bangunan enterable dengan furnitur interaktif; kendaraan & hewan yang ditunggangi tetap ter-render lintas zona (`__isMounted = true`) dan otomatis pulang ke asal bila diturunkan di beda zona.
 - **Mode Bangun & Kreator:** Builder Mode (katalog, Undo/Redo 50 aksi, snap-grid, duplikat, ekspor/impor `.dunia3d.json`), House Builder (`HouseBuilderView.vue`, 40 komponen, cutaway, denah/keliling, estimasi biaya), serta Creator Mode (rasio `9:16`/`16:9`/`1:1`, rekam WebM, timeline kamera).
 - **Mode Siang/Malam & Atmosfer:** 2 preset (`Siang`/`Malam`), fake lamp glow ringan ([lampGlow.ts](../src/assets/core/lampGlow.ts)), isolasi `PointLight` malam (`low: 0`, `medium: 1`, `high: 2`, mati total di interior), kunang-kunang hanya di area tenang (throttle `15 Hz`), dan siklus hujan acak siang hari.

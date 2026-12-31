@@ -24,11 +24,13 @@ import { createFarmer } from './characters/FarmerCharacter'
 import { createFemaleVillager } from './characters/female-villager'
 import { buildCharacterFactories } from '../characters/roster'
 import { createCartoonVehicle } from '../../assets/vehicles/cartoon'
+import { createInstancedGroup } from '../../assets/core'
+import { getBrickMaterial } from '../../assets/buildings'
 import { createTree, createTreeVariety } from './plants/Tree'
 import { addPeternakanEnvironment } from './environment'
 import { registerAnimal, type AnimalRuntimeData } from '../../engine/systems/AnimalSystem'
 import { ChunkStreamer } from '../../engine/systems/ChunkSystem'
-import { addWorldNetworkRoads, createZoneSilhouette, WORLD_ZONE_MAP, ZoneManager } from '../zones'
+import { addWorldNetworkRoads, createZoneSilhouette, WORLD_BOUNDARY_OBSTACLES, WORLD_ZONE_MAP, ZoneManager } from '../zones'
 import { PETERNAKAN_ENTITIES, PETERNAKAN_STATIC_OBSTACLES } from './manifest'
 
 const syncAssetBuilders: Record<string, (entity: WorldEntity) => THREE.Object3D> = {
@@ -84,6 +86,7 @@ function applyTransform(object: THREE.Object3D, entity: WorldEntity): void {
 
 function rebuildObstacles(scene: THREE.Scene, colliderMap: Map<string, EntityObstacleEntry>): void {
   const boxes = [...PETERNAKAN_STATIC_OBSTACLES.boxes]
+  boxes.push(...WORLD_BOUNDARY_OBSTACLES.boxes)
   const circles = [...PETERNAKAN_STATIC_OBSTACLES.circles]
   for (const entry of colliderMap.values()) {
     boxes.push(...entry.boxes)
@@ -190,6 +193,42 @@ export function buildPeternakanWorld(scene: THREE.Scene, player: THREE.Group, pr
   scene.add(lamp)
   addPeternakanEnvironment(scene)
   addWorldNetworkRoads(scene)
+
+  const wallHeight = 1.25
+  const wallSides: Array<{ x: number; z: number; matrices: THREE.Matrix4[] }> = [
+    { x: -272.5, z: 0, matrices: [] },
+    { x: 272.5, z: 0, matrices: [] },
+    { x: 0, z: -142.5, matrices: [] },
+    { x: 0, z: 132.5, matrices: [] },
+  ]
+  const appendWall = (side: typeof wallSides[number], x: number, z: number, length: number, yaw: number): void => {
+    const position = new THREE.Vector3(x, wallHeight / 2, z)
+    const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0))
+    side.matrices.push(new THREE.Matrix4().compose(position, rotation, new THREE.Vector3(length, wallHeight, 1.1)))
+  }
+  // One world perimeter, aligned just inside the corresponding outer collision bounds.
+  for (let z = -142.5; z <= 132.5; z += 7) {
+    appendWall(wallSides[0]!, -272.5, z, 7, Math.PI / 2)
+    appendWall(wallSides[1]!, 272.5, z, 7, Math.PI / 2)
+  }
+  for (let x = -272.5; x <= 272.5; x += 7) {
+    appendWall(wallSides[2]!, x, -142.5, 7, 0)
+    appendWall(wallSides[3]!, x, 132.5, 7, 0)
+  }
+  const wallGeometry = new THREE.BoxGeometry(1, 1, 1)
+  const wallMaterial = getBrickMaterial(0x8e4232, 1, 0.6)
+  const boundaryWalls = wallSides.map((side, index) => {
+    const wall = createInstancedGroup(wallGeometry, wallMaterial, side.matrices, {
+      name: `WorldBoundaryBrickWall_${index}`,
+      castShadow: true,
+      receiveShadow: true,
+    })
+    wall.userData.boundaryX = side.x
+    wall.userData.boundaryZ = side.z
+    scene.add(wall)
+    return wall
+  })
+  scene.userData.worldBoundaryWalls = boundaryWalls
 
   const farmsteadDetail = new THREE.Group()
   farmsteadDetail.name = 'Zone_Farmstead'

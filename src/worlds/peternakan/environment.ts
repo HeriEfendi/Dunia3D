@@ -35,10 +35,12 @@ function addMergedMesh(
 
 /** Build the grounded peternakan terrain, pond with reeds/lilies, hay bales, trough, and post-and-rail fence. */
 export function addPeternakanEnvironment(scene: THREE.Scene): void {
-  const { map: grassMap, bumpMap: grassBump } = createGrassTextures()
+  // One continuous ground sheet reaches the world perimeter so its brick wall
+  // never hangs beyond the edge of the farmstead's original 260 m patch.
+  const { map: grassMap, bumpMap: grassBump } = createGrassTextures(90, 50)
   const ground = mesh(
     scene,
-    new THREE.PlaneGeometry(260, 260),
+    new THREE.PlaneGeometry(560, 300),
     new THREE.MeshLambertMaterial({ map: grassMap, bumpMap: grassBump, bumpScale: 0.014 }),
     [0, 0, 0],
   )

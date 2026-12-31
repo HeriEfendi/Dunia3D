@@ -2,6 +2,18 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createDirtTexture } from '../../assets/environment'
 import type { WorldZoneDef, WorldZoneId } from './types'
+import type { WorldObstacles } from '../../engine/systems/CollisionSystem'
+
+/** Outer edge of the connected world; routes between zones stay unobstructed. */
+export const WORLD_BOUNDARY_OBSTACLES: WorldObstacles = {
+  boxes: [
+    [-280, -150, -273, 140],
+    [273, -150, 280, 140],
+    [-280, -150, 280, -143],
+    [-280, 133, 280, 140],
+  ],
+  circles: [],
+}
 
 /**
  * 6 connected low-poly Roblox-LEGO farming zones arranged around the central farmstead.
