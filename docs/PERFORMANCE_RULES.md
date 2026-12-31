@@ -75,9 +75,12 @@ Gunakan nama key yang sudah menjadi standar runtime (jangan membuat sinonim baru
   - Pakai `MeshLambertMaterial` untuk permukaan matte/kasar: tanah, rumput, batu, bata, stucco, kayu kasar, daun, batang, kain, papan tanda, jerami. (Dunia3D **tidak memakai `scene.environment`**, jadi `MeshLambertMaterial` menjaga visual & `bumpMap` tetap utuh sambil memangkas biaya shader HP.)
   - Pakai `MeshStandardMaterial` **hanya** untuk kaca, air, logam, atap seng metal, besi, dan cat mengilap.
   - Pakai `MeshBasicMaterial` untuk efek unlit, siluet jauh, halo/glow lampu, dan blob shadow.
+  - Untuk polish visual *Stylized Cartoon*, utamakan teknik ringan: *squash & stretch* prosedural (lompat/mendarat/interaksi), *idle breathing* lewat `userData.animation.update`, dan tuning warna bayangan/palet via `HemisphereLight` + `fill` light di `DayNightCycle.ts`.
+  - Arah seni *Cozy Stylized Cartoon*: **Farm Together 2** untuk environment/terrain/tanaman/bangunan (variasi hijau rumput lembut, kanopi membulat, finishing rounded dengan tetap menjaga cap `segments`) dan **Paleo Pines** untuk palet warna harmonis, hewan, & proporsi chunky/membulat. Jangan korbankan performa demi detail yang tak terlihat pemain.
 - **DILARANG:**
   - Membuat `new THREE.MeshStandardMaterial(...)` di dalam loop atau fungsi builder yang dipanggil berkali-kali untuk permukaan matte (gunakan `makeSurfaceMaterial` / `mat()` / `solidMat()`).
-  - Menambah `scene.environment`, `PMREMGenerator`, atau post-processing berat (SSAO, Bloom pass, SSR) tanpa permintaan eksplisit pengguna.
+  - Menambah `scene.environment`, `PMREMGenerator`, post-processing berat (SSAO, Bloom pass, SSR), atau outline *inverted hull* massal tanpa permintaan eksplisit pengguna.
+  - Menumpuk transparansi dan *overdraw* berlebih (daun alpha berlapis, kaca/partikel bertumpuk) yang membebani GPU HP/Android.
   - Menghapus tekstur papan/genteng/batu dan menggantinya jadi warna polos demi optimasi; gunakan **`mergeStaticByMaterial`**.
 
 ### Geometri, Draw Call & Instancing

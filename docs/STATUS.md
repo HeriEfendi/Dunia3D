@@ -31,5 +31,9 @@ Terakhir diperbarui: 2026-12-31
 - CLI proyek: `npm run cli -- validate|inspect|diff`.
 
 ## Backlog / Perlu Cek Manual
+- **Peningkatan visual ringan (Stylized Cartoon, aman HP):**
+  1. Squash & stretch prosedural saat karakter/hewan melompat, mendarat, atau berinteraksi.
+  2. Idle breathing / gerakan hidup halus pada karakter melalui `userData.animation.update` (`src/assets/humanoid/cartoon/factory.ts`).
+  3. Tuning warna bayangan & palet siang via `HemisphereLight` + `fill` light di [DayNightCycle.ts](../src/engine/systems/DayNightCycle.ts) (tanpa post-processing/SSAO/Bloom/outline massal).
 - Uji visual & performa perangkat nyata (Android APK & desktop) untuk mode malam, kamera kunci saat bertarung di Hutan, audio prosedural, dan tata letak `InteractionBar` pada layar kecil.
 - Tinjau 3 temuan audit npm moderate sebelum rilis.
