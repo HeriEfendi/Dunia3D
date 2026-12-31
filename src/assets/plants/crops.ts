@@ -153,14 +153,12 @@ export function createDenseRicePatch(
 
   const bladesPerTuft = 5
   const paniclesPerTuft = 2
-  const bladeMat = new THREE.MeshStandardMaterial({
+  const bladeMat = new THREE.MeshLambertMaterial({
     color: '#ffffff',
-    roughness: 0.72,
     side: THREE.DoubleSide,
   })
-  const panicleMat = new THREE.MeshStandardMaterial({
+  const panicleMat = new THREE.MeshLambertMaterial({
     color: '#facc15',
-    roughness: 0.62,
   })
 
   const bladeMesh = new THREE.InstancedMesh(getRiceBladeGeo(), bladeMat, tufts.length * bladesPerTuft)
@@ -282,10 +280,10 @@ export function createDenseCornPatch(
 
   const leavesPerPlant = 4
   const cobsPerPlant = 2
-  const stalkMat = new THREE.MeshStandardMaterial({ color: '#3f8f3d', roughness: 0.78 })
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#2e9e4f', roughness: 0.68, side: THREE.DoubleSide })
-  const cobMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.48 })
-  const tasselMat = new THREE.MeshStandardMaterial({ color: '#d4a34a', roughness: 0.85 })
+  const stalkMat = new THREE.MeshLambertMaterial({ color: '#3f8f3d' })
+  const leafMat = new THREE.MeshLambertMaterial({ color: '#2e9e4f', side: THREE.DoubleSide })
+  const cobMat = new THREE.MeshLambertMaterial({ color: '#facc15' })
+  const tasselMat = new THREE.MeshLambertMaterial({ color: '#d4a34a' })
 
   const stalkMesh = new THREE.InstancedMesh(getCornStalkGeo(), stalkMat, plants.length)
   const leafMesh = new THREE.InstancedMesh(getCornLeafGeo(), leafMat, plants.length * leavesPerPlant)

@@ -89,9 +89,9 @@ export const PLAYER_MAX_HP = 100
 export function createHuntingWeaponModel(id: HuntingWeaponId): THREE.Group {
   const g = new THREE.Group()
   g.name = `HuntingWeapon_${id}`
-  const wood = new THREE.MeshStandardMaterial({ color: 0x6f4725, roughness: 0.78 })
+  const wood = new THREE.MeshLambertMaterial({ color: 0x6f4725 })
   const dark = new THREE.MeshStandardMaterial({ color: 0x2f3640, roughness: 0.45, metalness: 0.55 })
-  const accent = new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.7 })
+  const accent = new THREE.MeshLambertMaterial({ color: 0xd4a373 })
 
   if (id === 'slingshot') {
     const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.05), wood)
@@ -105,7 +105,7 @@ export function createHuntingWeaponModel(id: HuntingWeaponId): THREE.Group {
     }
     const band = new THREE.Mesh(
       new THREE.BoxGeometry(0.18, 0.022, 0.022),
-      new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.85 }),
+      new THREE.MeshLambertMaterial({ color: 0xc0392b }),
     )
     band.position.set(0, 0.17, 0.01)
     g.add(band)
@@ -126,7 +126,7 @@ export function createHuntingWeaponModel(id: HuntingWeaponId): THREE.Group {
     g.add(string)
     const arrow = new THREE.Mesh(
       new THREE.CylinderGeometry(0.012, 0.012, 0.56, 5),
-      new THREE.MeshStandardMaterial({ color: 0xf4d35e, roughness: 0.5 }),
+      new THREE.MeshLambertMaterial({ color: 0xf4d35e }),
     )
     arrow.rotation.x = Math.PI / 2
     arrow.position.set(0, 0.04, 0.26)

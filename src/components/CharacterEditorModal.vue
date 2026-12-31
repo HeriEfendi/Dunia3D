@@ -351,7 +351,7 @@ export default defineComponent({
       // Subtle pedestal disc
       const floor = new THREE.Mesh(
         new THREE.CylinderGeometry(0.85, 0.92, 0.08, 28),
-        new THREE.MeshStandardMaterial({ color: '#2c3c52', roughness: 0.8 }),
+        new THREE.MeshLambertMaterial({ color: '#2c3c52' }),
       )
       floor.position.y = -0.04
       scene.add(floor)

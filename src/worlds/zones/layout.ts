@@ -132,9 +132,8 @@ export function getNearestZoneId(x: number, z: number): WorldZoneId {
 
 /** Draw lightweight packed-dirt roads linking all zones as a single merged mesh. */
 export function addWorldNetworkRoads(scene: THREE.Scene): void {
-  const roadMat = new THREE.MeshStandardMaterial({
+  const roadMat = new THREE.MeshLambertMaterial({
     map: createDirtTexture(2, 1, 91),
-    roughness: 0.74,
   })
   const geometries: THREE.BufferGeometry[] = []
   const pos = new THREE.Vector3()

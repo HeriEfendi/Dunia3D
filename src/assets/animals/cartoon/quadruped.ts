@@ -24,7 +24,7 @@ export function createCartoonCow(seed = 1): THREE.Group {
   root.userData.disableClipController = true
 
   const spotTex = makeCowSpotTexture('#f5f5dc', seed % 3 === 0 ? '#5c3c28' : '#23201e', seed)
-  const coatMat = new THREE.MeshStandardMaterial({ map: spotTex, roughness: 0.58 })
+  const coatMat = new THREE.MeshLambertMaterial({ map: spotTex })
   const darkMat = solidMat('#2b2724', 0.62)
   const creamMat = solidMat('#f5f5dc', 0.58)
   const hoofMat = solidMat('#23201e', 0.56)

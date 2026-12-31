@@ -153,7 +153,7 @@ export function createCartoonWolf(seed = 1): THREE.Group {
   const fur = solidMat(seed % 2 === 0 ? '#6e7680' : '#59616b', 0.78)
   const chest = solidMat('#d8dce0', 0.8)
   const dark = solidMat('#2c3238', 0.75)
-  const eyeMat = new THREE.MeshStandardMaterial({
+  const eyeMat = new THREE.MeshLambertMaterial({
     color: 0xffb703,
     emissive: 0xff9f1c,
     emissiveIntensity: 0.85,

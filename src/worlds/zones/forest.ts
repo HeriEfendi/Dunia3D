@@ -142,7 +142,7 @@ function addHuntingLodge(parent: THREE.Object3D): void {
   // Hanging lantern on porch
   const lantern = new THREE.Mesh(
     new THREE.BoxGeometry(0.24, 0.34, 0.24),
-    new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 1.2 }),
+    new THREE.MeshLambertMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 1.2 }),
   )
   lantern.position.set(1.25, 2.65, 3.85)
   lodge.add(lantern)
@@ -298,11 +298,10 @@ export function createForestZone(def: WorldZoneDef): ZoneRuntimeEntry {
   }
   const flame = new THREE.Mesh(
     new THREE.ConeGeometry(0.32, 0.72, 7),
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshLambertMaterial({
       color: 0xff7b29,
       emissive: 0xff5a00,
       emissiveIntensity: 1.6,
-      roughness: 0.4,
     }),
   )
   flame.position.y = 0.45

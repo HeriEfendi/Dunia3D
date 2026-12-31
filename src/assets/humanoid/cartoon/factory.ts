@@ -87,9 +87,9 @@ function solidMat(color: string, roughness = 0.56, metalness = 0): THREE.MeshSta
   return mat
 }
 
-let fingerLinesMat: THREE.MeshStandardMaterial | undefined
+let fingerLinesMat: THREE.MeshLambertMaterial | undefined
 
-function getFingerLinesMaterial(): THREE.MeshStandardMaterial {
+function getFingerLinesMaterial(): THREE.MeshLambertMaterial {
   if (fingerLinesMat) return fingerLinesMat
   const size = 128
   const canvas = document.createElement('canvas')
@@ -106,13 +106,11 @@ function getFingerLinesMaterial(): THREE.MeshStandardMaterial {
     ctx.lineTo(x, size * 0.88)
     ctx.stroke()
   }
-  fingerLinesMat = new THREE.MeshStandardMaterial({
+  fingerLinesMat = new THREE.MeshLambertMaterial({
     map: makeCanvasTexture(canvas, 1, 1),
     transparent: true,
     alphaTest: 0.02,
     depthWrite: false,
-    roughness: 0.7,
-    metalness: 0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -524,13 +522,11 @@ export function createCartoonHuman(profile: CartoonHumanProfile): THREE.Group {
     smile: profile.smile,
     expression: profile.expression,
   })
-  const faceMat = new THREE.MeshStandardMaterial({
+  const faceMat = new THREE.MeshLambertMaterial({
     map: faceTextures.open,
     transparent: true,
     alphaTest: 0.02,
     depthWrite: false,
-    roughness: 0.48,
-    metalness: 0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,

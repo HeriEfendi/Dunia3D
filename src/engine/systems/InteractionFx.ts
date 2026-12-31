@@ -141,31 +141,31 @@ export class InteractionFx {
   private campfire: CampfireState | null = null
   private treeShakes: TreeShakeState[] = []
   private cupGeo: THREE.CylinderGeometry | null = null
-  private cupMat: THREE.MeshStandardMaterial | null = null
+  private cupMat: THREE.MeshLambertMaterial | null = null
   private teaMat: THREE.MeshStandardMaterial | null = null
   private logGeo: THREE.CylinderGeometry | null = null
-  private logMat: THREE.MeshStandardMaterial | null = null
+  private logMat: THREE.MeshLambertMaterial | null = null
   private flameOuterGeo: THREE.ConeGeometry | null = null
   private flameInnerGeo: THREE.ConeGeometry | null = null
   private flameOuterMat: THREE.MeshBasicMaterial | null = null
   private flameInnerMat: THREE.MeshBasicMaterial | null = null
   private fruitGeo: THREE.SphereGeometry | null = null
-  private fruitRedMat: THREE.MeshStandardMaterial | null = null
-  private fruitOrangeMat: THREE.MeshStandardMaterial | null = null
+  private fruitRedMat: THREE.MeshLambertMaterial | null = null
+  private fruitOrangeMat: THREE.MeshLambertMaterial | null = null
   private hayMoundGeo: THREE.CylinderGeometry | null = null
   private hayStrandGeo: THREE.BoxGeometry | null = null
-  private hayMat: THREE.MeshStandardMaterial | null = null
-  private hayDarkMat: THREE.MeshStandardMaterial | null = null
+  private hayMat: THREE.MeshLambertMaterial | null = null
+  private hayDarkMat: THREE.MeshLambertMaterial | null = null
   private bucketBodyGeo: THREE.CylinderGeometry | null = null
   private bucketWaterGeo: THREE.CircleGeometry | null = null
   private bucketHandleGeo: THREE.TorusGeometry | null = null
-  private bucketWoodMat: THREE.MeshStandardMaterial | null = null
+  private bucketWoodMat: THREE.MeshLambertMaterial | null = null
   private bucketIronMat: THREE.MeshStandardMaterial | null = null
   private bucketWaterMat: THREE.MeshStandardMaterial | null = null
-  private basketMat: THREE.MeshStandardMaterial | null = null
-  private grainMat: THREE.MeshStandardMaterial | null = null
+  private basketMat: THREE.MeshLambertMaterial | null = null
+  private grainMat: THREE.MeshLambertMaterial | null = null
   private ropeGeo: THREE.CylinderGeometry | null = null
-  private ropeMat: THREE.MeshStandardMaterial | null = null
+  private ropeMat: THREE.MeshLambertMaterial | null = null
   private shearBladeGeo: THREE.BoxGeometry | null = null
   private shearMat: THREE.MeshStandardMaterial | null = null
   private troughOuterGeo: THREE.BoxGeometry | null = null
@@ -173,12 +173,17 @@ export class InteractionFx {
   private textures = new Map<BurstKind, THREE.CanvasTexture>()
   private ball: ThrownBall | null = null
   private ballGeo: THREE.SphereGeometry | null = null
-  private ballMat: THREE.MeshStandardMaterial | null = null
+  private ballMat: THREE.MeshLambertMaterial | null = null
   private umbrellaGeo: THREE.ConeGeometry | null = null
   private umbrellaPoleGeo: THREE.CylinderGeometry | null = null
-  private umbrellaMat: THREE.MeshStandardMaterial | null = null
-  private umbrellaPoleMat: THREE.MeshStandardMaterial | null = null
+  private umbrellaMat: THREE.MeshLambertMaterial | null = null
+  private umbrellaPoleMat: THREE.MeshLambertMaterial | null = null
   private umbrellas = new Map<THREE.Object3D, THREE.Group>()
+  private readonly tmpVecA = new THREE.Vector3()
+  private readonly tmpVecB = new THREE.Vector3()
+  private readonly tmpMid = new THREE.Vector3()
+  private readonly tmpDir = new THREE.Vector3()
+  private readonly upAxis = new THREE.Vector3(0, 1, 0)
 
   constructor(private readonly scene: THREE.Scene) {}
 
@@ -305,8 +310,8 @@ export class InteractionFx {
   spawnHayPile(pos: THREE.Vector3, duration = 6.5): void {
     if (!this.hayMoundGeo) this.hayMoundGeo = new THREE.CylinderGeometry(0.28, 0.52, 0.26, 9)
     if (!this.hayStrandGeo) this.hayStrandGeo = new THREE.BoxGeometry(0.62, 0.05, 0.08)
-    if (!this.hayMat) this.hayMat = new THREE.MeshStandardMaterial({ color: 0xdfb143, roughness: 0.92 })
-    if (!this.hayDarkMat) this.hayDarkMat = new THREE.MeshStandardMaterial({ color: 0xb88628, roughness: 0.95 })
+    if (!this.hayMat) this.hayMat = new THREE.MeshLambertMaterial({ color: 0xdfb143 })
+    if (!this.hayDarkMat) this.hayDarkMat = new THREE.MeshLambertMaterial({ color: 0xb88628 })
 
     const group = new THREE.Group()
     group.position.set(pos.x, 0, pos.z)
@@ -333,9 +338,9 @@ export class InteractionFx {
     if (!this.bucketBodyGeo) this.bucketBodyGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.28, 10)
     if (!this.bucketHandleGeo) this.bucketHandleGeo = new THREE.TorusGeometry(0.18, 0.016, 6, 14, Math.PI)
     if (!this.bucketIronMat) this.bucketIronMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.6, roughness: 0.4 })
-    if (!this.basketMat) this.basketMat = new THREE.MeshStandardMaterial({ color: 0xc29558, roughness: 0.9 })
-    if (!this.hayMat) this.hayMat = new THREE.MeshStandardMaterial({ color: 0xdfb143, roughness: 0.92 })
-    if (!this.grainMat) this.grainMat = new THREE.MeshStandardMaterial({ color: 0xf5b041, roughness: 0.85 })
+    if (!this.basketMat) this.basketMat = new THREE.MeshLambertMaterial({ color: 0xc29558 })
+    if (!this.hayMat) this.hayMat = new THREE.MeshLambertMaterial({ color: 0xdfb143 })
+    if (!this.grainMat) this.grainMat = new THREE.MeshLambertMaterial({ color: 0xf5b041 })
     if (!this.bucketWaterGeo) this.bucketWaterGeo = new THREE.CircleGeometry(0.165, 10)
 
     const group = new THREE.Group()
@@ -389,7 +394,7 @@ export class InteractionFx {
   startTugPlay(animal: THREE.Object3D, player: THREE.Object3D, onFinish?: () => void): void {
     if (this.tugs.some((t) => t.animal === animal)) return
     if (!this.ropeGeo) this.ropeGeo = new THREE.CylinderGeometry(0.028, 0.028, 1, 7)
-    if (!this.ropeMat) this.ropeMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.92 })
+    if (!this.ropeMat) this.ropeMat = new THREE.MeshLambertMaterial({ color: 0xd97706 })
 
     const rope = new THREE.Mesh(this.ropeGeo, this.ropeMat)
     this.scene.add(rope)
@@ -413,7 +418,7 @@ export class InteractionFx {
     if (!this.bucketBodyGeo) this.bucketBodyGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.28, 10)
     if (!this.bucketWaterGeo) this.bucketWaterGeo = new THREE.CircleGeometry(0.165, 10)
     if (!this.bucketHandleGeo) this.bucketHandleGeo = new THREE.TorusGeometry(0.18, 0.016, 6, 14, Math.PI)
-    if (!this.bucketWoodMat) this.bucketWoodMat = new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.85 })
+    if (!this.bucketWoodMat) this.bucketWoodMat = new THREE.MeshLambertMaterial({ color: 0x9c6644 })
     if (!this.bucketIronMat) this.bucketIronMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.6, roughness: 0.4 })
     if (!this.bucketWaterMat) this.bucketWaterMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.1 })
     if (!this.troughOuterGeo) this.troughOuterGeo = new THREE.BoxGeometry(1.15, 0.34, 0.56)
@@ -499,7 +504,7 @@ export class InteractionFx {
   /** Place warm steaming tea cups in front of both player & NPC while sitting together. */
   spawnTeaBreak(npc: THREE.Object3D, player: THREE.Object3D, duration = 5.5): void {
     if (!this.cupGeo) this.cupGeo = new THREE.CylinderGeometry(0.085, 0.065, 0.14, 10)
-    if (!this.cupMat) this.cupMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+    if (!this.cupMat) this.cupMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc })
     if (!this.teaMat) this.teaMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.2 })
     if (!this.bucketWaterGeo) this.bucketWaterGeo = new THREE.CircleGeometry(0.165, 10)
 
@@ -528,7 +533,7 @@ export class InteractionFx {
       return false
     }
     if (!this.logGeo) this.logGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.92, 7)
-    if (!this.logMat) this.logMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.92 })
+    if (!this.logMat) this.logMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 })
     if (!this.flameOuterGeo) this.flameOuterGeo = new THREE.ConeGeometry(0.28, 0.68, 7)
     if (!this.flameInnerGeo) this.flameInnerGeo = new THREE.ConeGeometry(0.16, 0.44, 7)
     if (!this.flameOuterMat) this.flameOuterMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 })
@@ -559,8 +564,8 @@ export class InteractionFx {
   startTreeShake(tree: THREE.Object3D, onFinish?: () => void): void {
     if (this.treeShakes.some((s) => s.tree === tree)) return
     if (!this.fruitGeo) this.fruitGeo = new THREE.SphereGeometry(0.14, 9, 8)
-    if (!this.fruitRedMat) this.fruitRedMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
-    if (!this.fruitOrangeMat) this.fruitOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+    if (!this.fruitRedMat) this.fruitRedMat = new THREE.MeshLambertMaterial({ color: 0xef4444 })
+    if (!this.fruitOrangeMat) this.fruitOrangeMat = new THREE.MeshLambertMaterial({ color: 0xf97316 })
 
     const twp = new THREE.Vector3()
     tree.getWorldPosition(twp)
@@ -591,7 +596,7 @@ export class InteractionFx {
     if (!this.bucketBodyGeo) this.bucketBodyGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.28, 10)
     if (!this.bucketWaterGeo) this.bucketWaterGeo = new THREE.CircleGeometry(0.165, 10)
     if (!this.bucketHandleGeo) this.bucketHandleGeo = new THREE.TorusGeometry(0.18, 0.016, 6, 14, Math.PI)
-    if (!this.bucketWoodMat) this.bucketWoodMat = new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.85 })
+    if (!this.bucketWoodMat) this.bucketWoodMat = new THREE.MeshLambertMaterial({ color: 0x9c6644 })
     if (!this.bucketIronMat) this.bucketIronMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.6, roughness: 0.4 })
     if (!this.bucketWaterMat) this.bucketWaterMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.18, metalness: 0.1 })
 
@@ -626,7 +631,7 @@ export class InteractionFx {
 
   throwBall(origin: THREE.Vector3, yaw: number): THREE.Vector3 {
     if (!this.ballGeo) this.ballGeo = new THREE.SphereGeometry(0.18, 10, 8)
-    if (!this.ballMat) this.ballMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+    if (!this.ballMat) this.ballMat = new THREE.MeshLambertMaterial({ color: 0xef4444 })
     if (this.ball) {
       this.scene.remove(this.ball.mesh)
       this.ball = null
@@ -653,8 +658,8 @@ export class InteractionFx {
   private ensureUmbrellaAssets(): void {
     if (!this.umbrellaGeo) this.umbrellaGeo = new THREE.ConeGeometry(0.76, 0.3, 8)
     if (!this.umbrellaPoleGeo) this.umbrellaPoleGeo = new THREE.CylinderGeometry(0.03, 0.03, 1.0, 6)
-    if (!this.umbrellaMat) this.umbrellaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.45 })
-    if (!this.umbrellaPoleMat) this.umbrellaPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+    if (!this.umbrellaMat) this.umbrellaMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 })
+    if (!this.umbrellaPoleMat) this.umbrellaPoleMat = new THREE.MeshLambertMaterial({ color: 0x334155 })
   }
 
   syncRainUmbrellas(npcs: THREE.Object3D[], show: boolean): void {
@@ -739,7 +744,7 @@ export class InteractionFx {
     for (let i = this.baths.length - 1; i >= 0; i--) {
       const b = this.baths[i]!
       b.elapsed += dt
-      const awp = new THREE.Vector3()
+      const awp = this.tmpVecA
       b.animal.getWorldPosition(awp)
       const pPlay = b.player.children[0]?.userData?.playAction as ((pose: string) => boolean) | undefined
       const yaw = b.player.rotation.y
@@ -767,7 +772,7 @@ export class InteractionFx {
         b.splashTimer -= dt
         if (b.splashTimer <= 0) {
           b.splashTimer = 0.14
-          this.spawnBurst(new THREE.Vector3(awp.x, awp.y + 0.15, awp.z), 'water', 6)
+          this.spawnBurst(this.tmpVecB.set(awp.x, awp.y + 0.15, awp.z), 'water', 6)
         }
       } else if (b.elapsed < 2.2) {
         // Phase 2: Scrub with soap bubbles
@@ -779,7 +784,7 @@ export class InteractionFx {
         b.bubbleTimer -= dt
         if (b.bubbleTimer <= 0) {
           b.bubbleTimer = 0.2
-          this.spawnBurst(new THREE.Vector3(awp.x, awp.y - 0.1, awp.z), 'bubble', 5)
+          this.spawnBurst(this.tmpVecB.set(awp.x, awp.y - 0.1, awp.z), 'bubble', 5)
         }
       } else {
         // Phase 3: Rinse again with wooden bucket
@@ -799,7 +804,7 @@ export class InteractionFx {
         b.splashTimer -= dt
         if (b.splashTimer <= 0) {
           b.splashTimer = 0.14
-          this.spawnBurst(new THREE.Vector3(awp.x, awp.y + 0.15, awp.z), 'water', 6)
+          this.spawnBurst(this.tmpVecB.set(awp.x, awp.y + 0.15, awp.z), 'water', 6)
         }
       }
     }
@@ -828,7 +833,7 @@ export class InteractionFx {
       const s = this.shears[i]!
       s.elapsed += dt
       const t = s.elapsed / s.duration
-      const awp = new THREE.Vector3()
+      const awp = this.tmpVecA
       s.sheep.getWorldPosition(awp)
       if (t >= 1) {
         s.shears.parent?.remove(s.shears)
@@ -869,7 +874,7 @@ export class InteractionFx {
       s.puffTimer -= dt
       if (s.puffTimer <= 0) {
         s.puffTimer = 0.22
-        this.spawnBurst(new THREE.Vector3(awp.x, awp.y + 0.1, awp.z), 'wool', 4)
+        this.spawnBurst(this.tmpVecB.set(awp.x, awp.y + 0.1, awp.z), 'wool', 4)
       }
     }
 
@@ -913,22 +918,22 @@ export class InteractionFx {
       tug.animal.rotation.z = Math.sin(tug.elapsed * 12) * 0.14
 
       // Stretch braided rope smoothly between player hands and pet's mouth
-      const pHand = new THREE.Vector3(
+      const pHand = this.tmpVecA.set(
         tug.player.position.x + Math.sin(yaw) * 0.42,
         0.78,
         tug.player.position.z + Math.cos(yaw) * 0.42,
       )
-      const aMouth = new THREE.Vector3(
+      const aMouth = this.tmpVecB.set(
         tug.animal.position.x + Math.sin(tug.animal.rotation.y) * 0.26,
         tug.animal.position.y + 0.38,
         tug.animal.position.z + Math.cos(tug.animal.rotation.y) * 0.26,
       )
-      const mid = pHand.clone().add(aMouth).multiplyScalar(0.5)
-      const dir = aMouth.clone().sub(pHand)
+      const mid = this.tmpMid.addVectors(pHand, aMouth).multiplyScalar(0.5)
+      const dir = this.tmpDir.subVectors(aMouth, pHand)
       const len = Math.max(0.05, dir.length())
       tug.rope.position.copy(mid)
       tug.rope.scale.set(1, len, 1)
-      tug.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())
+      tug.rope.quaternion.setFromUnitVectors(this.upAxis, dir.normalize())
     }
 
     for (let i = this.troughs.length - 1; i >= 0; i--) {
@@ -959,7 +964,7 @@ export class InteractionFx {
         tr.splashTimer -= dt
         if (tr.splashTimer <= 0) {
           tr.splashTimer = 0.16
-          this.spawnBurst(new THREE.Vector3(tr.trough.position.x, 0.35, tr.trough.position.z), 'water', 4)
+          this.spawnBurst(this.tmpVecA.set(tr.trough.position.x, 0.35, tr.trough.position.z), 'water', 4)
         }
       } else {
         tr.bucket.visible = false
@@ -977,7 +982,7 @@ export class InteractionFx {
             ai.eatTimer = 4.2
             ai.wait = 4.2
           }
-          this.spawnBurst(new THREE.Vector3(tr.trough.position.x, 0.4, tr.trough.position.z), 'star', 4)
+          this.spawnBurst(this.tmpVecA.set(tr.trough.position.x, 0.4, tr.trough.position.z), 'star', 4)
         }
         // Subtle shrinking of trough at the very end
         const shrink = t > 0.85 ? Math.max(0.01, 1 - (t - 0.85) / 0.15) : 1
@@ -996,7 +1001,7 @@ export class InteractionFx {
         this.floatingSigns.splice(i, 1)
         continue
       }
-      const wp = new THREE.Vector3()
+      const wp = this.tmpVecA
       fs.target.getWorldPosition(wp)
       const pop = t < 0.15 ? 0.35 + 0.65 * Math.sin((t / 0.15) * (Math.PI / 2)) : 1
       fs.sprite.position.set(wp.x, wp.y + fs.height + Math.sin(fs.elapsed * 5) * 0.06, wp.z)
@@ -1020,7 +1025,7 @@ export class InteractionFx {
       for (let j = 0; j < tb.targets.length; j++) {
         const target = tb.targets[j]!
         const cup = tb.cups[j]!
-        const wp = new THREE.Vector3()
+        const wp = this.tmpVecA
         target.getWorldPosition(wp)
         const yaw = target.rotation.y
         const sip = Math.sin(tb.elapsed * 2.2 + j * Math.PI) > 0.55 ? 0.12 : 0
@@ -1031,7 +1036,7 @@ export class InteractionFx {
         )
         cup.scale.setScalar(s)
         if (emitSteam) {
-          this.spawnBurst(new THREE.Vector3(cup.position.x, cup.position.y - 0.72, cup.position.z), 'bubble', 1)
+          this.spawnBurst(this.tmpVecB.set(cup.position.x, cup.position.y - 0.72, cup.position.z), 'bubble', 1)
         }
       }
     }
@@ -1046,7 +1051,7 @@ export class InteractionFx {
       cf.sparkTimer -= dt
       if (cf.sparkTimer <= 0) {
         cf.sparkTimer = 0.42
-        this.spawnBurst(new THREE.Vector3(cf.group.position.x, -0.35, cf.group.position.z), 'star', 1)
+        this.spawnBurst(this.tmpVecA.set(cf.group.position.x, -0.35, cf.group.position.z), 'star', 1)
       }
     }
 

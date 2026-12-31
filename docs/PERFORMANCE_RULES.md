@@ -76,8 +76,7 @@ Gunakan nama key yang sudah menjadi standar runtime (jangan membuat sinonim baru
   - Pakai `MeshStandardMaterial` **hanya** untuk kaca, air, logam, atap seng metal, besi, dan cat mengilap.
   - Pakai `MeshBasicMaterial` untuk efek unlit, siluet jauh, halo/glow lampu, dan blob shadow.
 - **DILARANG:**
-  - Meniru pola lama di `InteractionFx.ts` yang membuat `new THREE.MeshStandardMaterial(...)` untuk properti matte (gunakan `makeSurfaceMaterial` / `mat()` untuk efek baru).
-  - Membuat `new THREE.MeshStandardMaterial(...)` di dalam loop atau fungsi builder yang dipanggil berkali-kali.
+  - Membuat `new THREE.MeshStandardMaterial(...)` di dalam loop atau fungsi builder yang dipanggil berkali-kali untuk permukaan matte (gunakan `makeSurfaceMaterial` / `mat()` / `solidMat()`).
   - Menambah `scene.environment`, `PMREMGenerator`, atau post-processing berat (SSAO, Bloom pass, SSR) tanpa permintaan eksplisit pengguna.
   - Menghapus tekstur papan/genteng/batu dan menggantinya jadi warna polos demi optimasi; gunakan **`mergeStaticByMaterial`**.
 

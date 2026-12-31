@@ -4,7 +4,7 @@ import { mesh } from '../../../assets/core'
 import { getBarkMaterial } from '../../../assets/buildings'
 import { addCanopyClusters, createBushCluster, createFlaredTrunk, createPalmTree, createScallopedCone } from '../../../assets/plants'
 
-const vertexColorFoliageMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0 })
+const vertexColorFoliageMat = new THREE.MeshLambertMaterial({ vertexColors: true })
 const mergedFoliageCache = new Map<string, THREE.BufferGeometry>()
 const mergedTrunkCache = new Map<string, THREE.BufferGeometry>()
 
@@ -94,10 +94,10 @@ const broadleafPalette = [0x27ae60, 0x2ecc71, 0x58d66b, 0x45c465]
 const sakuraPalette = [0xf7a8c4, 0xfbc4d8, 0xf48fb1, 0xffd7e5]
 const autumnPalette = [0xd35400, 0xe67e22, 0xc0392b, 0xf39c12]
 const cypressMaterials = [0x1c6b43, 0x238252, 0x2d9e64].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0 }),
+  (color) => new THREE.MeshLambertMaterial({ color }),
 )
 const bushMaterials = [0x27ae60, 0x34b86a, 0x4bd17a].map(
-  (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0 }),
+  (color) => new THREE.MeshLambertMaterial({ color }),
 )
 
 export type TreeVariety =
@@ -115,19 +115,19 @@ export type TreeVariety =
   | 'flowers'
 
 const fruitGeo = new THREE.SphereGeometry(0.18, 8, 8)
-const fruitMatCache = new Map<number, THREE.MeshStandardMaterial>()
+const fruitMatCache = new Map<number, THREE.MeshLambertMaterial>()
 const limbGeo = new THREE.CylinderGeometry(0.08, 0.15, 1.35, 7)
-const bambooStalkMat = new THREE.MeshStandardMaterial({ color: 0x5ca642, roughness: 0.54 })
-const bambooLeafMat = new THREE.MeshStandardMaterial({ color: 0x3b8e3e, roughness: 0.68 })
+const bambooStalkMat = new THREE.MeshLambertMaterial({ color: 0x5ca642 })
+const bambooLeafMat = new THREE.MeshLambertMaterial({ color: 0x3b8e3e })
 const bambooStalkGeoCache = new Map<number, THREE.CylinderGeometry>()
 const flowerColors = [0xe74c3c, 0xf1c40f, 0xff7eb9, 0x5dade2, 0xffffff]
 const flowerGeo = new THREE.SphereGeometry(0.11, 7, 7)
-const flowerMaterials = flowerColors.map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.48 }))
+const flowerMaterials = flowerColors.map((color) => new THREE.MeshLambertMaterial({ color }))
 
 function addFruitDots(parent: THREE.Object3D, color: number): void {
   let mat = fruitMatCache.get(color)
   if (!mat) {
-    mat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 })
+    mat = new THREE.MeshLambertMaterial({ color })
     fruitMatCache.set(color, mat)
   }
   for (const [fx, fy, fz] of [

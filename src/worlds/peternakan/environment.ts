@@ -39,7 +39,7 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   const ground = mesh(
     scene,
     new THREE.PlaneGeometry(260, 260),
-    new THREE.MeshStandardMaterial({ map: grassMap, bumpMap: grassBump, bumpScale: 0.014, roughness: 0.76 }),
+    new THREE.MeshLambertMaterial({ map: grassMap, bumpMap: grassBump, bumpScale: 0.014 }),
     [0, 0, 0],
   )
   ground.rotation.x = -Math.PI / 2
@@ -60,14 +60,14 @@ export function addPeternakanEnvironment(scene: THREE.Scene): void {
   const path = mesh(
     scene,
     pathGeo,
-    new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.72 }),
+    new THREE.MeshLambertMaterial({ map: createDirtTexture() }),
     [-2, 0.02, 2],
   )
   path.rotation.x = -Math.PI / 2
   path.receiveShadow = true
 
   // Outbound packed-dirt branches lead toward the future town (east) and forest (north-west).
-  const branchMaterial = new THREE.MeshStandardMaterial({ map: createDirtTexture(), roughness: 0.74 })
+  const branchMaterial = new THREE.MeshLambertMaterial({ map: createDirtTexture() })
   const branchGeos: THREE.BufferGeometry[] = []
   const branchPos = new THREE.Vector3()
   const branchQuat = new THREE.Quaternion()

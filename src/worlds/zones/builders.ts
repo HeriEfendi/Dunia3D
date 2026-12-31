@@ -243,17 +243,16 @@ function makeActorUpdater(actors: ZoneActor[], extra?: (delta: number) => void):
   }
 }
 
-let cachedOuterGrassMat: THREE.MeshStandardMaterial | null = null
+let cachedOuterGrassMat: THREE.MeshLambertMaterial | null = null
 
-function getOuterGrassMat(): THREE.MeshStandardMaterial {
+function getOuterGrassMat(): THREE.MeshLambertMaterial {
   if (!cachedOuterGrassMat) {
     const pair = createGrassTextures(9, 9)
-    cachedOuterGrassMat = new THREE.MeshStandardMaterial({
+    cachedOuterGrassMat = new THREE.MeshLambertMaterial({
       color: '#8ee09a',
       map: pair.map,
       bumpMap: pair.bumpMap,
       bumpScale: 0.02,
-      roughness: 0.9,
     })
   }
   return cachedOuterGrassMat
@@ -297,17 +296,15 @@ function addPad(parent: THREE.Object3D, _w: number, _d: number, color: string, k
 
   // Asymmetrical inner ground clearing tailored per zone
   const mat = kind === 'grass'
-    ? new THREE.MeshStandardMaterial({
+    ? new THREE.MeshLambertMaterial({
         color,
         map: createGrassTextures(2, 2).map,
         bumpMap: createGrassTextures(2, 2).bumpMap,
         bumpScale: 0.025,
-        roughness: 0.88,
       })
-    : new THREE.MeshStandardMaterial({
+    : new THREE.MeshLambertMaterial({
         color,
         map: createDirtTexture(2, 2),
-        roughness: 0.9,
       })
   const pad = new THREE.Mesh(createOrganicShapeGeo(17.5, 15.8, seed + 4.3, 0.09), mat)
   pad.position.set(0, 0.03, 0)
